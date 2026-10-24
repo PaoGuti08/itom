@@ -32,3 +32,9 @@ export function requiereRol(...roles) {
       ? next()
       : res.status(403).json({ error: "No tiene permiso para esta acción" });
 }
+
+export function requiereAdmin(req, res, next) {
+  return req.usuario.esAdmin
+    ? next()
+    : res.status(403).json({ error: "Solo un administrador puede gestionar usuarios" });
+}

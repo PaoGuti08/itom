@@ -2,6 +2,7 @@ import "dotenv/config";
 import express from "express";
 import { prisma } from "./lib/prisma.js";
 import authRouter from "./routes/auth.js";
+import usuariosRouter from "./routes/usuarios.js";
 
 if (!process.env.JWT_SECRET) {
   console.error("Falta JWT_SECRET en el archivo .env");
@@ -12,6 +13,7 @@ const app = express();
 
 app.use(express.json());
 app.use("/api/auth", authRouter);
+app.use("/api/usuarios", usuariosRouter);
 
 // Prueba rápida de que el servidor está vivo
 app.get("/api/salud", (req, res) => {
