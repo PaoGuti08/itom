@@ -29,17 +29,28 @@ enum EstadoTienda {
 }
 
 model Regional {
+  id          Int       @id @default(autoincrement())
+  abreviacion String    @unique @db.VarChar(5)
+  codigo      String    @unique @db.VarChar(4)
+  nombre      String?   @db.VarChar(60)
+  centros     Centro[]
+  usuarios    Usuario[]
+
+  @@map("regional")
+}
+
+model Centro {
   id               Int              @id @default(autoincrement())
-  centro           String           @unique @db.VarChar(4)
-  nombreCentro     String           @map("nombre_centro") @db.VarChar(60)
-  division         String           @db.VarChar(4)
-  abreviacion      String?          @unique @db.VarChar(5)
+  codigo           String           @unique @db.VarChar(4)
+  nombre           String           @db.VarChar(60)
+  zona             String?          @db.VarChar(10)
+  regionalId       Int              @map("regional_id")
+  regional         Regional         @relation(fields: [regionalId], references: [id])
   tiendas          Tienda[]
-  usuarios         Usuario[]
   trasladosOrigen  TrasladoTienda[] @relation("origen")
   trasladosDestino TrasladoTienda[] @relation("destino")
 
-  @@map("regional")
+  @@map("centro")
 }
 
 model Tienda {
@@ -58,24 +69,24 @@ model Tienda {
   fechaApertura   DateTime?        @map("fecha_apertura") @db.Date
   fechaCierre     DateTime?        @map("fecha_cierre") @db.Date
   puestosPos      Int?             @map("puestos_pos")
-  regionalId      Int              @map("regional_id")
-  regional        Regional         @relation(fields: [regionalId], references: [id])
+  centroId        Int              @map("centro_id")
+  centro          Centro           @relation(fields: [centroId], references: [id])
   traslados       TrasladoTienda[]
 
   @@map("tienda")
 }
 
 model TrasladoTienda {
-  id                Int      @id @default(autoincrement())
-  tiendaId          Int      @map("tienda_id")
-  codigoAnterior    String   @map("codigo_anterior") @db.VarChar(8)
-  codigoNuevo       String   @map("codigo_nuevo") @db.VarChar(8)
-  regionalOrigenId  Int      @map("regional_origen_id")
-  regionalDestinoId Int      @map("regional_destino_id")
-  fecha             DateTime @db.Date
-  tienda            Tienda   @relation(fields: [tiendaId], references: [id])
-  regionalOrigen    Regional @relation("origen", fields: [regionalOrigenId], references: [id])
-  regionalDestino   Regional @relation("destino", fields: [regionalDestinoId], references: [id])
+  id              Int      @id @default(autoincrement())
+  tiendaId        Int      @map("tienda_id")
+  codigoAnterior  String   @map("codigo_anterior") @db.VarChar(8)
+  codigoNuevo     String   @map("codigo_nuevo") @db.VarChar(8)
+  centroOrigenId  Int      @map("centro_origen_id")
+  centroDestinoId Int      @map("centro_destino_id")
+  fecha           DateTime @db.Date
+  tienda          Tienda   @relation(fields: [tiendaId], references: [id])
+  centroOrigen    Centro   @relation("origen", fields: [centroOrigenId], references: [id])
+  centroDestino   Centro   @relation("destino", fields: [centroDestinoId], references: [id])
 
   @@map("traslado_tienda")
 }

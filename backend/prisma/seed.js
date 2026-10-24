@@ -1,0 +1,80 @@
+import { PrismaClient } from "@prisma/client";
+
+const prisma = new PrismaClient();
+
+// [abreviatura, código, nombre]
+const regionales = [
+  ["ATN", "6010", "Antioquia Norte"],
+  ["ATS", "6020", "Antioquia Sur"],
+  ["BOS", "6030", "Bogotá Sur"],
+  ["CNB", "6040", "Cundinamarca Norte y Boyacá"],
+  ["CST", "6050", "Cundinamarca Sur y Territorios Especiales"],
+  ["VAL", "6060", "Valle"],
+  ["SAN", "6070", "Santander"],
+  ["CAT", "6080", "Costa Norte y Atlántico"],
+  ["EJE", "6090", "Eje Cafetero"],
+  ["SAB", "6100", "Sabanas"],
+  ["ATO", "6110", "Antioquia Oriente"],
+  ["VDU", "6120", "Valledupar"],
+  ["BON", "6130", "Bogotá Norte"],
+];
+
+// [código centro, nombre, regional, zona]
+const centros = [
+  ["6A01", "Antioquia Sur", "ATS", null],
+  ["6A03", "Antioquia Norte", "ATN", null],
+  ["6A04", "Tocancipá", "CNB", null],
+  ["6A05", "Valle del Cauca", "VAL", null],
+  ["6A06", "Bogotá Sur", "BOS", null],
+  ["6A07", "Laboratorio 6A07", "ATS", null],
+  ["6A08", "Sibaté", "CST", "CST-SIB"],
+  ["6A09", "Bogotá Norte", "BOS", null],
+  ["6A10", "Bucaramanga", "SAN", null],
+  ["6A12", "Costa Norte", "CAT", null],
+  ["6A13", "Antioquia Apartadó", "ATN", null],
+  ["6A14", "Cereté", "ATN", null],
+  ["6A15", "Tunja", "CNB", null],
+  ["6A18", "Ibagué", "CST", "CST-IBA"],
+  ["6A19", "Popayán", "VAL", null],
+  ["6A20", "Nariño", "VAL", null],
+  ["6A22", "Cúcuta", "SAN", null],
+  ["6A23", "Valledupar", "CAT", null],
+  ["6A24", "San Andrés", "CAT", null],
+  ["6A25", "Territorios Especiales", "CST", "CST-SIB"],
+  ["6A26", "Amazonas", "CST", "CST-IBA"],
+  ["6A27", "Eje", "EJE", null],
+  ["6A28", "Chocó", "EJE", null],
+  ["6A29", "Antioquia Apartadó", "SAB", "SAB-URA"],
+  ["6A30", "Cereté", "SAB", "SAB-CER"],
+  ["6A31", "Antioquia Oriente", "ATO", null],
+  ["6A32", "Valledupar", "VDU", null],
+  ["6A33", "Bogotá Norte", "BON", null],
+];
+
+async function main() {
+  for (const [abreviacion, codigo, nombre] of regionales) {
+    await prisma.regional.upsert({
+      where: { abreviacion },
+      update: { codigo, nombre },
+      create: { abreviacion, codigo, nombre },
+    });
+  }
+
+  for (const [codigo, nombre, abrev, zona] of centros) {
+    const regional = { connect: { abreviacion: abrev } };
+    await prisma.centro.upsert({
+      where: { codigo },
+      update: { nombre, zona, regional },
+      create: { codigo, nombre, zona, regional },
+    });
+  }
+
+  console.log(`Seed listo: ${regionales.length} regionales y ${centros.length} centros`);
+}
+
+main()
+  .catch((e) => {
+    console.error(e);
+    process.exit(1);
+  })
+  .finally(() => prisma.$disconnect());
