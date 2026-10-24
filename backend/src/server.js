@@ -1,11 +1,12 @@
 import "dotenv/config";
 import express from "express";
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "./lib/prisma.js";
+import authRouter from "./routes/auth.js";
 
 const app = express();
-const prisma = new PrismaClient();
 
 app.use(express.json());
+app.use("/api/auth", authRouter);
 
 // Prueba rápida de que el servidor está vivo
 app.get("/api/salud", (req, res) => {
