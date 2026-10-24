@@ -101,6 +101,7 @@ model Usuario {
   debeCambiarPassword Boolean   @default(true) @map("debe_cambiar_password")
   vencimientoPassword DateTime? @map("vencimiento_password")
   activo              Boolean   @default(true)
+  esAdmin             Boolean   @default(false) @map("es_admin")
   creadoEn            DateTime  @default(now()) @map("creado_en")
   regionalId          Int?      @map("regional_id")
   regional            Regional? @relation(fields: [regionalId], references: [id])
