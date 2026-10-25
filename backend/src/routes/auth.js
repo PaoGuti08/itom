@@ -2,13 +2,17 @@ import { Router } from "express";
 import { prisma } from "../lib/prisma.js";
 import { verificar, cifrar, cumplePolitica } from "../lib/password.js";
 import { firmarToken, requiereSesion } from "../lib/auth.js";
+import { describirAlcance } from "../lib/alcance.js";
 
 const router = Router();
 
 router.post("/login", async (req, res) => {
   const correo = String(req.body.correo || "").trim().toLowerCase();
   const password = String(req.body.password || "");
-  const u = await prisma.usuario.findUnique({ where: { correo } });
+  const u = await prisma.usuario.findUnique({
+    where: { correo },
+    include: { zona: true, regionales: { include: { regional: true } } },
+  });
 
   if (!u || !u.activo || !(await verificar(password, u.passwordHash))) {
     return res.status(401).json({ error: "Correo o contraseña incorrectos" });
@@ -18,7 +22,10 @@ router.post("/login", async (req, res) => {
   }
   res.json({
     token: firmarToken(u),
-    usuario: { nombre: u.nombre, cargo: u.cargo, rol: u.rol, esAdmin: u.esAdmin, debeCambiarPassword: u.debeCambiarPassword },
+    usuario: {
+      nombre: u.nombre, cargo: u.cargo, rol: u.rol, esAdmin: u.esAdmin,
+      debeCambiarPassword: u.debeCambiarPassword, alcance: describirAlcance(u),
+    },
   });
 });
 

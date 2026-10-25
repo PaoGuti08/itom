@@ -29,16 +29,18 @@ enum EstadoTienda {
 }
 
 model Regional {
-  id                 Int          @id @default(autoincrement())
-  abreviacion        String       @unique @db.VarChar(5)
-  codigo             String       @unique @db.VarChar(4)
-  nombre             String?      @db.VarChar(60)
+  id                 Int               @id @default(autoincrement())
+  abreviacion        String            @unique @db.VarChar(5)
+  codigo             String            @unique @db.VarChar(4)
+  nombre             String?           @db.VarChar(60)
+  zonaId             Int?              @map("zona_id")
+  zona               Zona?             @relation(fields: [zonaId], references: [id])
   centros            Centro[]
-  usuarios           Usuario[]
+  usuarios           UsuarioRegional[]
   sedes              Sede[]
   activos            Activo[]
-  movimientosOrigen  Movimiento[] @relation("movRegionalOrigen")
-  movimientosDestino Movimiento[] @relation("movRegionalDestino")
+  movimientosOrigen  Movimiento[]      @relation("movRegionalOrigen")
+  movimientosDestino Movimiento[]      @relation("movRegionalDestino")
 
   @@map("regional")
 }
@@ -99,19 +101,21 @@ model TrasladoTienda {
 }
 
 model Usuario {
-  id                  Int          @id @default(autoincrement())
-  correo              String       @unique @db.VarChar(120)
-  nombre              String       @db.VarChar(120)
-  cargo               String       @db.VarChar(80)
+  id                  Int               @id @default(autoincrement())
+  correo              String            @unique @db.VarChar(120)
+  nombre              String            @db.VarChar(120)
+  cargo               String            @db.VarChar(80)
   rol                 Rol
-  passwordHash        String       @map("password_hash") @db.VarChar(100)
-  debeCambiarPassword Boolean      @default(true) @map("debe_cambiar_password")
-  vencimientoPassword DateTime?    @map("vencimiento_password")
-  activo              Boolean      @default(true)
-  esAdmin             Boolean      @default(false) @map("es_admin")
-  creadoEn            DateTime     @default(now()) @map("creado_en")
-  regionalId          Int?         @map("regional_id")
-  regional            Regional?    @relation(fields: [regionalId], references: [id])
+  passwordHash        String            @map("password_hash") @db.VarChar(100)
+  debeCambiarPassword Boolean           @default(true) @map("debe_cambiar_password")
+  vencimientoPassword DateTime?         @map("vencimiento_password")
+  activo              Boolean           @default(true)
+  esAdmin             Boolean           @default(false) @map("es_admin")
+  creadoEn            DateTime          @default(now()) @map("creado_en")
+  nacional            Boolean           @default(false)
+  zonaId              Int?              @map("zona_id")
+  zona                Zona?             @relation(fields: [zonaId], references: [id])
+  regionales          UsuarioRegional[]
   movimientos         Movimiento[]
 
   @@map("usuario")
@@ -245,4 +249,23 @@ model Movimiento {
 
   @@index([activoId])
   @@map("movimiento")
+}
+
+model Zona {
+  id         Int        @id @default(autoincrement())
+  nombre     String     @unique @db.VarChar(40)
+  regionales Regional[]
+  usuarios   Usuario[]
+
+  @@map("zona")
+}
+
+model UsuarioRegional {
+  usuarioId  Int      @map("usuario_id")
+  regionalId Int      @map("regional_id")
+  usuario    Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  regional   Regional @relation(fields: [regionalId], references: [id])
+
+  @@id([usuarioId, regionalId])
+  @@map("usuario_regional")
 }

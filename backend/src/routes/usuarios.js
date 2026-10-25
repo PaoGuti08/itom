@@ -14,8 +14,24 @@ const CORREO_VALIDO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const campos = {
   id: true, correo: true, nombre: true, cargo: true, rol: true,
   esAdmin: true, activo: true, debeCambiarPassword: true, vencimientoPassword: true,
-  regional: { select: { abreviacion: true } },
+  nacional: true,
+  zona: { select: { nombre: true } },
+  regionales: { select: { regional: { select: { abreviacion: true } } } },
 };
+
+// Convierte ["ATN", "ATO"] en los id de esas regionales.
+// Si alguna no existe, devuelve el mensaje de error.
+async function buscarRegionales(lista) {
+  if (!Array.isArray(lista)) return { error: "regionales debe ser una lista, por ejemplo [\"ATN\", \"ATO\"]" };
+  const abreviaciones = [...new Set(lista.map((a) => String(a).trim().toUpperCase()))];
+  const encontradas = await prisma.regional.findMany({
+    where: { abreviacion: { in: abreviaciones } },
+    select: { id: true, abreviacion: true },
+  });
+  const faltan = abreviaciones.filter((a) => !encontradas.some((r) => r.abreviacion === a));
+  if (faltan.length) return { error: `Regionales que no existen: ${faltan.join(", ")}` };
+  return { ids: encontradas.map((r) => r.id) };
+}
 
 router.get("/", async (req, res) => {
   res.json(await prisma.usuario.findMany({ select: campos, orderBy: { nombre: "asc" } }));
@@ -25,36 +41,41 @@ router.post("/", async (req, res) => {
   const correo = String(req.body.correo || "").trim().toLowerCase();
   const nombre = String(req.body.nombre || "").trim();
   const cargo = String(req.body.cargo || "").trim();
-  const { rol, regional, esAdmin = false } = req.body;
+  const { rol, zona, regionales = [], nacional = false, esAdmin = false } = req.body;
 
   if (!CORREO_VALIDO.test(correo)) return res.status(400).json({ error: "Correo no válido" });
   if (!nombre || !cargo) return res.status(400).json({ error: "Nombre y cargo son obligatorios" });
   if (!ROLES.includes(rol)) return res.status(400).json({ error: `Rol no válido. Use: ${ROLES.join(", ")}` });
+
+  const r = await buscarRegionales(regionales);
+  if (r.error) return res.status(400).json({ error: r.error });
 
   const temporal = generarTemporal();
   try {
     const usuario = await prisma.usuario.create({
       data: {
         correo, nombre, cargo, rol,
+        nacional: nacional === true,
         esAdmin: esAdmin === true,
         passwordHash: await cifrar(temporal),
         debeCambiarPassword: true,
         vencimientoPassword: vencimientoTemporal(),
-        ...(regional && { regional: { connect: { abreviacion: regional } } }),
+        ...(zona && { zona: { connect: { nombre: zona } } }),
+        regionales: { create: r.ids.map((regionalId) => ({ regionalId })) },
       },
       select: campos,
     });
     res.status(201).json({ usuario, passwordTemporal: temporal });
   } catch (e) {
     if (e.code === "P2002") return res.status(409).json({ error: "Ya existe un usuario con ese correo" });
-    if (e.code === "P2025") return res.status(400).json({ error: "La regional no existe" });
+    if (e.code === "P2025") return res.status(400).json({ error: "La zona no existe" });
     throw e;
   }
 });
 
 router.patch("/:id", async (req, res) => {
   const id = Number(req.params.id);
-  const { nombre, cargo, rol, regional, activo, esAdmin } = req.body;
+  const { nombre, cargo, rol, zona, regionales, nacional, activo, esAdmin } = req.body;
 
   if (rol !== undefined && !ROLES.includes(rol)) return res.status(400).json({ error: "Rol no válido" });
   if (id === req.usuario.sub && (activo === false || esAdmin === false)) {
@@ -65,16 +86,23 @@ router.patch("/:id", async (req, res) => {
   if (nombre !== undefined) data.nombre = String(nombre).trim();
   if (cargo !== undefined) data.cargo = String(cargo).trim();
   if (rol !== undefined) data.rol = rol;
+  if (nacional !== undefined) data.nacional = nacional === true;
   if (activo !== undefined) data.activo = activo === true;
   if (esAdmin !== undefined) data.esAdmin = esAdmin === true;
-  if (regional !== undefined) {
-    data.regional = regional ? { connect: { abreviacion: regional } } : { disconnect: true };
+  if (zona !== undefined) {
+    data.zona = zona ? { connect: { nombre: zona } } : { disconnect: true };
+  }
+  if (regionales !== undefined) {
+    const r = await buscarRegionales(regionales);
+    if (r.error) return res.status(400).json({ error: r.error });
+    // Reemplaza la lista completa: borra las anteriores y crea las nuevas
+    data.regionales = { deleteMany: {}, create: r.ids.map((regionalId) => ({ regionalId })) };
   }
 
   try {
     res.json(await prisma.usuario.update({ where: { id }, data, select: campos }));
   } catch (e) {
-    if (e.code === "P2025") return res.status(404).json({ error: "Usuario o regional no encontrado" });
+    if (e.code === "P2025") return res.status(404).json({ error: "Usuario o zona no encontrado" });
     throw e;
   }
 });

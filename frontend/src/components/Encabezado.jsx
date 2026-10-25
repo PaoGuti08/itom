@@ -14,6 +14,7 @@ export default function Encabezado() {
         <span>
           <strong>{usuario.nombre}</strong>
           <small>{usuario.cargo}</small>
+          {usuario.alcance && <small>{usuario.alcance}</small>}
         </span>
         <button className="secundario" onClick={cerrar}>Salir</button>
       </div>

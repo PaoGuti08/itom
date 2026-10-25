@@ -18,6 +18,7 @@ const usuario = await prisma.usuario.create({
     cargo,
     rol: "gestor",
     esAdmin: true,
+    nacional: true,
     passwordHash: await cifrar(temporal),
     debeCambiarPassword: true,
     vencimientoPassword: vencimientoTemporal(),

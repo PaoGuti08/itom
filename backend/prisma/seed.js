@@ -70,6 +70,19 @@ async function main() {
     });
   }
 
+    // Zonas de subgerencia
+  const zonas = {
+    "Zona 1": ["ATN", "ATO", "ATS", "SAB", "EJE", "VAL"],
+    "Zona 2": ["BOS", "BON", "CNB", "CST", "SAN", "CAT", "VDU"],
+  };
+  for (const [nombre, abreviaciones] of Object.entries(zonas)) {
+    const zona = await prisma.zona.upsert({ where: { nombre }, update: {}, create: { nombre } });
+    await prisma.regional.updateMany({
+      where: { abreviacion: { in: abreviaciones } },
+      data: { zonaId: zona.id },
+    });
+  }
+
   for (const [codigo, nombre, abrev, zona] of centros) {
     const regional = { connect: { abreviacion: abrev } };
     await prisma.centro.upsert({

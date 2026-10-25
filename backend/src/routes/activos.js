@@ -1,12 +1,10 @@
 import { Router } from "express";
 import { prisma } from "../lib/prisma.js";
 import { requiereSesion, requiereRol } from "../lib/auth.js";
+import { filtroRegional } from "../lib/alcance.js";
 
 const router = Router();
 router.use(requiereSesion, requiereRol("gestor", "analista", "coordinador", "subgerencia", "colaboracion_ti"));
-
-// Usuarios de Nacional (sin regional) ven todo; los demás, solo su regional
-const alcance = (usuario) => (usuario.regionalId ? { regionalId: usuario.regionalId } : {});
 
 const resumen = {
   id: true, serial: true, imei: true, activoFijo: true, estado: true, tipoUbicacion: true, responsable: true,
@@ -25,7 +23,7 @@ router.get("/buscar", async (req, res) => {
   const contiene = { contains: q, mode: "insensitive" };
   const activos = await prisma.activo.findMany({
     where: {
-      ...alcance(req.usuario),
+      ...(await filtroRegional(req.usuario.sub)),
       OR: [
         { serial: contiene },
         { imei: contiene },
@@ -49,7 +47,7 @@ router.get("/:id", async (req, res) => {
     return res.status(400).json({ error: "Identificador no válido" });
   }
   const activo = await prisma.activo.findFirst({
-    where: { id, ...alcance(req.usuario) },
+    where: { id, ...(await filtroRegional(req.usuario.sub)) },
     include: {
       modelo: { include: { tipo: true } },
       tienda: { select: { codigoTienda: true, nombre: true, cliente: true } },
