@@ -2,7 +2,7 @@ import jwt from "jsonwebtoken";
 
 export function firmarToken(u) {
   return jwt.sign(
-    { sub: u.id, rol: u.rol, esAdmin: u.esAdmin, debeCambiar: u.debeCambiarPassword },
+    { sub: u.id, rol: u.rol, esAdmin: u.esAdmin, debeCambiar: u.debeCambiarPassword, regionalId: u.regionalId },
     process.env.JWT_SECRET,
     { expiresIn: "8h" }
   );

@@ -158,6 +158,7 @@ model ModeloEquipo {
   fabricante  String?    @db.VarChar(40)
   modelo      String     @db.VarChar(60)
   descripcion String?    @db.VarChar(120)
+  inalambrico Boolean    @default(false)
   tipo        TipoEquipo @relation(fields: [tipoId], references: [id])
   activos     Activo[]
 

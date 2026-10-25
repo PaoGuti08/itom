@@ -1,0 +1,173 @@
+// Datos FICTICIOS para probar ITOM (trabajo de grado).
+// Se pueden ejecutar muchas veces: borra y vuelve a crear solo los datos de prueba.
+import "dotenv/config";
+import { PrismaClient } from "@prisma/client";
+
+const prisma = new PrismaClient();
+const MARCA = "Dato de prueba";
+
+// Números "aleatorios" repetibles: siempre salen los mismos datos
+let semilla = 2026;
+function azar() {
+  semilla = (semilla * 1103515245 + 12345) % 2147483648;
+  return semilla / 2147483648;
+}
+const entero = (min, max) => min + Math.floor(azar() * (max - min + 1));
+const digitos = (n) => Array.from({ length: n }, () => entero(0, 9)).join("");
+const letras = (n) => Array.from({ length: n }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ0123456789"[entero(0, 33)]).join("");
+const sumarDias = (fecha, dias) => new Date(fecha.getTime() + dias * 86400000);
+
+// [tipo, fabricante, modelo, descripción, inalámbrico, cómo se ve su serial]
+const modelos = [
+  ["CPU POS", "WINCOR", "BEETLE-M3", "Beetle /M-III", false, () => "53R" + digitos(7)],
+  ["ESCANER POS", "ZEBRA", "DS2208", "Zebra DS2208", false, () => "2122" + digitos(10)],
+  ["PDA", "ZEBRA", "TC15", "Zebra TC15", false, () => "S" + digitos(14)],
+  ["IMPRESORA PRECIOS", "ZEBRA", "ZD621", "Zebra ZD621", false, () => "D4J" + digitos(9)],
+  ["COMPUTADOR ESCRITORIO", "LENOVO", "11JQSB2J00", "ThinkCentre M70q", false, () => "MZ0" + letras(5)],
+  ["COMPUTADOR PORTATIL", "LENOVO", "21M4S11M00", "ThinkPad E14", false, () => "PF" + letras(6)],
+  ["CELULAR", "SAMSUNG", "SM-A256", "Galaxy A25", false, () => "R" + letras(10)],
+  ["MONITOR PC", "LENOVO", "E22-40", "ThinkVision E22-40", false, () => "V9" + letras(6)],
+  ["COMBO MOUSE Y TECLADO", "LOGITECH", "MK270", "Combo inalámbrico MK270", true, () => "2236" + letras(8)],
+  ["MERAKI", "CISCO", "MX67", "Meraki MX67", false, () => "Q2" + letras(2) + "-" + letras(4) + "-" + letras(4)],
+];
+
+async function limpiar() {
+  await prisma.movimiento.deleteMany({ where: { activo: { observaciones: MARCA } } });
+  await prisma.activo.deleteMany({ where: { observaciones: MARCA } });
+  await prisma.tienda.deleteMany({ where: { cliente: { startsWith: "99" } } });
+}
+
+async function main() {
+  await limpiar();
+
+  const admin = await prisma.usuario.findFirst({ where: { esAdmin: true }, orderBy: { id: "asc" } });
+  if (!admin) throw new Error("Primero cree el usuario administrador");
+
+  // Modelos de equipo
+  const modelosBD = [];
+  for (const [tipoNombre, fabricante, modelo, descripcion, inalambrico, serial] of modelos) {
+    const tipo = await prisma.tipoEquipo.findUnique({ where: { nombre: tipoNombre } });
+    const m = await prisma.modeloEquipo.upsert({
+      where: { tipoId_modelo: { tipoId: tipo.id, modelo } },
+      update: { fabricante, descripcion, inalambrico },
+      create: { tipoId: tipo.id, fabricante, modelo, descripcion, inalambrico },
+    });
+    modelosBD.push({ ...m, tipoNombre, serial });
+  }
+  const modelo = (tipo) => modelosBD.find((m) => m.tipoNombre === tipo);
+
+  // Dos tiendas ficticias por regional, en el primer centro de cada una
+  const regionales = await prisma.regional.findMany({
+    orderBy: { codigo: "asc" },
+    include: { centros: { orderBy: { codigo: "asc" }, take: 1 }, sedes: { where: { tipo: "cedi" } } },
+  });
+  let n = 0;
+  for (const r of regionales) {
+    r.tiendas = [];
+    for (let k = 1; k <= 2; k++) {
+      n++;
+      const centro = r.centros[0];
+      r.tiendas.push(
+        await prisma.tienda.create({
+          data: {
+            cliente: "99" + String(n).padStart(3, "0"),
+            codigoTienda: centro.codigo + "9" + String(n).padStart(3, "0"),
+            centroBeneficio: centro.codigo + "T9" + String(n).padStart(4, "0"),
+            nombre: `Tienda Prueba ${r.abreviacion} ${k}`,
+            puestosPos: entero(2, 4),
+            fechaApertura: new Date(Date.UTC(entero(2012, 2024), entero(0, 11), entero(1, 28))),
+            centroId: centro.id,
+          },
+        })
+      );
+    }
+  }
+
+  // 50 activos en distintos estados y ubicaciones
+  const hoy = new Date();
+  let activos = 0;
+  let movimientos = 0;
+  for (let i = 0; i < 50; i++) {
+    const r = regionales[i % regionales.length];
+    const cedi = r.sedes[0];
+    const tienda = r.tiendas[i % 2];
+    const persona = `Usuario Ficticio ${String(i + 1).padStart(2, "0")}`;
+    const caso = i % 10;
+
+    let tipo, estado, ubicacion, responsable = null, cargo = null;
+    if (caso <= 1) [tipo, estado, ubicacion] = ["CPU POS", "asignado", "tienda"];
+    else if (caso === 2) [tipo, estado, ubicacion] = [i % 20 === 2 ? "ESCANER POS" : "MERAKI", "asignado", "tienda"];
+    else if (caso === 3) [tipo, estado, ubicacion] = ["PDA", "asignado", "tienda"];
+    else if (caso === 4) [tipo, estado, ubicacion] = ["IMPRESORA PRECIOS", "asignado", "tienda"];
+    else if (caso === 5) [tipo, estado, ubicacion, responsable, cargo] = ["COMPUTADOR ESCRITORIO", "asignado", "sede", persona, "Analista administrativo"];
+    else if (caso === 6) [tipo, estado, ubicacion, responsable, cargo] = ["COMPUTADOR PORTATIL", "asignado", "rodamiento", persona, "Jefe de zona"];
+    else if (caso === 7) [tipo, estado, ubicacion, responsable, cargo] = ["CELULAR", "asignado", "rodamiento", persona, "Jefe de zona"];
+    else if (caso === 8) [tipo, estado, ubicacion] = [i % 20 === 8 ? "COMPUTADOR ESCRITORIO" : "COMBO MOUSE Y TECLADO", "bodega", "sede"];
+    else [tipo, estado, ubicacion] = i < 25 ? ["PDA", "en_reparacion", "sede"] : ["MONITOR PC", "retirado", null];
+
+    const m = modelo(tipo);
+    const esComputador = tipo.startsWith("COMPUTADOR");
+    const compra = new Date(Date.UTC(entero(2019, 2025), entero(0, 11), entero(1, 28)));
+    const enTienda = ubicacion === "tienda";
+    const enSede = ubicacion === "sede";
+
+    const activo = await prisma.activo.create({
+      data: {
+        serial: m.serial(),
+        imei: ["PDA", "CELULAR"].includes(tipo) ? "35" + digitos(13) : null,
+        activoFijo: ["COMBO MOUSE Y TECLADO"].includes(tipo) ? null : String(2080000 + i * 37),
+        modeloId: m.id,
+        estado,
+        tipoUbicacion: ubicacion,
+        tiendaId: enTienda ? tienda.id : null,
+        sedeId: enSede ? cedi.id : null,
+        regionalId: r.id,
+        responsable,
+        cargoResponsable: cargo,
+        centroCosto: enTienda ? tienda.codigoTienda : enSede ? r.centros[0].codigo + "0900" : null,
+        fechaCompra: compra,
+        inicioGarantia: compra,
+        finGarantia: sumarDias(compra, 3 * 365),
+        finLeasing: tipo === "COMPUTADOR PORTATIL" ? sumarDias(compra, 4 * 365) : null,
+        ultimoLoginUsuario: esComputador && estado === "asignado" ? `usuario.ficticio${String(i + 1).padStart(2, "0")}` : null,
+        ultimoLoginFecha: esComputador && estado === "asignado" ? sumarDias(hoy, -entero(0, 20)) : null,
+        observaciones: MARCA,
+      },
+    });
+    activos++;
+
+    // Historial: entrada al CEDI, asignación y, según el caso, reparación o retiro
+    const comunes = { activoId: activo.id, usuarioId: admin.id, regionalOrigenId: r.id, regionalDestinoId: r.id, observaciones: MARCA };
+    const historial = [{ tipo: "entrada", fecha: compra, sedeDestinoId: cedi.id, ticket: "REQ-" + digitos(5) }];
+    if (estado !== "bodega") {
+      historial.push({
+        tipo: "asignacion",
+        fecha: sumarDias(compra, entero(3, 20)),
+        sedeOrigenId: cedi.id,
+        tiendaDestinoId: enTienda || tipo === "PDA" || tipo === "MONITOR PC" ? tienda.id : null,
+        sedeDestinoId: ubicacion === "sede" && tipo !== "PDA" ? cedi.id : null,
+        responsableNuevo: responsable,
+        ticket: "REQ-" + digitos(5),
+      });
+    }
+    if (estado === "en_reparacion") {
+      historial.push({ tipo: "envio_reparacion", fecha: sumarDias(hoy, -entero(2, 15)), tiendaOrigenId: tienda.id, sedeDestinoId: cedi.id, ticket: "INC-" + digitos(5) });
+    }
+    if (estado === "retirado") {
+      historial.push({ tipo: "retiro", fecha: sumarDias(hoy, -entero(10, 90)), tiendaOrigenId: tienda.id, ticket: "INC-" + digitos(5) });
+    }
+    for (const mov of historial) {
+      await prisma.movimiento.create({ data: { ...comunes, ...mov } });
+      movimientos++;
+    }
+  }
+
+  console.log(`Datos de prueba: ${regionales.length * 2} tiendas, ${modelosBD.length} modelos, ${activos} activos y ${movimientos} movimientos`);
+}
+
+main()
+  .catch((e) => {
+    console.error(e);
+    process.exit(1);
+  })
+  .finally(() => prisma.$disconnect());
