@@ -29,12 +29,16 @@ enum EstadoTienda {
 }
 
 model Regional {
-  id          Int       @id @default(autoincrement())
-  abreviacion String    @unique @db.VarChar(5)
-  codigo      String    @unique @db.VarChar(4)
-  nombre      String?   @db.VarChar(60)
-  centros     Centro[]
-  usuarios    Usuario[]
+  id                 Int          @id @default(autoincrement())
+  abreviacion        String       @unique @db.VarChar(5)
+  codigo             String       @unique @db.VarChar(4)
+  nombre             String?      @db.VarChar(60)
+  centros            Centro[]
+  usuarios           Usuario[]
+  sedes              Sede[]
+  activos            Activo[]
+  movimientosOrigen  Movimiento[] @relation("movRegionalOrigen")
+  movimientosDestino Movimiento[] @relation("movRegionalDestino")
 
   @@map("regional")
 }
@@ -54,24 +58,27 @@ model Centro {
 }
 
 model Tienda {
-  id              Int              @id @default(autoincrement())
-  cliente         String           @unique @db.VarChar(10)
-  codigoTienda    String           @unique @map("codigo_tienda") @db.VarChar(8)
-  centroBeneficio String           @map("centro_beneficio") @db.VarChar(10)
-  nombre          String           @db.VarChar(60)
-  estado          EstadoTienda     @default(AC)
-  direccion       String?          @db.VarChar(120)
-  departamento    String?          @db.VarChar(40)
-  municipio       String?          @db.VarChar(60)
-  barrio          String?          @db.VarChar(60)
-  latitud         Decimal?         @db.Decimal(9, 6)
-  longitud        Decimal?         @db.Decimal(9, 6)
-  fechaApertura   DateTime?        @map("fecha_apertura") @db.Date
-  fechaCierre     DateTime?        @map("fecha_cierre") @db.Date
-  puestosPos      Int?             @map("puestos_pos")
-  centroId        Int              @map("centro_id")
-  centro          Centro           @relation(fields: [centroId], references: [id])
-  traslados       TrasladoTienda[]
+  id                 Int              @id @default(autoincrement())
+  cliente            String           @unique @db.VarChar(10)
+  codigoTienda       String           @unique @map("codigo_tienda") @db.VarChar(8)
+  centroBeneficio    String           @map("centro_beneficio") @db.VarChar(10)
+  nombre             String           @db.VarChar(60)
+  estado             EstadoTienda     @default(AC)
+  direccion          String?          @db.VarChar(120)
+  departamento       String?          @db.VarChar(40)
+  municipio          String?          @db.VarChar(60)
+  barrio             String?          @db.VarChar(60)
+  latitud            Decimal?         @db.Decimal(9, 6)
+  longitud           Decimal?         @db.Decimal(9, 6)
+  fechaApertura      DateTime?        @map("fecha_apertura") @db.Date
+  fechaCierre        DateTime?        @map("fecha_cierre") @db.Date
+  puestosPos         Int?             @map("puestos_pos")
+  centroId           Int              @map("centro_id")
+  centro             Centro           @relation(fields: [centroId], references: [id])
+  traslados          TrasladoTienda[]
+  activos            Activo[]
+  movimientosOrigen  Movimiento[]     @relation("movTiendaOrigen")
+  movimientosDestino Movimiento[]     @relation("movTiendaDestino")
 
   @@map("tienda")
 }
@@ -92,19 +99,149 @@ model TrasladoTienda {
 }
 
 model Usuario {
-  id                  Int       @id @default(autoincrement())
-  correo              String    @unique @db.VarChar(120)
-  nombre              String    @db.VarChar(120)
-  cargo               String    @db.VarChar(80)
+  id                  Int          @id @default(autoincrement())
+  correo              String       @unique @db.VarChar(120)
+  nombre              String       @db.VarChar(120)
+  cargo               String       @db.VarChar(80)
   rol                 Rol
-  passwordHash        String    @map("password_hash") @db.VarChar(100)
-  debeCambiarPassword Boolean   @default(true) @map("debe_cambiar_password")
-  vencimientoPassword DateTime? @map("vencimiento_password")
-  activo              Boolean   @default(true)
-  esAdmin             Boolean   @default(false) @map("es_admin")
-  creadoEn            DateTime  @default(now()) @map("creado_en")
-  regionalId          Int?      @map("regional_id")
-  regional            Regional? @relation(fields: [regionalId], references: [id])
+  passwordHash        String       @map("password_hash") @db.VarChar(100)
+  debeCambiarPassword Boolean      @default(true) @map("debe_cambiar_password")
+  vencimientoPassword DateTime?    @map("vencimiento_password")
+  activo              Boolean      @default(true)
+  esAdmin             Boolean      @default(false) @map("es_admin")
+  creadoEn            DateTime     @default(now()) @map("creado_en")
+  regionalId          Int?         @map("regional_id")
+  regional            Regional?    @relation(fields: [regionalId], references: [id])
+  movimientos         Movimiento[]
 
   @@map("usuario")
+}
+
+enum EstadoActivo {
+  bodega
+  asignado
+  en_reparacion
+  retirado
+}
+
+enum TipoSede {
+  cedi
+  bodega_alterna
+}
+
+enum TipoUbicacion {
+  tienda
+  sede
+  rodamiento
+}
+
+enum TipoMovimiento {
+  entrada
+  asignacion
+  traslado
+  envio_reparacion
+  retorno_reparacion
+  retiro
+}
+
+model TipoEquipo {
+  id      Int            @id @default(autoincrement())
+  nombre  String         @unique @db.VarChar(40)
+  modelos ModeloEquipo[]
+
+  @@map("tipo_equipo")
+}
+
+model ModeloEquipo {
+  id          Int        @id @default(autoincrement())
+  tipoId      Int        @map("tipo_id")
+  fabricante  String?    @db.VarChar(40)
+  modelo      String     @db.VarChar(60)
+  descripcion String?    @db.VarChar(120)
+  tipo        TipoEquipo @relation(fields: [tipoId], references: [id])
+  activos     Activo[]
+
+  @@unique([tipoId, modelo])
+  @@map("modelo_equipo")
+}
+
+model Sede {
+  id                 Int          @id @default(autoincrement())
+  nombre             String       @db.VarChar(80)
+  tipo               TipoSede
+  direccion          String?      @db.VarChar(150)
+  regionalId         Int          @map("regional_id")
+  regional           Regional     @relation(fields: [regionalId], references: [id])
+  activos            Activo[]
+  movimientosOrigen  Movimiento[] @relation("movSedeOrigen")
+  movimientosDestino Movimiento[] @relation("movSedeDestino")
+
+  @@unique([regionalId, nombre])
+  @@map("sede")
+}
+
+model Activo {
+  id                  Int            @id @default(autoincrement())
+  serial              String         @unique @db.VarChar(40)
+  imei                String?        @unique @db.VarChar(15)
+  activoFijo          String?        @unique @map("activo_fijo") @db.VarChar(20)
+  modeloId            Int            @map("modelo_id")
+  estado              EstadoActivo   @default(bodega)
+  tipoUbicacion       TipoUbicacion? @map("tipo_ubicacion")
+  tiendaId            Int?           @map("tienda_id")
+  sedeId              Int?           @map("sede_id")
+  responsable         String?        @db.VarChar(120)
+  cargoResponsable    String?        @map("cargo_responsable") @db.VarChar(80)
+  centroCosto         String?        @map("centro_costo") @db.VarChar(10)
+  fechaCompra         DateTime?      @map("fecha_compra") @db.Date
+  inicioGarantia      DateTime?      @map("inicio_garantia") @db.Date
+  finGarantia         DateTime?      @map("fin_garantia") @db.Date
+  finLeasing          DateTime?      @map("fin_leasing") @db.Date
+  fechaCapitalizacion DateTime?      @map("fecha_capitalizacion") @db.Date
+  ultimoLoginUsuario  String?        @map("ultimo_login_usuario") @db.VarChar(120)
+  ultimoLoginFecha    DateTime?      @map("ultimo_login_fecha")
+  observaciones       String?        @db.VarChar(500)
+  creadoEn            DateTime       @default(now()) @map("creado_en")
+  actualizadoEn       DateTime       @updatedAt @map("actualizado_en")
+  modelo              ModeloEquipo   @relation(fields: [modeloId], references: [id])
+  tienda              Tienda?        @relation(fields: [tiendaId], references: [id])
+  sede                Sede?          @relation(fields: [sedeId], references: [id])
+  regionalId          Int?           @map("regional_id")
+  regional            Regional?      @relation(fields: [regionalId], references: [id])
+  movimientos         Movimiento[]
+
+  @@index([tiendaId])
+  @@index([sedeId])
+  @@index([regionalId])
+  @@map("activo")
+}
+
+model Movimiento {
+  id                  Int            @id @default(autoincrement())
+  activoId            Int            @map("activo_id")
+  tipo                TipoMovimiento
+  fecha               DateTime       @default(now())
+  tiendaOrigenId      Int?           @map("tienda_origen_id")
+  tiendaDestinoId     Int?           @map("tienda_destino_id")
+  sedeOrigenId        Int?           @map("sede_origen_id")
+  sedeDestinoId       Int?           @map("sede_destino_id")
+  responsableAnterior String?        @map("responsable_anterior") @db.VarChar(120)
+  responsableNuevo    String?        @map("responsable_nuevo") @db.VarChar(120)
+  ticket              String?        @db.VarChar(20)
+  actaPdf             String?        @map("acta_pdf") @db.VarChar(255)
+  observaciones       String?        @db.VarChar(500)
+  usuarioId           Int            @map("usuario_id")
+  activo              Activo         @relation(fields: [activoId], references: [id])
+  tiendaOrigen        Tienda?        @relation("movTiendaOrigen", fields: [tiendaOrigenId], references: [id])
+  tiendaDestino       Tienda?        @relation("movTiendaDestino", fields: [tiendaDestinoId], references: [id])
+  sedeOrigen          Sede?          @relation("movSedeOrigen", fields: [sedeOrigenId], references: [id])
+  sedeDestino         Sede?          @relation("movSedeDestino", fields: [sedeDestinoId], references: [id])
+  usuario             Usuario        @relation(fields: [usuarioId], references: [id])
+  regionalOrigenId    Int?           @map("regional_origen_id")
+  regionalDestinoId   Int?           @map("regional_destino_id")
+  regionalOrigen      Regional?      @relation("movRegionalOrigen", fields: [regionalOrigenId], references: [id])
+  regionalDestino     Regional?      @relation("movRegionalDestino", fields: [regionalDestinoId], references: [id])
+
+  @@index([activoId])
+  @@map("movimiento")
 }

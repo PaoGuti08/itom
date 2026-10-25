@@ -51,6 +51,16 @@ const centros = [
   ["6A33", "Bogotá Norte", "BON", null],
 ];
 
+const tiposEquipo = [
+  "ADAPTADOR DE VIDEO", "AP", "BATERÍA PDA", "CAJON MONEDERO", "CAMARA PC",
+  "CARGADOR PORTATIL", "CELULAR", "COMBO MOUSE Y TECLADO", "COMPUTADOR ESCRITORIO",
+  "COMPUTADOR PORTATIL", "CPU POS", "DIADEMA", "DISCO DURO", "ESCANER POS",
+  "FORRO PDA", "FUENTE NCR", "IMPRESORA POS", "IMPRESORA PRECIOS", "MALETIN",
+  "MERAKI", "MONITOR PC", "MONITOR POS", "MOUSE", "PARLANTES", "PDA", "POE",
+  "QUEMADOR", "ROUTER", "SERVIDOR FISICO", "SSD", "SWITCH", "TECLADO PC",
+  "TECLADO POS", "TELEFONO", "TELEVISOR", "VIDEO BEAM", "VISOR DE PESO",
+];
+
 async function main() {
   for (const [abreviacion, codigo, nombre] of regionales) {
     await prisma.regional.upsert({
@@ -69,7 +79,26 @@ async function main() {
     });
   }
 
-  console.log(`Seed listo: ${regionales.length} regionales y ${centros.length} centros`);
+    for (const nombre of tiposEquipo) {
+    await prisma.tipoEquipo.upsert({
+      where: { nombre },
+      update: {},
+      create: { nombre },
+    });
+  }
+
+  // Un CEDI principal por regional (las bodegas alternas se crean desde ITOM)
+  for (const [abreviacion] of regionales) {
+    const regional = await prisma.regional.findUnique({ where: { abreviacion } });
+    const nombre = `CEDI ${abreviacion}`;
+    await prisma.sede.upsert({
+      where: { regionalId_nombre: { regionalId: regional.id, nombre } },
+      update: {},
+      create: { nombre, tipo: "cedi", regionalId: regional.id },
+    });
+  }
+
+    console.log(`Seed listo: ${regionales.length} regionales, ${centros.length} centros, ${tiposEquipo.length} tipos de equipo y ${regionales.length} CEDI`);
 }
 
 main()
