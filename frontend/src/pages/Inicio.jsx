@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import Encabezado from "../components/Encabezado.jsx";
 import { useSesion } from "../sesion.jsx";
 import robot from "../assets/robot-completo.png";
@@ -18,11 +19,10 @@ export default function Inicio() {
           </div>
         </section>
         <section className="modulos">
-          <div className="tarjeta modulo pronto">
+          <Link to="/activos" className="tarjeta modulo">
             <h2>Consultar activo</h2>
             <p className="suave">Busca un equipo por serial, IMEI, activo fijo, responsable o tienda.</p>
-            <small>Próximamente</small>
-          </div>
+          </Link>
         </section>
       </main>
     </>
