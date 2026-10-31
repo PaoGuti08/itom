@@ -5,6 +5,8 @@ import authRouter from "./routes/auth.js";
 import usuariosRouter from "./routes/usuarios.js";
 import activosRouter from "./routes/activos.js";
 import catalogosRouter from "./routes/catalogos.js";
+import despachosRouter from "./routes/despachos.js";
+import notificacionesRouter from "./routes/notificaciones.js";
 
 if (!process.env.JWT_SECRET) {
   console.error("Falta JWT_SECRET en el archivo .env");
@@ -13,11 +15,13 @@ if (!process.env.JWT_SECRET) {
 
 const app = express();
 
-app.use(express.json());
+app.use(express.json({ limit: "2mb" })); // hasta 2 MB, para importar archivos grandes
 app.use("/api/auth", authRouter);
 app.use("/api/usuarios", usuariosRouter);
 app.use("/api/activos", activosRouter);
 app.use("/api/catalogos", catalogosRouter);
+app.use("/api/despachos", despachosRouter);
+app.use("/api/notificaciones", notificacionesRouter);
 
 // Prueba rápida de que el servidor está vivo
 app.get("/api/salud", (req, res) => {

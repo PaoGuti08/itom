@@ -15,6 +15,11 @@ router.get("/modelos", async (req, res) => {
   }));
 });
 
+// GET /api/catalogos/tipos
+router.get("/tipos", async (req, res) => {
+  res.json(await prisma.tipoEquipo.findMany({ select: { id: true, nombre: true }, orderBy: { nombre: "asc" } }));
+});
+
 // GET /api/catalogos/regionales  (solo las que el usuario puede usar)
 router.get("/regionales", async (req, res) => {
   const ids = await regionalesPermitidas(req.usuario.sub);
