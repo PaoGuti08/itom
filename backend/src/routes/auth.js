@@ -20,6 +20,9 @@ router.post("/login", async (req, res) => {
   if (u.debeCambiarPassword && u.vencimientoPassword < new Date()) {
     return res.status(401).json({ error: "La contraseña temporal venció. Solicite una nueva al administrador" });
   }
+
+  await prisma.ingreso.create({ data: { usuarioId: u.id } }); // para medir el uso de ITOM
+  
   res.json({
     token: firmarToken(u),
     usuario: {

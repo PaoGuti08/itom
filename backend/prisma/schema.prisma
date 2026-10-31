@@ -41,6 +41,7 @@ model Regional {
   activos            Activo[]
   movimientosOrigen  Movimiento[]      @relation("movRegionalOrigen")
   movimientosDestino Movimiento[]      @relation("movRegionalDestino")
+  despachos          Despacho[]
 
   @@map("regional")
 }
@@ -117,6 +118,10 @@ model Usuario {
   zona                Zona?             @relation(fields: [zonaId], references: [id])
   regionales          UsuarioRegional[]
   movimientos         Movimiento[]
+  despachosCreados    Despacho[]
+  itemsRecibidos      DespachoItem[]
+  notificaciones      Notificacion[]
+  ingresos            Ingreso[]
 
   @@map("usuario")
 }
@@ -157,14 +162,15 @@ model TipoEquipo {
 }
 
 model ModeloEquipo {
-  id          Int        @id @default(autoincrement())
-  tipoId      Int        @map("tipo_id")
-  fabricante  String?    @db.VarChar(40)
-  modelo      String     @db.VarChar(60)
-  descripcion String?    @db.VarChar(120)
-  inalambrico Boolean    @default(false)
-  tipo        TipoEquipo @relation(fields: [tipoId], references: [id])
-  activos     Activo[]
+  id            Int            @id @default(autoincrement())
+  tipoId        Int            @map("tipo_id")
+  fabricante    String?        @db.VarChar(40)
+  modelo        String         @db.VarChar(60)
+  descripcion   String?        @db.VarChar(120)
+  inalambrico   Boolean        @default(false)
+  tipo          TipoEquipo     @relation(fields: [tipoId], references: [id])
+  activos       Activo[]
+  itemsDespacho DespachoItem[]
 
   @@unique([tipoId, modelo])
   @@map("modelo_equipo")
@@ -180,6 +186,7 @@ model Sede {
   activos            Activo[]
   movimientosOrigen  Movimiento[] @relation("movSedeOrigen")
   movimientosDestino Movimiento[] @relation("movSedeDestino")
+  despachos          Despacho[]
 
   @@unique([regionalId, nombre])
   @@map("sede")
@@ -214,6 +221,8 @@ model Activo {
   regionalId          Int?           @map("regional_id")
   regional            Regional?      @relation(fields: [regionalId], references: [id])
   movimientos         Movimiento[]
+  origen              OrigenCompra?
+  itemDespacho        DespachoItem?
 
   @@index([tiendaId])
   @@index([sedeId])
@@ -268,4 +277,85 @@ model UsuarioRegional {
 
   @@id([usuarioId, regionalId])
   @@map("usuario_regional")
+}
+
+enum OrigenCompra {
+  mayorista
+  compra_directa
+  caja_menor
+}
+
+enum EstadoRecepcion {
+  pendiente
+  recibido
+  danado
+  faltante
+}
+
+// Un envío (una guía) hacia el CEDI de una regional
+model Despacho {
+  id            Int            @id @default(autoincrement())
+  guia          String         @db.VarChar(40)
+  fechaDespacho DateTime       @map("fecha_despacho") @db.Date
+  origen        OrigenCompra
+  regionalId    Int            @map("regional_id")
+  sedeId        Int            @map("sede_id")
+  creadoPorId   Int            @map("creado_por_id")
+  creadoEn      DateTime       @default(now()) @map("creado_en")
+  regional      Regional       @relation(fields: [regionalId], references: [id])
+  sede          Sede           @relation(fields: [sedeId], references: [id])
+  creadoPor     Usuario        @relation(fields: [creadoPorId], references: [id])
+  items         DespachoItem[]
+
+  @@unique([regionalId, guia])
+  @@map("despacho")
+}
+
+// Cada equipo de un despacho. Solo se vuelve activo cuando se confirma que llegó bien.
+model DespachoItem {
+  id                  Int             @id @default(autoincrement())
+  despachoId          Int             @map("despacho_id")
+  modeloId            Int             @map("modelo_id")
+  serial              String          @db.VarChar(40)
+  estado              EstadoRecepcion @default(pendiente)
+  sinDanos            Boolean?        @map("sin_danos")
+  funciona            Boolean?
+  accesoriosCompletos Boolean?        @map("accesorios_completos")
+  observaciones       String?         @db.VarChar(500)
+  recibidoPorId       Int?            @map("recibido_por_id")
+  fechaRecepcion      DateTime?       @map("fecha_recepcion") @db.Date
+  activoId            Int?            @unique @map("activo_id")
+  despacho            Despacho        @relation(fields: [despachoId], references: [id], onDelete: Cascade)
+  modelo              ModeloEquipo    @relation(fields: [modeloId], references: [id])
+  recibidoPor         Usuario?        @relation(fields: [recibidoPorId], references: [id])
+  activo              Activo?         @relation(fields: [activoId], references: [id])
+
+  @@index([despachoId])
+  @@index([serial])
+  @@map("despacho_item")
+}
+
+model Notificacion {
+  id        Int      @id @default(autoincrement())
+  usuarioId Int      @map("usuario_id")
+  titulo    String   @db.VarChar(120)
+  mensaje   String   @db.VarChar(500)
+  enlace    String?  @db.VarChar(200)
+  leida     Boolean  @default(false)
+  creadaEn  DateTime @default(now()) @map("creada_en")
+  usuario   Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId, leida])
+  @@map("notificacion")
+}
+
+// Cada inicio de sesión, para medir el uso de ITOM
+model Ingreso {
+  id        Int      @id @default(autoincrement())
+  usuarioId Int      @map("usuario_id")
+  fecha     DateTime @default(now())
+  usuario   Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([fecha])
+  @@map("ingreso")
 }

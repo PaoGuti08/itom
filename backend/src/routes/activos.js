@@ -98,6 +98,7 @@ router.post("/", puedeRegistrar, async (req, res) => {
     const activo = await prisma.activo.create({
       data: {
         serial, imei, activoFijo, modeloId, ...fechas,
+        origen: "caja_menor", // las compras centrales entran por despacho y recepción
         ...d.campos,
         estado: estadoSegunDestino(d.campos),
         regionalId: d.regionalId,
