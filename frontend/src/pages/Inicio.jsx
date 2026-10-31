@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import Encabezado from "../components/Encabezado.jsx";
 import { useSesion } from "../sesion.jsx";
 import robot from "../assets/robot-completo.png";
+import { ROLES_REGISTRO } from "../formato.js";
 
 export default function Inicio() {
   const { usuario } = useSesion();
@@ -23,6 +24,12 @@ export default function Inicio() {
             <h2>Consultar activo</h2>
             <p className="suave">Busca un equipo por serial, IMEI, activo fijo, responsable o tienda.</p>
           </Link>
+          {ROLES_REGISTRO.includes(usuario.rol) && (
+            <Link to="/activos/nuevo" className="tarjeta modulo">
+              <h2>Registrar entrada</h2>
+              <p className="suave">Registra un equipo nuevo que llega al CEDI o directo a una tienda.</p>
+            </Link>
+          )}
         </section>
       </main>
     </>

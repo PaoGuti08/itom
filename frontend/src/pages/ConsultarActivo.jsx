@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api.js";
-import { ubicacion } from "../formato.js";
+import { ROLES_REGISTRO, ubicacion } from "../formato.js";
+import { useSesion } from "../sesion.jsx";
 import Encabezado from "../components/Encabezado.jsx";
 import EstadoActivo from "../components/EstadoActivo.jsx";
 
@@ -14,6 +15,7 @@ export default function ConsultarActivo() {
   const [error, setError] = useState("");
   const [cargando, setCargando] = useState(false);
   const navigate = useNavigate();
+  const { usuario } = useSesion();
 
   useEffect(() => {
     if (!q) return;
@@ -43,7 +45,10 @@ export default function ConsultarActivo() {
       <Encabezado />
       <main className="contenido">
         <Link to="/" className="volver">← Inicio</Link>
-        <h1>Consultar activo</h1>
+        <div className="titulo-con-accion">
+          <h1>Consultar activo</h1>
+          {ROLES_REGISTRO.includes(usuario.rol) && <Link to="/activos/nuevo" className="boton">Registrar entrada</Link>}
+        </div>
         <p className="suave">Busca por serial, IMEI, activo fijo, responsable, usuario o código de tienda.</p>
 
         <form className="buscador" onSubmit={buscar}>

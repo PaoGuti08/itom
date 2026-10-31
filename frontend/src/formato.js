@@ -38,3 +38,30 @@ export function lugar(tienda, sede) {
   if (sede) return sede.nombre;
   return null;
 }
+
+// Roles que pueden registrar entradas y movimientos (los mismos que valida el backend)
+export const ROLES_REGISTRO = ["gestor", "analista", "coordinador"];
+
+// Movimientos posibles según el estado actual del activo (las mismas reglas del backend)
+export const MOVIMIENTOS_POR_ESTADO = {
+  bodega: ["asignacion", "traslado", "envio_reparacion", "retiro"],
+  asignado: ["traslado", "envio_reparacion", "retiro"],
+  en_reparacion: ["retorno_reparacion", "retiro"],
+  retirado: [],
+};
+
+// Movimientos que llevan el activo a un lugar nuevo
+export const CON_DESTINO = ["asignacion", "traslado", "retorno_reparacion"];
+
+// Deja solo los datos del destino que necesita el backend
+export function destinoParaEnviar(v) {
+  if (v.sedeId) return { sedeId: v.sedeId };
+  if (v.tiendaId) return { tiendaId: v.tiendaId };
+  if (v.rodamiento) {
+    return { rodamiento: true, responsable: v.responsable, cargoResponsable: v.cargoResponsable, regionalId: v.regionalId };
+  }
+  return {};
+}
+
+// Fecha de hoy como "AAAA-MM-DD", el formato de los campos de fecha
+export const hoy = () => new Date().toLocaleDateString("en-CA");

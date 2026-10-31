@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api.js";
-import { MOVIMIENTOS, fecha, lugar, ubicacion } from "../formato.js";
+import { MOVIMIENTOS, MOVIMIENTOS_POR_ESTADO, ROLES_REGISTRO, fecha, lugar, ubicacion } from "../formato.js";
+import { useSesion } from "../sesion.jsx";
 import Encabezado from "../components/Encabezado.jsx";
 import EstadoActivo from "../components/EstadoActivo.jsx";
 
@@ -15,15 +16,43 @@ function Dato({ nombre, valor }) {
   );
 }
 
+// Formulario corto para registrar el activo fijo cuando se pone la placa en el CEDI
+function RegistrarPlaca({ id, alGuardar }) {
+  const [placa, setPlaca] = useState("");
+  const [error, setError] = useState("");
+
+  async function guardar(e) {
+    e.preventDefault();
+    setError("");
+    try {
+      await api(`/activos/${id}/placa`, { metodo: "PATCH", datos: { activoFijo: placa } });
+      alGuardar();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  return (
+    <form className="placa" onSubmit={guardar}>
+      <input value={placa} onChange={(e) => setPlaca(e.target.value)} placeholder="Activo fijo" required />
+      <button className="secundario">Registrar placa</button>
+      {error && <span className="error">{error}</span>}
+    </form>
+  );
+}
+
 export default function DetalleActivo() {
   const { id } = useParams();
   const [activo, setActivo] = useState(null);
   const [error, setError] = useState("");
+  const [version, setVersion] = useState(0);
+  const { usuario } = useSesion();
   const navigate = useNavigate();
 
+  // "version" cambia cuando hay que volver a cargar el activo (por ejemplo, tras registrar la placa)
   useEffect(() => {
     api(`/activos/${id}`).then(setActivo).catch((err) => setError(err.message));
-  }, [id]);
+  }, [id, version]);
 
   if (error || !activo) {
     return (
@@ -38,6 +67,7 @@ export default function DetalleActivo() {
   }
 
   const garantiaVigente = activo.finGarantia && new Date(activo.finGarantia) >= new Date();
+  const puedeRegistrar = ROLES_REGISTRO.includes(usuario.rol);
 
   return (
     <>
@@ -54,6 +84,15 @@ export default function DetalleActivo() {
           </div>
           <EstadoActivo estado={activo.estado} />
         </div>
+
+        {puedeRegistrar && (
+          <div className="acciones">
+            {MOVIMIENTOS_POR_ESTADO[activo.estado].length > 0 && (
+              <Link to={`/activos/${activo.id}/movimiento`} className="boton">Registrar movimiento</Link>
+            )}
+            {!activo.activoFijo && <RegistrarPlaca id={activo.id} alGuardar={() => setVersion(version + 1)} />}
+          </div>
+        )}
 
         <section className="tarjeta">
           <h2>Datos del activo</h2>

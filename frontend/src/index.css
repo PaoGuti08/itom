@@ -129,3 +129,43 @@ a.modulo:hover { border-color: var(--azul); }
 .historial li:last-child { padding-bottom: 0; }
 .historial p { margin: 4px 0 0; }
 .historial-cabeza { display: flex; justify-content: space-between; gap: 12px; }
+
+/* Formularios de registro */
+a.boton {
+  display: inline-block; padding: 10px 18px; border-radius: 8px;
+  background: var(--azul); color: #fff; font-weight: 600; text-decoration: none;
+}
+a.boton:hover { background: var(--azul-hover); }
+.titulo-con-accion { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 4px 0 16px; }
+.placa { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.placa input { margin-top: 0; width: 180px; }
+
+.formulario { max-width: 760px; }
+.formulario section + section { margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--borde); }
+.formulario h2 { margin-bottom: 12px; }
+.formulario > button { margin-top: 8px; }
+.fila { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0 16px; }
+select {
+  display: block; width: 100%; margin-top: 6px; padding: 10px 12px;
+  font: inherit; border: 1px solid var(--borde); border-radius: 8px; background: #fff;
+}
+select:focus { outline: none; border-color: var(--azul); box-shadow: 0 0 0 3px rgba(17, 43, 96, 0.15); }
+label .suave { font-weight: 400; }
+
+.destino { border: 1px solid var(--borde); border-radius: 10px; padding: 12px 16px 2px; margin: 0 0 14px; }
+.destino legend { font-weight: 600; font-size: 0.9rem; padding: 0 6px; }
+.opciones { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-bottom: 12px; }
+label.opcion { display: flex; align-items: center; gap: 6px; margin: 0; font-weight: 400; cursor: pointer; }
+label.opcion input { width: auto; margin: 0; }
+.elegida { display: flex; align-items: center; gap: 12px; font-weight: 600; margin: 0 0 14px; }
+
+.sugerencias { list-style: none; padding: 0; margin: 4px 0 0; border: 1px solid var(--borde); border-radius: 8px; max-height: 220px; overflow-y: auto; }
+.sugerencias li { border-bottom: 1px solid var(--borde); }
+.sugerencias li:last-child { border-bottom: 0; }
+.sugerencias li.suave { padding: 10px 12px; margin: 0; }
+.sugerencias button {
+  width: 100%; text-align: left; background: none; color: var(--texto);
+  font-weight: 400; border-radius: 0; padding: 10px 12px;
+}
+.sugerencias button:hover:not(:disabled) { background: #f0f3f8; }
