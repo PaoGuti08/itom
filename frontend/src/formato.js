@@ -65,3 +65,17 @@ export function destinoParaEnviar(v) {
 
 // Fecha de hoy como "AAAA-MM-DD", el formato de los campos de fecha
 export const hoy = () => new Date().toLocaleDateString("en-CA");
+
+// Despachos
+export const ORIGENES = {
+  mayorista: "Compra mayorista",
+  compra_directa: "Compra directa",
+  caja_menor: "Caja menor",
+};
+
+export const RECEPCION = {
+  pendiente: "Pendiente",
+  recibido: "Recibido",
+  danado: "Dañado",
+  faltante: "Faltante",
+};

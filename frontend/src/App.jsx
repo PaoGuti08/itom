@@ -7,6 +7,9 @@ import ConsultarActivo from "./pages/ConsultarActivo.jsx";
 import DetalleActivo from "./pages/DetalleActivo.jsx";
 import RegistrarEntrada from "./pages/RegistrarEntrada.jsx";
 import RegistrarMovimiento from "./pages/RegistrarMovimiento.jsx";
+import Despachos from "./pages/Despachos.jsx";
+import ImportarDespachos from "./pages/ImportarDespachos.jsx";
+import DetalleDespacho from "./pages/DetalleDespacho.jsx";
 
 // Solo deja ver la pantalla si hay sesión.
 // Con contraseña temporal, solo deja ver la pantalla de cambio.
@@ -32,6 +35,9 @@ export default function App() {
       <Route path="/activos/nuevo" element={<Protegida><RegistrarEntrada /></Protegida>} />
       <Route path="/activos/:id" element={<Protegida><DetalleActivo /></Protegida>} />
       <Route path="/activos/:id/movimiento" element={<Protegida><RegistrarMovimiento /></Protegida>} />
+      <Route path="/despachos" element={<Protegida><Despachos /></Protegida>} />
+      <Route path="/despachos/nuevo" element={<Protegida><ImportarDespachos /></Protegida>} />
+      <Route path="/despachos/:id" element={<Protegida><DetalleDespacho /></Protegida>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

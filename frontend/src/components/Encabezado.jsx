@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { useSesion } from "../sesion.jsx";
 import cabeza from "../assets/robot-cabeza.png";
+import Campana from "./Campana.jsx";
 
 export default function Encabezado() {
   const { usuario, cerrar } = useSesion();
@@ -16,6 +17,7 @@ export default function Encabezado() {
           <small>{usuario.cargo}</small>
           {usuario.alcance && <small>{usuario.alcance}</small>}
         </span>
+        <Campana />
         <button className="secundario" onClick={cerrar}>Salir</button>
       </div>
     </header>

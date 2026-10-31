@@ -27,9 +27,17 @@ export default function Inicio() {
           {ROLES_REGISTRO.includes(usuario.rol) && (
             <Link to="/activos/nuevo" className="tarjeta modulo">
               <h2>Registrar entrada</h2>
-              <p className="suave">Registra un equipo nuevo que llega al CEDI o directo a una tienda.</p>
+              <p className="suave">Registra un equipo comprado por caja menor que llega al CEDI o directo a una tienda.</p>
             </Link>
           )}
+          <Link to="/despachos" className="tarjeta modulo">
+            <h2>Despachos</h2>
+            <p className="suave">
+              {usuario.rol === "gestor"
+                ? "Importa los equipos despachados a las regionales y sigue su recepción."
+                : "Consulta los equipos en camino y confirma su recepción."}
+            </p>
+          </Link>
         </section>
       </main>
     </>
