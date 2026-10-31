@@ -4,6 +4,7 @@ import { prisma } from "./lib/prisma.js";
 import authRouter from "./routes/auth.js";
 import usuariosRouter from "./routes/usuarios.js";
 import activosRouter from "./routes/activos.js";
+import catalogosRouter from "./routes/catalogos.js";
 
 if (!process.env.JWT_SECRET) {
   console.error("Falta JWT_SECRET en el archivo .env");
@@ -16,6 +17,7 @@ app.use(express.json());
 app.use("/api/auth", authRouter);
 app.use("/api/usuarios", usuariosRouter);
 app.use("/api/activos", activosRouter);
+app.use("/api/catalogos", catalogosRouter);
 
 // Prueba rápida de que el servidor está vivo
 app.get("/api/salud", (req, res) => {
