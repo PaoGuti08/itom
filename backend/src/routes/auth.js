@@ -3,26 +3,21 @@ import { prisma } from "../lib/prisma.js";
 import { verificar, cifrar, cumplePolitica } from "../lib/password.js";
 import { firmarToken, requiereSesion } from "../lib/auth.js";
 import { describirAlcance } from "../lib/alcance.js";
+import { enviarCorreo } from "../lib/correo.js";
+import {
+  generarCodigo, cifrarCodigo, verificarCodigo, MINUTOS_CODIGO, MAX_INTENTOS, ESPERA_REENVIO,
+} from "../lib/codigo.js";
 
 const router = Router();
 
-router.post("/login", async (req, res) => {
-  const correo = String(req.body.correo || "").trim().toLowerCase();
-  const password = String(req.body.password || "");
-  const u = await prisma.usuario.findUnique({
-    where: { correo },
-    include: { zona: true, regionales: { include: { regional: true } } },
-  });
+// Evita que un nombre con < o > se vuelva HTML dentro del correo
+const escaparHtml = (t) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-  if (!u || !u.activo || !(await verificar(password, u.passwordHash))) {
-    return res.status(401).json({ error: "Correo o contraseña incorrectos" });
-  }
-  if (u.debeCambiarPassword && u.vencimientoPassword < new Date()) {
-    return res.status(401).json({ error: "La contraseña temporal venció. Solicite una nueva al administrador" });
-  }
+const CON_ALCANCE = { zona: true, regionales: { include: { regional: true } } };
 
-  await prisma.ingreso.create({ data: { usuarioId: u.id } }); // para medir el uso de ITOM
-  
+// Registra el ingreso (para medir el uso) y arma la respuesta con el token
+async function abrirSesion(u, res) {
+  await prisma.ingreso.create({ data: { usuarioId: u.id } });
   res.json({
     token: firmarToken(u),
     usuario: {
@@ -30,6 +25,93 @@ router.post("/login", async (req, res) => {
       debeCambiarPassword: u.debeCambiarPassword, alcance: describirAlcance(u),
     },
   });
+}
+
+router.post("/login", async (req, res) => {
+  const correo = String(req.body.correo || "").trim().toLowerCase();
+  const password = String(req.body.password || "");
+  const u = await prisma.usuario.findUnique({ where: { correo }, include: CON_ALCANCE });
+
+  // Los invitados no tienen contraseña: entran con código
+  if (!u || !u.activo || !u.passwordHash || !(await verificar(password, u.passwordHash))) {
+    return res.status(401).json({ error: "Correo o contraseña incorrectos" });
+  }
+  if (u.debeCambiarPassword && u.vencimientoPassword < new Date()) {
+    return res.status(401).json({ error: "La contraseña temporal venció. Solicite una nueva al administrador" });
+  }
+  await abrirSesion(u, res);
+});
+
+// POST /api/auth/invitado/codigo  { correo }
+// Siempre responde lo mismo, para no revelar qué correos están autorizados.
+router.post("/invitado/codigo", async (req, res) => {
+  const correo = String(req.body.correo || "").trim().toLowerCase();
+  const respuesta = { mensaje: "Si el correo está autorizado, en un momento te llegará un código." };
+  const u = await prisma.usuario.findUnique({ where: { correo } });
+  if (!u || !u.activo || u.rol !== "invitado") return res.json(respuesta);
+
+  // Máximo un código por minuto, para que nadie llene el buzón del invitado
+  const ultimo = await prisma.codigoIngreso.findFirst({ where: { usuarioId: u.id }, orderBy: { creadoEn: "desc" } });
+  if (ultimo && Date.now() - ultimo.creadoEn < ESPERA_REENVIO * 1000) return res.json(respuesta);
+
+  const codigo = generarCodigo();
+  await prisma.$transaction([
+    // Solo vale el último código
+    prisma.codigoIngreso.updateMany({ where: { usuarioId: u.id, usado: false }, data: { usado: true } }),
+    prisma.codigoIngreso.create({
+      data: {
+        usuarioId: u.id,
+        codigoHash: await cifrarCodigo(codigo),
+        expira: new Date(Date.now() + MINUTOS_CODIGO * 60 * 1000),
+      },
+    }),
+  ]);
+
+  const nombre = escaparHtml(u.nombre);
+  try {
+    await enviarCorreo({
+      para: u.correo,
+      asunto: "Tu código de ingreso a ITOM",
+      texto: `Hola, ${u.nombre}.\n\nTu código para entrar a ITOM es ${codigo}. Vence en ${MINUTOS_CODIGO} minutos.\n\nSi no lo pediste, ignora este correo.`,
+      html: `<p>Hola, ${nombre}.</p><p>Tu código para entrar a ITOM es:</p>
+        <p style="font-size:28px;font-weight:bold;letter-spacing:6px">${codigo}</p>
+        <p>Vence en ${MINUTOS_CODIGO} minutos. Si no lo pediste, ignora este correo.</p>`,
+    });
+  } catch (e) {
+    console.error("No se pudo enviar el correo:", e.message);
+    return res.status(503).json({ error: "No se pudo enviar el correo. Intenta de nuevo en unos minutos." });
+  }
+  res.json(respuesta);
+});
+
+// POST /api/auth/invitado/ingresar  { correo, codigo }
+router.post("/invitado/ingresar", async (req, res) => {
+  const correo = String(req.body.correo || "").trim().toLowerCase();
+  const codigo = String(req.body.codigo || "").trim();
+  const invalido = { error: "El código no es válido o ya venció. Pide uno nuevo." };
+
+  const u = await prisma.usuario.findUnique({ where: { correo }, include: CON_ALCANCE });
+  if (!u || !u.activo || u.rol !== "invitado") return res.status(401).json(invalido);
+
+  const c = await prisma.codigoIngreso.findFirst({
+    where: { usuarioId: u.id, usado: false, expira: { gt: new Date() } },
+    orderBy: { creadoEn: "desc" },
+  });
+  if (!c) return res.status(401).json(invalido);
+
+  if (!/^\d{6}$/.test(codigo) || !(await verificarCodigo(codigo, c.codigoHash))) {
+    const intentos = c.intentos + 1;
+    // Al quinto intento fallido el código deja de servir
+    await prisma.codigoIngreso.update({ where: { id: c.id }, data: { intentos, usado: intentos >= MAX_INTENTOS } });
+    return res.status(401).json(
+      intentos >= MAX_INTENTOS
+        ? { error: "Demasiados intentos. Pide un código nuevo." }
+        : { error: `Código incorrecto. Te quedan ${MAX_INTENTOS - intentos} intento(s).` }
+    );
+  }
+
+  await prisma.codigoIngreso.update({ where: { id: c.id }, data: { usado: true } });
+  await abrirSesion(u, res);
 });
 
 router.post("/cambiar-password", requiereSesion, async (req, res) => {
@@ -37,7 +119,7 @@ router.post("/cambiar-password", requiereSesion, async (req, res) => {
   const nueva = String(req.body.nueva || "");
   const u = await prisma.usuario.findUnique({ where: { id: req.usuario.sub } });
 
-  if (!u || !(await verificar(actual, u.passwordHash))) {
+  if (!u || !u.passwordHash || !(await verificar(actual, u.passwordHash))) {
     return res.status(400).json({ error: "La contraseña actual no es correcta" });
   }
   if (!cumplePolitica(nueva)) {

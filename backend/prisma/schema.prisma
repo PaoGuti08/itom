@@ -107,7 +107,7 @@ model Usuario {
   nombre              String            @db.VarChar(120)
   cargo               String            @db.VarChar(80)
   rol                 Rol
-  passwordHash        String            @map("password_hash") @db.VarChar(100)
+  passwordHash        String?           @map("password_hash") @db.VarChar(100)
   debeCambiarPassword Boolean           @default(true) @map("debe_cambiar_password")
   vencimientoPassword DateTime?         @map("vencimiento_password")
   activo              Boolean           @default(true)
@@ -122,6 +122,7 @@ model Usuario {
   itemsRecibidos      DespachoItem[]
   notificaciones      Notificacion[]
   ingresos            Ingreso[]
+  codigos             CodigoIngreso[]
 
   @@map("usuario")
 }
@@ -358,4 +359,19 @@ model Ingreso {
 
   @@index([fecha])
   @@map("ingreso")
+}
+
+// Código de 6 dígitos que se envía por correo a un invitado para entrar sin contraseña
+model CodigoIngreso {
+  id         Int      @id @default(autoincrement())
+  usuarioId  Int      @map("usuario_id")
+  codigoHash String   @map("codigo_hash") @db.VarChar(100)
+  expira     DateTime
+  intentos   Int      @default(0)
+  usado      Boolean  @default(false)
+  creadoEn   DateTime @default(now()) @map("creado_en")
+  usuario    Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId, usado])
+  @@map("codigo_ingreso")
 }

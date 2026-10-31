@@ -7,6 +7,7 @@ import activosRouter from "./routes/activos.js";
 import catalogosRouter from "./routes/catalogos.js";
 import despachosRouter from "./routes/despachos.js";
 import notificacionesRouter from "./routes/notificaciones.js";
+import invitadosRouter from "./routes/invitados.js";
 
 if (!process.env.JWT_SECRET) {
   console.error("Falta JWT_SECRET en el archivo .env");
@@ -22,6 +23,7 @@ app.use("/api/activos", activosRouter);
 app.use("/api/catalogos", catalogosRouter);
 app.use("/api/despachos", despachosRouter);
 app.use("/api/notificaciones", notificacionesRouter);
+app.use("/api/invitados", invitadosRouter);
 
 // Prueba rápida de que el servidor está vivo
 app.get("/api/salud", (req, res) => {
