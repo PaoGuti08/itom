@@ -310,3 +310,37 @@ h2.semana { font-size: 1.1rem; margin: 8px 0 12px; }
 .dos-columnas .tarjeta { margin: 0; }
 .titulo-tabla { font-size: 1rem; margin: 0; padding: 14px 16px 6px; }
 .tabla tr.critica-informe td:nth-child(6) { color: var(--error); }
+
+/* Menú de arriba */
+.encabezado { gap: 24px; }
+.menu { display: flex; align-items: center; gap: 4px; flex: 1; flex-wrap: wrap; }
+.menu-modulo { position: relative; }
+.menu-titulo {
+  display: inline-block; background: transparent; color: #fff; border: 0; border-radius: 8px;
+  padding: 8px 12px; margin: 0; font: inherit; font-weight: 600; cursor: pointer;
+}
+.encabezado .menu-titulo:hover:not(:disabled),
+.menu-modulo:focus-within .menu-titulo { background: rgba(255, 255, 255, 0.12); }
+.menu-modulo.actual .menu-titulo { box-shadow: inset 0 -2px 0 #fff; }
+.menu-titulo span { font-size: 0.7rem; }
+.menu-titulo.pronto { color: #8394b8; cursor: default; font-weight: 500; }
+.submenu {
+  display: none; position: absolute; top: 100%; left: 0; z-index: 200; min-width: 240px;
+  list-style: none; margin: 0; padding: 6px 0; background: #fff; border: 1px solid var(--borde);
+  border-radius: 10px; box-shadow: 0 8px 24px rgba(11, 26, 58, 0.18);
+}
+.menu-modulo:hover .submenu,
+.menu-modulo:focus-within .submenu { display: block; }
+.submenu a, .submenu .pronto { display: block; padding: 9px 16px; color: var(--texto); text-decoration: none; }
+.submenu a:hover { background: #f0f3f8; color: var(--azul); }
+.submenu .pronto { color: var(--suave); cursor: default; }
+.submenu small { font-style: italic; margin-left: 4px; }
+@media (max-width: 1100px) {
+  .encabezado { flex-wrap: wrap; }
+  .menu { order: 3; flex-basis: 100%; }
+}
+
+/* Tarjetas del inicio con sus opciones */
+.opciones-modulo { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 6px; }
+.opciones-modulo a { color: var(--azul); font-weight: 600; text-decoration: none; }
+.opciones-modulo a:hover { text-decoration: underline; }

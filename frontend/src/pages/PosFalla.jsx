@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { api } from "../api.js";
 import { ROLES_REGISTRO } from "../formato.js";
 import { descargarExcel } from "../lib/excel.js";
@@ -14,7 +14,10 @@ const cuando = (v) => new Date(v).toLocaleString("es-CO", { dateStyle: "short", 
 export default function PosFalla() {
   const { usuario } = useSesion();
   const { state } = useLocation();
-  const [estado, setEstado] = useState("abiertas");
+  // La pestaña va en la dirección (/pos o /pos?vista=recuperados) para que el menú pueda abrir cualquiera
+  const [params, setParams] = useSearchParams();
+  const estado = params.get("vista") === "recuperados" ? "recuperadas" : "abiertas";
+  const setEstado = (e) => setParams(e === "recuperadas" ? { vista: "recuperados" } : {});
   const [texto, setTexto] = useState("");
   const [novedades, setNovedades] = useState(null);
   const [ultimo, setUltimo] = useState(null);
@@ -107,7 +110,7 @@ export default function PosFalla() {
         </p>
 
         <div className="pestanas">
-          <button className={estado === "abiertas" ? "" : "secundario"} onClick={() => setEstado("abiertas")}>En falla</button>
+          <button className={estado === "abiertas" ? "" : "secundario"} onClick={() => setEstado("abiertas")}>Defective y Offline</button>
           <button className={estado === "recuperadas" ? "" : "secundario"} onClick={() => setEstado("recuperadas")}>Recuperados (30 días)</button>
         </div>
         <form className="buscador" onSubmit={(e) => { e.preventDefault(); cargar(); }}>
