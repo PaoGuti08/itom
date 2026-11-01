@@ -46,7 +46,7 @@ export default function ConsultarActivo() {
       <main className="contenido">
         <Link to="/" className="volver">← Inicio</Link>
         <div className="titulo-con-accion">
-          <h1>Consultar activo</h1>
+          <h1>Activos</h1>
           {ROLES_REGISTRO.includes(usuario.rol) && <Link to="/activos/nuevo" className="boton">Registrar entrada</Link>}
         </div>
         <p className="suave">Busca por serial, IMEI, activo fijo, responsable, usuario o código de tienda.</p>

@@ -2,7 +2,6 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { useSesion } from "./sesion.jsx";
 import Login from "./pages/Login.jsx";
 import IngresoInvitado from "./pages/IngresoInvitado.jsx";
-import Invitados from "./pages/Invitados.jsx";
 import CambiarPassword from "./pages/CambiarPassword.jsx";
 import Inicio from "./pages/Inicio.jsx";
 import ConsultarActivo from "./pages/ConsultarActivo.jsx";
@@ -12,9 +11,11 @@ import RegistrarMovimiento from "./pages/RegistrarMovimiento.jsx";
 import Despachos from "./pages/Despachos.jsx";
 import ImportarDespachos from "./pages/ImportarDespachos.jsx";
 import DetalleDespacho from "./pages/DetalleDespacho.jsx";
-import MiEquipo from "./pages/MiEquipo.jsx";
 import PosFalla from "./pages/PosFalla.jsx";
 import CargarCorte from "./pages/CargarCorte.jsx";
+import Usuarios from "./pages/Usuarios.jsx";
+import MiEquipo from "./pages/MiEquipo.jsx";
+import Invitados from "./pages/Invitados.jsx";
 
 // Solo deja ver la pantalla si hay sesión.
 // Con contraseña temporal, solo deja ver la pantalla de cambio.
@@ -37,17 +38,28 @@ export default function App() {
         element={<Protegida permitirTemporal><CambiarPassword /></Protegida>}
       />
       <Route path="/" element={<Protegida><Inicio /></Protegida>} />
+
+      {/* Activos */}
       <Route path="/activos" element={<Protegida><ConsultarActivo /></Protegida>} />
       <Route path="/activos/nuevo" element={<Protegida><RegistrarEntrada /></Protegida>} />
       <Route path="/activos/:id" element={<Protegida><DetalleActivo /></Protegida>} />
       <Route path="/activos/:id/movimiento" element={<Protegida><RegistrarMovimiento /></Protegida>} />
+
+      {/* Despachos */}
       <Route path="/despachos" element={<Protegida><Despachos /></Protegida>} />
       <Route path="/despachos/nuevo" element={<Protegida><ImportarDespachos /></Protegida>} />
       <Route path="/despachos/:id" element={<Protegida><DetalleDespacho /></Protegida>} />
+
+      {/* POS en falla */}
       <Route path="/pos" element={<Protegida><PosFalla /></Protegida>} />
-      <Route path="/pos/cargar" element={<Protegida><CargarCorte /></Protegida>} />      
-      <Route path="/invitados" element={<Protegida><Invitados /></Protegida>} />
+      <Route path="/pos/cargar" element={<Protegida><CargarCorte /></Protegida>} />
+
+      {/* Usuarios */}
+      <Route path="/usuarios" element={<Protegida><Usuarios /></Protegida>} />
       <Route path="/equipo" element={<Protegida><MiEquipo /></Protegida>} />
+      <Route path="/invitados" element={<Protegida><Invitados /></Protegida>} />
+
+      {/* Cualquier otra dirección lleva al inicio */}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

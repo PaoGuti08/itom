@@ -1,12 +1,17 @@
 import { Router } from "express";
 import { prisma } from "../lib/prisma.js";
-import { requiereSesion, requiereRol } from "../lib/auth.js";
+import { requiereSesion } from "../lib/auth.js";
 import { generarTemporal, cifrar, vencimientoTemporal } from "../lib/password.js";
 
 // Mi equipo: administración delegada de usuarios.
-// Subgerencia administra coordinadores y analistas de su zona; el coordinador, analistas de sus regionales.
+// Subgerencia administra coordinadores y analistas de su zona; el coordinador, analistas de sus regionales;
+// el administrador, coordinadores y analistas de todas las regionales.
 const router = Router();
-router.use(requiereSesion, requiereRol("subgerencia", "coordinador"));
+router.use(requiereSesion, (req, res, next) =>
+  ["subgerencia", "coordinador"].includes(req.usuario.rol) || req.usuario.esAdmin
+    ? next()
+    : res.status(403).json({ error: "No tienes permiso para administrar usuarios" })
+);
 
 const CORREO_VALIDO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const limpio = (v, max) => String(v ?? "").trim().slice(0, max);
@@ -17,16 +22,21 @@ const ROLES_A_CARGO = { subgerencia: ["coordinador", "analista"], coordinador: [
 async function miAlcance(req) {
   const yo = await prisma.usuario.findUnique({
     where: { id: req.usuario.sub },
-    select: { id: true, rol: true, zonaId: true, regionales: { select: { regional: { select: { id: true, abreviacion: true } } } } },
+    select: { id: true, rol: true, esAdmin: true, zonaId: true, regionales: { select: { regional: { select: { id: true, abreviacion: true } } } } },
   });
   let regionales = [];
-  if (yo?.rol === "subgerencia" && yo.zonaId) {
+  let roles = ROLES_A_CARGO[yo?.rol] ?? [];
+  if (yo?.esAdmin) {
+    // El administrador ve a coordinadores y analistas de todas las regionales
+    roles = ["coordinador", "analista"];
+    regionales = await prisma.regional.findMany({ select: { id: true, abreviacion: true } });
+  } else if (yo?.rol === "subgerencia" && yo.zonaId) {
     regionales = await prisma.regional.findMany({ where: { zonaId: yo.zonaId }, select: { id: true, abreviacion: true } });
   } else if (yo?.rol === "coordinador") {
     regionales = yo.regionales.map((r) => r.regional);
   }
   regionales.sort((a, b) => a.abreviacion.localeCompare(b.abreviacion));
-  return { yoId: yo?.id, roles: ROLES_A_CARGO[yo?.rol] ?? [], regionales, ids: new Set(regionales.map((r) => r.id)) };
+  return { yoId: yo?.id, roles, regionales, ids: new Set(regionales.map((r) => r.id)) };
 }
 
 const campos = {

@@ -88,7 +88,7 @@ export default function MiEquipo() {
     <>
       <Encabezado />
       <main className="contenido">
-        <Link to="/" className="volver">← Inicio</Link>
+        <Link to="/usuarios" className="volver">← Usuarios</Link>
         <h1>Mi equipo</h1>
         <p className="suave">Agrega personas nuevas y suspende o reactiva el acceso de tu equipo, por ejemplo en vacaciones.</p>
 
@@ -138,7 +138,8 @@ export default function MiEquipo() {
                     <td>{ROL[u.rol]}</td>
                     <td>{u.regionales.join(", ")}</td>
                     <td><Estado u={u} /></td>
-                    <td className="acciones">
+                    <td>
+                      <div className="acciones">
                       {suspendiendo === u.id ? (
                         <>
                           <label className="regreso">
@@ -156,6 +157,7 @@ export default function MiEquipo() {
                           <button className="secundario pequeno" onClick={() => restablecer(u)}>Restablecer contraseña</button>
                         </>
                       )}
+                      </div>
                     </td>
                   </tr>
                 ))}
