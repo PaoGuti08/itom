@@ -13,6 +13,8 @@ import Despachos from "./pages/Despachos.jsx";
 import ImportarDespachos from "./pages/ImportarDespachos.jsx";
 import DetalleDespacho from "./pages/DetalleDespacho.jsx";
 import MiEquipo from "./pages/MiEquipo.jsx";
+import PosFalla from "./pages/PosFalla.jsx";
+import CargarCorte from "./pages/CargarCorte.jsx";
 
 // Solo deja ver la pantalla si hay sesión.
 // Con contraseña temporal, solo deja ver la pantalla de cambio.
@@ -42,6 +44,8 @@ export default function App() {
       <Route path="/despachos" element={<Protegida><Despachos /></Protegida>} />
       <Route path="/despachos/nuevo" element={<Protegida><ImportarDespachos /></Protegida>} />
       <Route path="/despachos/:id" element={<Protegida><DetalleDespacho /></Protegida>} />
+      <Route path="/pos" element={<Protegida><PosFalla /></Protegida>} />
+      <Route path="/pos/cargar" element={<Protegida><CargarCorte /></Protegida>} />      
       <Route path="/invitados" element={<Protegida><Invitados /></Protegida>} />
       <Route path="/equipo" element={<Protegida><MiEquipo /></Protegida>} />
       <Route path="*" element={<Navigate to="/" replace />} />

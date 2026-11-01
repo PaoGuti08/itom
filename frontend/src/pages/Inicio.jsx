@@ -50,6 +50,10 @@ export default function Inicio() {
                       : "Consulta los equipos en camino a las regionales."}
                 </p>
               </Link>
+              <Link to="/pos" className="tarjeta modulo">
+                <h2>POS en falla</h2>
+                <p className="suave">Carga el corte de monitoreo y sigue las novedades de POS por coordinador.</p>
+              </Link>            
               {(usuario.rol === "subgerencia" || usuario.esAdmin) && (
                 <Link to="/invitados" className="tarjeta modulo">
                   <h2>Invitados</h2>

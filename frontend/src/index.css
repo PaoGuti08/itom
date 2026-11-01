@@ -270,3 +270,24 @@ button.pequeno { padding: 6px 12px; font-size: 0.85rem; white-space: nowrap; }
 td.acciones { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
 .regreso { font-size: 0.8rem; margin: 0; }
 .regreso input { padding: 4px 8px; }
+
+/* POS en falla */
+.formulario .archivo { margin-top: 8px; }
+.cifras {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px;
+  padding: 16px; border-bottom: 1px solid var(--borde);
+}
+.cifras div { display: flex; flex-direction: column; gap: 2px; }
+.cifras strong { font-size: 1.6rem; color: var(--azul); }
+.cifras span { font-size: 0.85rem; color: var(--suave); }
+.listas-corte { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; padding: 16px; }
+.lista-corte h3 { font-size: 0.95rem; margin: 0 0 6px; }
+.lista-corte ul { margin: 0; padding-left: 18px; font-size: 0.88rem; max-height: 240px; overflow: auto; }
+form.novedad { display: grid; gap: 6px; min-width: 220px; }
+form.novedad input { padding: 6px 8px; font-size: 0.85rem; margin: 0; }
+form.novedad div { display: flex; gap: 6px; }
+.tabla tr.critica td:nth-child(7) { color: var(--error); }
+.alerta {
+  display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 6px;
+  background: #fbf0dc; color: #8a5a00; font-size: 0.75rem; font-weight: 700; cursor: help;
+}

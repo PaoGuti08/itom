@@ -22,14 +22,15 @@ function celda(valor) {
   return valor == null ? "" : String(valor).trim();
 }
 
-// Lee la primera hoja del archivo y devuelve una fila por equipo.
-// Lanza un error si falta alguna de las columnas fijas.
-export async function leerExcel(archivo) {
+// Lee la primera hoja del archivo y devuelve una fila por cada fila del Excel.
+// columnas dice qué encabezados buscar y cómo se llaman para el backend.
+// Lanza un error si falta alguna de esas columnas.
+export async function leerExcel(archivo, columnas = COLUMNAS) {
   const hoja = await readSheet(archivo);
   if (hoja.length < 2) throw new Error("El archivo no tiene filas debajo de los encabezados");
 
   const encabezados = hoja[0].map(normalizar);
-  const faltan = Object.keys(COLUMNAS).filter((c) => !encabezados.includes(c));
+  const faltan = Object.keys(columnas).filter((c) => !encabezados.includes(c));
   if (faltan.length) throw new Error(`Faltan las columnas: ${faltan.join(", ")}`);
 
   const filas = [];
@@ -37,7 +38,7 @@ export async function leerExcel(archivo) {
     if (fila.every((v) => v == null || String(v).trim() === "")) return; // fila vacía
     const datos = { fila: i + 2 };
     encabezados.forEach((nombre, col) => {
-      if (COLUMNAS[nombre]) datos[COLUMNAS[nombre]] = celda(fila[col]);
+      if (columnas[nombre]) datos[columnas[nombre]] = celda(fila[col]);
     });
     filas.push(datos);
   });
