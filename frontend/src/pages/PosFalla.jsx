@@ -26,7 +26,6 @@ export default function PosFalla() {
   const [error, setError] = useState("");
   const [guardando, setGuardando] = useState(false);
   const puedeEditar = ROLES_REGISTRO.includes(usuario.rol);
-  const veInforme = ["gestor", "subgerencia"].includes(usuario.rol);
 
   function cargar() {
     setError("");
@@ -98,7 +97,7 @@ export default function PosFalla() {
         <div className="titulo-con-accion">
           <h1>POS en falla</h1>
           <div className="grupo-botones">
-            {veInforme && <Link to="/pos/informe" className="boton secundario">Informe semanal</Link>}
+            {usuario.rol === "gestor" && <Link to="/pos/enviar" className="boton secundario">Enviar informe</Link>}
             {usuario.rol === "gestor" && <Link to="/pos/cargar" className="boton">Cargar corte</Link>}
           </div>
         </div>

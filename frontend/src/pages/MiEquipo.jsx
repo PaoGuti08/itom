@@ -15,7 +15,8 @@ function manana() {
 }
 
 function Estado({ u }) {
-  if (!u.activo) return <span className="estado estado-retirado">Suspendido</span>;
+  if (u.inactivoDefinitivoEn) return <span className="estado estado-retirado">Inactivo definitivamente</span>;
+  if (!u.activo) return <span className="estado estado-retirado">Inactivo temporalmente</span>;
   if (u.suspendidoHasta && new Date(u.suspendidoHasta) > new Date()) {
     return <span className="estado estado-en_reparacion">Regresa el {fecha(u.suspendidoHasta)}</span>;
   }
@@ -69,6 +70,10 @@ export default function MiEquipo() {
     setHasta("");
     return r.mensaje;
   });
+  const inactivarDefinitivo = (u) => {
+    if (!window.confirm(`¿${u.nombre} ya no es parte de la compañía? Quedará inactivo definitivamente: no podrá entrar a ITOM ni recibirá el informe diario de POS.`)) return;
+    hacer(async () => (await api(`/equipo/${u.id}/inactivar-definitivo`, { metodo: "POST" })).mensaje);
+  };
   const reactivar = (u) => hacer(async () => (await api(`/equipo/${u.id}/reactivar`, { metodo: "POST" })).mensaje);
   const restablecer = (u) => hacer(async () => {
     const r = await api(`/equipo/${u.id}/restablecer`, { metodo: "POST" });
@@ -90,7 +95,10 @@ export default function MiEquipo() {
       <main className="contenido">
         <Link to="/usuarios" className="volver">← Usuarios</Link>
         <h1>Mi equipo</h1>
-        <p className="suave">Agrega personas nuevas y suspende o reactiva el acceso de tu equipo, por ejemplo en vacaciones.</p>
+        <p className="suave">
+          Agrega personas nuevas e inactiva o reactiva el acceso de tu equipo. Usa "Inactivar temporalmente" en vacaciones o
+          licencias (siguen recibiendo el informe diario de POS) e "Inactivar definitivamente" cuando ya no son parte de la compañía.
+        </p>
 
         <form className="tarjeta formulario" onSubmit={agregar}>
           <h2>Agregar persona</h2>
@@ -149,12 +157,15 @@ export default function MiEquipo() {
                           <button className="pequeno" onClick={() => suspender(u)}>Confirmar</button>
                           <button className="secundario pequeno" onClick={() => { setSuspendiendo(null); setHasta(""); }}>Cancelar</button>
                         </>
+                      ) : u.inactivoDefinitivoEn ? (
+                        <button className="secundario pequeno" onClick={() => reactivar(u)}>Reactivar</button>
                       ) : (
                         <>
                           {suspendido(u)
                             ? <button className="secundario pequeno" onClick={() => reactivar(u)}>Reactivar</button>
-                            : <button className="secundario pequeno" onClick={() => setSuspendiendo(u.id)}>Suspender</button>}
+                            : <button className="secundario pequeno" onClick={() => setSuspendiendo(u.id)}>Inactivar temporalmente</button>}
                           <button className="secundario pequeno" onClick={() => restablecer(u)}>Restablecer contraseña</button>
+                          <button className="secundario pequeno" onClick={() => inactivarDefinitivo(u)}>Inactivar definitivamente</button>
                         </>
                       )}
                       </div>

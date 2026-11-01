@@ -123,7 +123,7 @@ export default function InformeSemanal() {
     <>
       <Encabezado />
       <main className="contenido">
-        <Link to="/pos" className="volver">← POS en falla</Link>
+        <Link to="/" className="volver">← Inicio</Link>
         <div className="titulo-con-accion">
           <h1>Informe semanal de POS</h1>
           {informe && (

@@ -344,3 +344,11 @@ h2.semana { font-size: 1.1rem; margin: 8px 0 12px; }
 .opciones-modulo { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 6px; }
 .opciones-modulo a { color: var(--azul); font-weight: 600; text-decoration: none; }
 .opciones-modulo a:hover { text-decoration: underline; }
+
+/* Enviar informe */
+.correo-opciones { display: grid; gap: 12px; max-width: 720px; }
+.correo-opciones textarea { width: 100%; font: inherit; resize: vertical; }
+.acciones-correo { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin: 16px 0 4px; }
+.nota-correo { font-size: 0.85rem; margin: 0 0 12px; }
+.vista-correo { overflow-x: auto; background: #fff; }
+.vista-correo img { max-width: 100%; height: auto; }

@@ -22,11 +22,13 @@ export function modulosPara(usuario) {
     },
     {
       titulo: "POS",
-      texto: "Corte de monitoreo, novedades de POS por coordinador e informe semanal.",
+      texto: "Corte de monitoreo, novedades de POS por coordinador e informe diario.",
       opciones: [
         { texto: "Defective y Offline", a: "/pos" },
         { texto: "Recuperados", a: "/pos?vista=recuperados" },
-        ...(veInforme ? [{ texto: "Informe semanal", a: "/pos/informe" }] : []),
+        ...(rol === "gestor"
+          ? [{ texto: "Enviar informe", a: "/pos/enviar" }, { texto: "Maestro de tiendas (BCT)", a: "/pos/bct" }]
+          : []),
       ],
     },
   ];
@@ -34,7 +36,7 @@ export function modulosPara(usuario) {
   if (veEquipo || veInvitados) {
     modulos.push({
       titulo: "Usuarios",
-      texto: "Agrega personas, suspende o reactiva su acceso y autoriza invitados.",
+      texto: "Agrega personas, inactiva o reactiva su acceso y autoriza invitados.",
       opciones: [
         ...(veEquipo ? [{ texto: "Mi equipo", a: "/equipo" }] : []),
         ...(veInvitados ? [{ texto: "Invitados", a: "/invitados" }] : []),
@@ -42,10 +44,13 @@ export function modulosPara(usuario) {
     });
   }
 
-  // Módulos que vienen más adelante
   modulos.push(
     { titulo: "Conectividad", texto: "Servicios de conectividad por sede y sus casos con el operador.", opciones: [] },
-    { titulo: "Indicadores", texto: "Tablero con los indicadores del área.", opciones: [] },
+    {
+      titulo: "Portal de Informes",
+      texto: "Informes calculados por ITOM, listos para exportar a Excel.",
+      opciones: veInforme ? [{ texto: "Informe semanal de POS", a: "/informes/pos-semanal" }] : [],
+    },
     { titulo: "Backlog", texto: "Pendientes del área y su seguimiento.", opciones: [] },
   );
   return modulos;

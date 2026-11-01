@@ -4,8 +4,8 @@ import { api } from "../api.js";
 import { leerExcel } from "../lib/excel.js";
 import Encabezado from "../components/Encabezado.jsx";
 
-// Columnas del reporte de monitoreo (Format y Number vienen, pero no se usan)
-const COLUMNAS_CORTE = { "HOST": "host", "POS": "pos", "STATUS": "estado" };
+// Columnas del reporte de monitoreo (Format y Number se guardan para el correo)
+const COLUMNAS_CORTE = { "FORMAT": "formato", "HOST": "host", "NUMBER": "numero", "POS": "pos", "STATUS": "estado" };
 
 // Fecha y hora de ahora en el formato del campo datetime-local (aaaa-mm-ddThh:mm)
 function ahora() {
