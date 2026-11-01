@@ -82,6 +82,7 @@ model Tienda {
   activos            Activo[]
   movimientosOrigen  Movimiento[]     @relation("movTiendaOrigen")
   movimientosDestino Movimiento[]     @relation("movTiendaDestino")
+  novedadesPos       NovedadPos[]
 
   @@map("tienda")
 }
@@ -102,30 +103,32 @@ model TrasladoTienda {
 }
 
 model Usuario {
-  id                  Int                @id @default(autoincrement())
-  correo              String             @unique @db.VarChar(120)
-  nombre              String             @db.VarChar(120)
-  cargo               String             @db.VarChar(80)
-  rol                 Rol
-  passwordHash        String?            @map("password_hash") @db.VarChar(100)
-  debeCambiarPassword Boolean            @default(true) @map("debe_cambiar_password")
-  vencimientoPassword DateTime?          @map("vencimiento_password")
-  activo              Boolean            @default(true)
-  esAdmin             Boolean            @default(false) @map("es_admin")
-  creadoEn            DateTime           @default(now()) @map("creado_en")
-  nacional            Boolean            @default(false)
-  zonaId              Int?               @map("zona_id")
-  zona                Zona?              @relation(fields: [zonaId], references: [id])
-  regionales          UsuarioRegional[]
-  movimientos         Movimiento[]
-  despachosCreados    Despacho[]
-  itemsRecibidos      DespachoItem[]
-  notificaciones      Notificacion[]
-  ingresos            Ingreso[]
-  codigos             CodigoIngreso[]
-  suspendidoHasta     DateTime?          @map("suspendido_hasta")
-  historial           HistorialUsuario[] @relation("historialAfectado")
-  cambiosHechos       HistorialUsuario[] @relation("historialAutor")
+  id                   Int                @id @default(autoincrement())
+  correo               String             @unique @db.VarChar(120)
+  nombre               String             @db.VarChar(120)
+  cargo                String             @db.VarChar(80)
+  rol                  Rol
+  passwordHash         String?            @map("password_hash") @db.VarChar(100)
+  debeCambiarPassword  Boolean            @default(true) @map("debe_cambiar_password")
+  vencimientoPassword  DateTime?          @map("vencimiento_password")
+  activo               Boolean            @default(true)
+  esAdmin              Boolean            @default(false) @map("es_admin")
+  creadoEn             DateTime           @default(now()) @map("creado_en")
+  nacional             Boolean            @default(false)
+  zonaId               Int?               @map("zona_id")
+  zona                 Zona?              @relation(fields: [zonaId], references: [id])
+  regionales           UsuarioRegional[]
+  movimientos          Movimiento[]
+  despachosCreados     Despacho[]
+  itemsRecibidos       DespachoItem[]
+  notificaciones       Notificacion[]
+  ingresos             Ingreso[]
+  codigos              CodigoIngreso[]
+  suspendidoHasta      DateTime?          @map("suspendido_hasta")
+  historial            HistorialUsuario[] @relation("historialAfectado")
+  cambiosHechos        HistorialUsuario[] @relation("historialAutor")
+  cortesPos            CortePos[]
+  novedadesPosEditadas NovedadPos[]
 
   @@map("usuario")
 }
@@ -392,4 +395,65 @@ model HistorialUsuario {
 
   @@index([usuarioId, fecha])
   @@map("historial_usuario")
+}
+
+enum ClasificacionPos {
+  nuevo
+  persistente
+  recuperado
+}
+
+// Cada reporte de monitoreo que se carga (normalmente dos al día)
+model CortePos {
+  id        Int            @id @default(autoincrement())
+  fechaHora DateTime       @unique @map("fecha_hora")
+  archivo   String         @db.VarChar(255)
+  usuarioId Int            @map("usuario_id")
+  creadoEn  DateTime       @default(now()) @map("creado_en")
+  usuario   Usuario        @relation(fields: [usuarioId], references: [id])
+  detalles  DetalleCorte[]
+  nuevas    NovedadPos[]   @relation("primerCorte")
+  vistas    NovedadPos[]   @relation("ultimoCorte")
+  cerradas  NovedadPos[]   @relation("corteRecuperado")
+
+  @@map("corte_pos")
+}
+
+// Un POS en falla, desde el corte en que aparece hasta el corte en que se recupera
+model NovedadPos {
+  id                Int            @id @default(autoincrement())
+  tiendaId          Int            @map("tienda_id")
+  pos               Int
+  estadoMonitoreo   String         @map("estado_monitoreo") @db.VarChar(20)
+  abierta           Boolean        @default(true)
+  primerCorteId     Int            @map("primer_corte_id")
+  ultimoCorteId     Int            @map("ultimo_corte_id")
+  recuperadaCorteId Int?           @map("recuperada_corte_id")
+  causa             String?        @db.VarChar(120)
+  ticket            String?        @db.VarChar(20)
+  responsable       String?        @db.VarChar(120)
+  observaciones     String?        @db.VarChar(300)
+  editadoPorId      Int?           @map("editado_por_id")
+  editadoEn         DateTime?      @map("editado_en")
+  tienda            Tienda         @relation(fields: [tiendaId], references: [id])
+  primerCorte       CortePos       @relation("primerCorte", fields: [primerCorteId], references: [id])
+  ultimoCorte       CortePos       @relation("ultimoCorte", fields: [ultimoCorteId], references: [id])
+  corteRecuperado   CortePos?      @relation("corteRecuperado", fields: [recuperadaCorteId], references: [id])
+  editadoPor        Usuario?       @relation(fields: [editadoPorId], references: [id])
+  detalles          DetalleCorte[]
+
+  @@index([abierta, tiendaId, pos])
+  @@map("novedad_pos")
+}
+
+// Cómo quedó cada novedad en cada corte: nuevo, persistente o recuperado
+model DetalleCorte {
+  corteId       Int              @map("corte_id")
+  novedadId     Int              @map("novedad_id")
+  clasificacion ClasificacionPos
+  corte         CortePos         @relation(fields: [corteId], references: [id], onDelete: Cascade)
+  novedad       NovedadPos       @relation(fields: [novedadId], references: [id], onDelete: Cascade)
+
+  @@id([corteId, novedadId])
+  @@map("detalle_corte")
 }
