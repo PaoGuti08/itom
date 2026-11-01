@@ -45,11 +45,17 @@ export default function Encabezado() {
       <div className="usuario">
         <span>
           <strong>{usuario.nombre}</strong>
-          <small>{usuario.cargo}</small>
-          {usuario.alcance && <small>{usuario.alcance}</small>}
+          <small>{usuario.cargo}{usuario.alcance && ` · ${usuario.alcance}`}</small>
         </span>
         <Campana />
-        <button className="secundario" onClick={cerrar}>Salir</button>
+        <button className="salir" onClick={cerrar} title="Cerrar sesión">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <path d="M16 17l5-5-5-5" />
+            <path d="M21 12H9" />
+          </svg>
+          Salir
+        </button>
       </div>
     </header>
   );

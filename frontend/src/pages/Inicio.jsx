@@ -25,7 +25,7 @@ export default function Inicio() {
             <div className="tarjeta modulo pronto">
               <h2>Reportes</h2>
               <p className="suave">Indicadores de los activos de Operaciones de TI.</p>
-              <small>Próximamente</small>
+              <span className="etiqueta-pronto">Próximamente</span>
             </div>
           )}
           {modulos.map((m) => (
@@ -36,12 +36,18 @@ export default function Inicio() {
                 <ul className="opciones-modulo">
                   {m.opciones.map((o) => (
                     <li key={o.texto}>
-                      {o.a ? <Link to={o.a}>{o.texto} →</Link> : <span className="suave">{o.texto} · <em>Próximamente</em></span>}
+                      {o.a ? (
+                        <Link to={o.a}>{o.texto}</Link>
+                      ) : (
+                        <span className="pronto">
+                          {o.texto} <span className="etiqueta-pronto">Próximamente</span>
+                        </span>
+                      )}
                     </li>
                   ))}
                 </ul>
               ) : (
-                <small>Próximamente</small>
+                <span className="etiqueta-pronto">Próximamente</span>
               )}
             </div>
           ))}

@@ -317,13 +317,13 @@ h2.semana { font-size: 1.1rem; margin: 8px 0 12px; }
 .menu-modulo { position: relative; }
 .menu-titulo {
   display: inline-block; background: transparent; color: #fff; border: 0; border-radius: 8px;
-  padding: 8px 12px; margin: 0; font: inherit; font-weight: 600; cursor: pointer;
+  padding: 8px 12px; margin: 0; font: inherit; font-weight: 400; cursor: pointer;
 }
 .encabezado .menu-titulo:hover:not(:disabled),
 .menu-modulo:focus-within .menu-titulo { background: rgba(255, 255, 255, 0.12); }
 .menu-modulo.actual .menu-titulo { box-shadow: inset 0 -2px 0 #fff; }
 .menu-titulo span { font-size: 0.7rem; }
-.menu-titulo.pronto { color: #8394b8; cursor: default; font-weight: 500; }
+.menu-titulo.pronto { color: #8394b8; cursor: default; font-weight: 400; }
 .submenu {
   display: none; position: absolute; top: 100%; left: 0; z-index: 200; min-width: 240px;
   list-style: none; margin: 0; padding: 6px 0; background: #fff; border: 1px solid var(--borde);
@@ -331,7 +331,7 @@ h2.semana { font-size: 1.1rem; margin: 8px 0 12px; }
 }
 .menu-modulo:hover .submenu,
 .menu-modulo:focus-within .submenu { display: block; }
-.submenu a, .submenu .pronto { display: block; padding: 9px 16px; color: var(--texto); text-decoration: none; }
+.submenu a, .submenu .pronto { display: block; padding: 9px 16px; color: var(--texto); font-weight: 400; text-decoration: none; }
 .submenu a:hover { background: #f0f3f8; color: var(--azul); }
 .submenu .pronto { color: var(--suave); cursor: default; }
 .submenu small { font-style: italic; margin-left: 4px; }
@@ -341,9 +341,31 @@ h2.semana { font-size: 1.1rem; margin: 8px 0 12px; }
 }
 
 /* Tarjetas del inicio con sus opciones */
-.opciones-modulo { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 6px; }
-.opciones-modulo a { color: var(--azul); font-weight: 600; text-decoration: none; }
-.opciones-modulo a:hover { text-decoration: underline; }
+.modulo { display: flex; flex-direction: column; padding: 24px; }
+/* Título, descripción y opciones en filas compartidas: las líneas quedan al mismo nivel en todas las tarjetas */
+.modulos { row-gap: 16px; }
+.modulos > .modulo { display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 0; align-content: start; }
+.modulos > .modulo > * { align-self: start; }
+.modulo h2 { font-size: 1.1rem; margin-bottom: 4px; }
+.modulo > p.suave { font-size: 0.85rem; line-height: 1.45; margin-bottom: 14px; }
+.opciones-modulo { list-style: none; padding: 0; margin: 0; display: grid; border-top: 1px solid var(--borde); }
+.opciones-modulo li { border-bottom: 1px solid var(--borde); }
+.opciones-modulo li:last-child { border-bottom: 0; }
+.opciones-modulo a,
+.opciones-modulo .pronto {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  padding: 10px 8px; font-size: 0.92rem; text-decoration: none;
+}
+.opciones-modulo a { color: var(--texto); font-weight: 400; border-radius: 6px; }
+.opciones-modulo a::after { content: "›"; color: var(--suave); font-size: 1.1rem; line-height: 1; }
+.opciones-modulo a:hover { background: #f0f3f8; color: var(--azul); text-decoration: none; }
+.opciones-modulo a:hover::after { color: var(--azul); }
+.opciones-modulo .pronto { color: var(--suave); }
+.etiqueta-pronto {
+  flex-shrink: 0; padding: 2px 8px; border-radius: 999px; background: #eef0f4;
+  color: var(--suave); font-size: 0.72rem;
+}
+.modulo.pronto .etiqueta-pronto { justify-self: start; }
 
 /* Enviar informe */
 .correo-opciones { display: grid; gap: 12px; max-width: 720px; }
@@ -352,3 +374,50 @@ h2.semana { font-size: 1.1rem; margin: 8px 0 12px; }
 .nota-correo { font-size: 0.85rem; margin: 0 0 12px; }
 .vista-correo { overflow-x: auto; background: #fff; }
 .vista-correo img { max-width: 100%; height: auto; }
+
+/* Tarjetas del inicio con sus opciones */
+.modulo { display: flex; flex-direction: column; padding: 24px; }
+/* Título, descripción y opciones en filas compartidas: las líneas quedan al mismo nivel en todas las tarjetas */
+.modulos { row-gap: 16px; }
+.modulos > .modulo { display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 0; align-content: start; }
+.modulos > .modulo > * { align-self: start; }
+.modulo h2 { font-size: 1.1rem; margin-bottom: 4px; }
+.modulo > p.suave { font-size: 0.85rem; line-height: 1.45; margin-bottom: 14px; }
+.opciones-modulo { list-style: none; padding: 0; margin: 0; display: grid; border-top: 1px solid var(--borde); }
+.opciones-modulo li { border-bottom: 1px solid var(--borde); }
+.opciones-modulo li:last-child { border-bottom: 0; }
+.opciones-modulo a,
+.opciones-modulo .pronto {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  padding: 10px 8px; font-size: 0.92rem; text-decoration: none;
+}
+.opciones-modulo a { color: var(--texto); font-weight: 400; border-radius: 6px; }
+.opciones-modulo a::after { content: "›"; color: var(--suave); font-size: 1.1rem; line-height: 1; }
+.opciones-modulo a:hover { background: #f0f3f8; color: var(--azul); text-decoration: none; }
+.opciones-modulo a:hover::after { color: var(--azul); }
+.opciones-modulo .pronto { color: var(--suave); }
+.etiqueta-pronto {
+  flex-shrink: 0; padding: 2px 8px; border-radius: 999px; background: #eef0f4;
+  color: var(--suave); font-size: 0.72rem;
+}
+.modulo.pronto .etiqueta-pronto { justify-self: start; }
+
+/* Encabezado más delgado y sobrio */
+.encabezado { padding: 6px 24px; }
+.marca { font-size: 1.15rem; }
+.marca img { width: 32px; }
+.menu-titulo { padding: 6px 12px; }
+.usuario { gap: 10px; }
+.usuario strong { font-weight: 600; font-size: 0.92rem; }
+.usuario small { font-size: 0.78rem; white-space: nowrap; }
+.campana button.icono { width: 36px; height: 36px; }
+.campana button.icono svg { width: 20px; height: 20px; }
+button.salir {
+  display: flex; align-items: center; gap: 6px; padding: 6px 10px;
+  background: transparent; color: #d7deec; font-weight: 400; font-size: 0.9rem;
+}
+.encabezado button.salir:hover:not(:disabled) { background: rgba(255, 255, 255, 0.12); color: #fff; }
+
+/* Menús sin negrita */
+.menu-titulo, .menu-titulo.pronto { font-weight: 400; }
+.submenu a, .submenu .pronto { font-weight: 400; }
