@@ -291,3 +291,10 @@ form.novedad div { display: flex; gap: 6px; }
   display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 6px;
   background: #fbf0dc; color: #8a5a00; font-size: 0.75rem; font-weight: 700; cursor: help;
 }
+
+/* Encabezado siempre visible al bajar */
+.encabezado {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}

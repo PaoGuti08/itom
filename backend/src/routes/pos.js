@@ -3,6 +3,7 @@ import { prisma } from "../lib/prisma.js";
 import { requiereSesion, requiereRol } from "../lib/auth.js";
 import { filtroRegional } from "../lib/alcance.js";
 import { analizarCorte, diasEnFalla, MAX_FILAS_CORTE } from "../lib/pos.js";
+import { informeSemanal, lunesDe, clave, coordinadoresPorRegional } from "../lib/informe.js";
 
 const router = Router();
 router.use(requiereSesion, requiereRol("gestor", "analista", "coordinador", "subgerencia", "colaboracion_ti"));
@@ -166,13 +167,7 @@ router.get("/novedades", async (req, res) => {
   });
 
   // Coordinador según la regional de la tienda (RF08)
-  const regionalIds = [...new Set(novedades.map((n) => n.tienda.centro.regionalId))];
-  const coordinadores = await prisma.usuario.findMany({
-    where: { rol: "coordinador", activo: true, regionales: { some: { regionalId: { in: regionalIds } } } },
-    select: { nombre: true, regionales: { select: { regionalId: true } } },
-  });
-  const coordinadorDe = (regionalId) =>
-    coordinadores.filter((c) => c.regionales.some((r) => r.regionalId === regionalId)).map((c) => c.nombre).join(", ") || "Sin coordinador";
+  const coordinadorDe = await coordinadoresPorRegional([...new Set(novedades.map((n) => n.tienda.centro.regionalId))]);
 
   res.json(novedades.map((n) => ({
     id: n.id,
@@ -214,6 +209,20 @@ router.patch("/novedades/:id", requiereRol("gestor", "analista", "coordinador"),
     data: { ...datos, responsable: datos.responsable || null, observaciones: datos.observaciones || null, editadoPorId: req.usuario.sub, editadoEn: new Date() },
   });
   res.json({ mensaje: "Novedad actualizada" });
+});
+
+// GET /api/pos/informe-semanal?semana=AAAA-MM-DD  (CU12, RF17; cualquier día de la semana sirve)
+router.get("/informe-semanal", requiereRol("gestor", "subgerencia"), async (req, res) => {
+  const lunes = lunesDe(req.query.semana);
+  if (!lunes) return res.status(400).json({ error: "Elija una fecha de la semana" });
+  if (lunes > new Date()) return res.status(400).json({ error: "La semana todavía no ha empezado" });
+  res.json(await informeSemanal(lunes, req.usuario.sub));
+});
+
+// GET /api/pos/informe-semanal/ultima  (la semana del último corte, para abrir el informe ahí)
+router.get("/informe-semanal/ultima", requiereRol("gestor", "subgerencia"), async (req, res) => {
+  const ultimo = await prisma.cortePos.findFirst({ orderBy: { fechaHora: "desc" }, select: { fechaHora: true } });
+  res.json({ semana: ultimo ? clave(ultimo.fechaHora) : clave(new Date()) });
 });
 
 export default router;
