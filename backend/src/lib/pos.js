@@ -5,7 +5,7 @@ const ESTADOS = { DEFECTIVE: "Defective", OFFLINE: "Offline" };
 const CERRADA = "CE"; // cerrada definitivamente: no cuenta (RN04)
 const TEMPORAL = "CT"; // cerrada temporalmente: cuenta, pero con alerta (puede estar activa y sin actualizar en BCT)
 
-// Convierte una fila del reporte de monitoreo en { codigoTienda, pos, estado }.
+// Convierte una fila del reporte de monitoreo en { host, formato, numero, codigoTienda, pos, estado }.
 // El Host viene así: "13849-6A040273-10.205.158.15-NOMBRE"; el segundo pedazo es el código de la tienda.
 function leerFila(f) {
   const host = String(f.host ?? "").trim();
@@ -15,7 +15,9 @@ function leerFila(f) {
   if (!codigoTienda) return { error: "El Host no trae el código de la tienda" };
   if (!Number.isInteger(pos) || pos < 1) return { error: "El número de POS no es válido" };
   if (!estado) return { error: "El Status debe ser Defective u Offline" };
-  return { host, codigoTienda, pos, estado };
+  const formato = String(f.formato ?? "").trim().slice(0, 80) || null;
+  const numero = String(f.numero ?? "").trim().slice(0, 20) || null;
+  return { host: host.slice(0, 120), formato, numero, codigoTienda, pos, estado };
 }
 
 // Compara las filas del corte con las novedades abiertas, sin guardar nada.
@@ -46,12 +48,18 @@ export async function analizarCorte(filas, db = prisma) {
     if (!t) { noEncontradas.push({ fila: r.fila, host: r.host }); continue; }
     if (t.estado === CERRADA) { cerradas++; continue; }
     if (t.estado === TEMPORAL && !temporales.some((x) => x.id === t.id)) temporales.push(t);
-    enCorte.set(`${t.id}|${r.pos}`, { tiendaId: t.id, tienda: t, pos: r.pos, estado: r.estado });
+    enCorte.set(`${t.id}|${r.pos}`, {
+      tiendaId: t.id, tienda: t, pos: r.pos, estado: r.estado,
+      host: r.host, formato: r.formato, numero: r.numero,
+    });
   }
 
   const abiertas = await db.novedadPos.findMany({
     where: { abierta: true },
-    select: { id: true, tiendaId: true, pos: true, tienda: { select: { codigoTienda: true, nombre: true } } },
+    select: {
+      id: true, tiendaId: true, pos: true, host: true, formato: true, numero: true,
+      tienda: { select: { codigoTienda: true, nombre: true } },
+    },
   });
   const abiertasPorClave = new Map(abiertas.map((n) => [`${n.tiendaId}|${n.pos}`, n]));
 
@@ -59,7 +67,8 @@ export async function analizarCorte(filas, db = prisma) {
   const persistentes = [];
   for (const [clave, p] of enCorte) {
     const n = abiertasPorClave.get(clave);
-    if (n) persistentes.push({ ...p, novedadId: n.id });
+    // datosCambiaron: el Host, Format o Number guardados no coinciden con los del reporte
+    if (n) persistentes.push({ ...p, novedadId: n.id, datosCambiaron: n.host !== p.host || n.formato !== p.formato || n.numero !== p.numero });
     else nuevos.push(p);
   }
   const recuperados = abiertas.filter((n) => !enCorte.has(`${n.tiendaId}|${n.pos}`));

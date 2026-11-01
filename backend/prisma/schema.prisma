@@ -125,10 +125,12 @@ model Usuario {
   ingresos             Ingreso[]
   codigos              CodigoIngreso[]
   suspendidoHasta      DateTime?          @map("suspendido_hasta")
+  inactivoDefinitivoEn DateTime?          @map("inactivo_definitivo_en") // ya no es parte de la compañía
   historial            HistorialUsuario[] @relation("historialAfectado")
   cambiosHechos        HistorialUsuario[] @relation("historialAutor")
   cortesPos            CortePos[]
   novedadesPosEditadas NovedadPos[]
+  informesPosEnviados  EnvioInformePos[]
 
   @@map("usuario")
 }
@@ -405,16 +407,17 @@ enum ClasificacionPos {
 
 // Cada reporte de monitoreo que se carga (normalmente dos al día)
 model CortePos {
-  id        Int            @id @default(autoincrement())
-  fechaHora DateTime       @unique @map("fecha_hora")
-  archivo   String         @db.VarChar(255)
-  usuarioId Int            @map("usuario_id")
-  creadoEn  DateTime       @default(now()) @map("creado_en")
-  usuario   Usuario        @relation(fields: [usuarioId], references: [id])
-  detalles  DetalleCorte[]
-  nuevas    NovedadPos[]   @relation("primerCorte")
-  vistas    NovedadPos[]   @relation("ultimoCorte")
-  cerradas  NovedadPos[]   @relation("corteRecuperado")
+  id           Int              @id @default(autoincrement())
+  fechaHora    DateTime         @unique @map("fecha_hora")
+  archivo      String           @db.VarChar(255)
+  usuarioId    Int              @map("usuario_id")
+  creadoEn     DateTime         @default(now()) @map("creado_en")
+  usuario      Usuario          @relation(fields: [usuarioId], references: [id])
+  detalles     DetalleCorte[]
+  nuevas       NovedadPos[]     @relation("primerCorte")
+  vistas       NovedadPos[]     @relation("ultimoCorte")
+  cerradas     NovedadPos[]     @relation("corteRecuperado")
+  envioInforme EnvioInformePos?
 
   @@map("corte_pos")
 }
@@ -425,6 +428,9 @@ model NovedadPos {
   tiendaId          Int            @map("tienda_id")
   pos               Int
   estadoMonitoreo   String         @map("estado_monitoreo") @db.VarChar(20)
+  formato           String?        @db.VarChar(80) // columna Format del reporte de monitoreo
+  host              String?        @db.VarChar(120) // columna Host, tal como viene
+  numero            String?        @db.VarChar(20) // columna Number
   abierta           Boolean        @default(true)
   primerCorteId     Int            @map("primer_corte_id")
   ultimoCorteId     Int            @map("ultimo_corte_id")
@@ -456,4 +462,21 @@ model DetalleCorte {
 
   @@id([corteId, novedadId])
   @@map("detalle_corte")
+}
+
+// Cada informe diario de POS enviado desde ITOM (uno por corte)
+model EnvioInformePos {
+  id            Int      @id @default(autoincrement())
+  corteId       Int      @unique @map("corte_id")
+  tipo          String   @db.VarChar(10) // manana o tarde
+  asunto        String   @db.VarChar(120)
+  saludo        String   @db.VarChar(300)
+  destinatarios Int
+  messageId     String?  @map("message_id") @db.VarChar(255) // para que el de la tarde responda al de la mañana
+  enviadoPorId  Int      @map("enviado_por_id")
+  enviadoEn     DateTime @default(now()) @map("enviado_en")
+  corte         CortePos @relation(fields: [corteId], references: [id])
+  enviadoPor    Usuario  @relation(fields: [enviadoPorId], references: [id])
+
+  @@map("envio_informe_pos")
 }

@@ -11,6 +11,18 @@ const transporte = nodemailer.createTransport({
   }),
 });
 
-export async function enviarCorreo({ para, asunto, texto, html }) {
-  await transporte.sendMail({ from: process.env.SMTP_FROM, to: para, subject: asunto, text: texto, html });
+// adjuntos: imágenes o archivos (por ejemplo, la gráfica del informe de POS)
+// respondeA: identificador del correo al que este responde, para que Outlook los muestre juntos
+// Devuelve el identificador del correo enviado.
+export async function enviarCorreo({ para, asunto, texto, html, adjuntos, respondeA }) {
+  const info = await transporte.sendMail({
+    from: process.env.SMTP_FROM,
+    to: para,
+    subject: asunto,
+    text: texto,
+    html,
+    ...(adjuntos && { attachments: adjuntos }),
+    ...(respondeA && { inReplyTo: respondeA, references: [respondeA] }),
+  });
+  return info.messageId;
 }

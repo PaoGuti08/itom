@@ -4,6 +4,7 @@ import { requiereSesion, requiereRol } from "../lib/auth.js";
 import { filtroRegional } from "../lib/alcance.js";
 import { analizarCorte, diasEnFalla, MAX_FILAS_CORTE } from "../lib/pos.js";
 import { informeSemanal, lunesDe, clave, coordinadoresPorRegional } from "../lib/informe.js";
+import { datosCorreo, armarCorreo, saludoSugerido, destinatarios, enviarInforme } from "../lib/correoPos.js";
 
 const router = Router();
 router.use(requiereSesion, requiereRol("gestor", "analista", "coordinador", "subgerencia", "colaboracion_ti"));
@@ -83,6 +84,7 @@ router.post("/cortes", requiereRol("gestor"), async (req, res) => {
       const creadas = await tx.novedadPos.createManyAndReturn({
         data: a.nuevos.map((p) => ({
           tiendaId: p.tiendaId, pos: p.pos, estadoMonitoreo: p.estado,
+          host: p.host, formato: p.formato, numero: p.numero,
           primerCorteId: corte.id, ultimoCorteId: corte.id,
         })),
         select: { id: true },
@@ -94,6 +96,11 @@ router.post("/cortes", requiereRol("gestor"), async (req, res) => {
         if (ids.length) {
           await tx.novedadPos.updateMany({ where: { id: { in: ids } }, data: { ultimoCorteId: corte.id, estadoMonitoreo: estado } });
         }
+      }
+
+      // Si cambió el Host, Format o Number de un POS que sigue en falla, se actualiza
+      for (const p of a.persistentes.filter((x) => x.datosCambiaron)) {
+        await tx.novedadPos.update({ where: { id: p.novedadId }, data: { host: p.host, formato: p.formato, numero: p.numero } });
       }
 
       // Recuperados: ya no aparecen en el reporte, se cierran
@@ -223,6 +230,85 @@ router.get("/informe-semanal", requiereRol("gestor", "subgerencia"), async (req,
 router.get("/informe-semanal/ultima", requiereRol("gestor", "subgerencia"), async (req, res) => {
   const ultimo = await prisma.cortePos.findFirst({ orderBy: { fechaHora: "desc" }, select: { fechaHora: true } });
   res.json({ semana: ultimo ? clave(ultimo.fechaHora) : clave(new Date()) });
+});
+
+// GET /api/pos/correo/:corteId  (vista previa del informe diario del corte, mañana o tarde)
+router.get("/correo/:corteId", requiereRol("gestor"), async (req, res) => {
+  const corteId = Number(req.params.corteId);
+  const datos = await datosCorreo(corteId);
+  if (!datos) return res.status(404).json({ error: "Corte no encontrado" });
+  const para = await destinatarios();
+  const cuantos = (rol) => para.filter((u) => u.rol === rol).length;
+  const envio = await prisma.envioInformePos.findUnique({
+    where: { corteId },
+    select: { enviadoEn: true, destinatarios: true, saludo: true, enviadoPor: { select: { nombre: true } } },
+  });
+  res.json({
+    ...datos,
+    ...armarCorreo(datos),
+    saludo: saludoSugerido(datos),
+    destinatarios: { total: para.length, analistas: cuantos("analista"), coordinadores: cuantos("coordinador"), subgerencia: cuantos("subgerencia") },
+    envio,
+  });
+});
+
+// POST /api/pos/correo/:corteId/enviar  { saludo, imagen }  (envía el informe a analistas, coordinadores y subgerencia)
+router.post("/correo/:corteId/enviar", requiereRol("gestor"), async (req, res) => {
+  try {
+    const r = await enviarInforme({ corteId: Number(req.params.corteId), saludo: req.body.saludo, imagen: req.body.imagen, usuarioId: req.usuario.sub });
+    res.json({ mensaje: `Informe enviado a ${r.destinatarios} persona(s)` });
+  } catch (err) {
+    if (err.status) return res.status(err.status).json({ error: err.error });
+    throw err;
+  }
+});
+
+// POST /api/pos/tiendas-bct  { filas: [{ fila, codigo, estado, puestos }] }
+// Actualiza el estado y los puestos POS de las tiendas con la descarga semanal de BCT
+const ESTADOS_TIENDA = ["AC", "CT", "CE"];
+router.post("/tiendas-bct", requiereRol("gestor"), async (req, res) => {
+  const { filas } = req.body;
+  if (!Array.isArray(filas) || filas.length === 0) return res.status(400).json({ error: "El archivo no tiene filas" });
+  if (filas.length > 10000) return res.status(400).json({ error: "Máximo 10000 filas" });
+
+  const errores = [];
+  const leidas = new Map();
+  for (const f of filas) {
+    const codigo = limpio(f.codigo, 8).toUpperCase();
+    if (!codigo) continue; // filas sin código de tienda (por ejemplo, CEDI): se ignoran
+    const estado = limpio(f.estado, 2).toUpperCase();
+    const textoPuestos = limpio(f.puestos, 3);
+    const puestos = textoPuestos === "" ? null : Number(textoPuestos);
+    if (estado && !ESTADOS_TIENDA.includes(estado)) { errores.push({ fila: f.fila, motivo: `Estado desconocido: ${estado}` }); continue; }
+    if (puestos !== null && (!Number.isInteger(puestos) || puestos < 0 || puestos > 50)) { errores.push({ fila: f.fila, motivo: "PUESTOS_POS no es un número válido" }); continue; }
+    leidas.set(codigo, { estado: estado || null, puestos });
+  }
+
+  const tiendas = await prisma.tienda.findMany({
+    where: { codigoTienda: { in: [...leidas.keys()] } },
+    select: { id: true, codigoTienda: true, estado: true, puestosPos: true },
+  });
+  const cambios = [];
+  for (const t of tiendas) {
+    const l = leidas.get(t.codigoTienda);
+    const data = {};
+    if (l.estado && l.estado !== t.estado) data.estado = l.estado;
+    if (l.puestos !== t.puestosPos) data.puestosPos = l.puestos;
+    if (Object.keys(data).length) cambios.push({ id: t.id, data });
+  }
+  await prisma.$transaction(cambios.map((c) => prisma.tienda.update({ where: { id: c.id }, data: c.data })));
+
+  const encontradas = new Set(tiendas.map((t) => t.codigoTienda));
+  const sinPuestos = await prisma.tienda.count({ where: { estado: { in: ["AC", "CT"] }, puestosPos: null } });
+  res.json({
+    leidas: leidas.size,
+    actualizadas: cambios.length,
+    sinCambios: tiendas.length - cambios.length,
+    noEstanEnItom: leidas.size - tiendas.length, // tiendas del archivo que ITOM no tiene
+    ejemplosNoEstan: [...leidas.keys()].filter((c) => !encontradas.has(c)).slice(0, 10),
+    errores: errores.slice(0, 50),
+    tiendasActivasSinPuestos: sinPuestos,
+  });
 });
 
 export default router;

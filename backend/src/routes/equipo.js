@@ -40,7 +40,7 @@ async function miAlcance(req) {
 }
 
 const campos = {
-  id: true, nombre: true, correo: true, cargo: true, rol: true, activo: true, suspendidoHasta: true,
+  id: true, nombre: true, correo: true, cargo: true, rol: true, activo: true, suspendidoHasta: true, inactivoDefinitivoEn: true,
   esAdmin: true, nacional: true,
   regionales: { select: { regionalId: true, regional: { select: { abreviacion: true } } } },
 };
@@ -132,15 +132,16 @@ router.post("/", async (req, res) => {
 });
 
 // POST /api/equipo/:id/suspender  { hasta?: "2026-11-20" }
-// Con fecha: vuelve a entrar ese día. Sin fecha: queda suspendido hasta que lo reactiven.
+// Inactivo temporalmente. Con fecha: vuelve a entrar ese día. Sin fecha: hasta que lo reactiven.
 router.post("/:id/suspender", async (req, res) => {
   const u = await buscarDeMiEquipo(req, res);
   if (!u) return;
+  if (u.inactivoDefinitivoEn) return res.status(400).json({ error: `${u.nombre} está inactivo definitivamente; reactívalo primero` });
   const hasta = req.body.hasta ? String(req.body.hasta) : "";
 
   if (!hasta) {
-    await conHistorial(req, u.id, { activo: false, suspendidoHasta: null }, "suspendido", "Sin fecha de regreso");
-    return res.json({ mensaje: `${u.nombre} quedó suspendido hasta que lo reactiven` });
+    await conHistorial(req, u.id, { activo: false, suspendidoHasta: null }, "inactivado temporalmente", "Sin fecha de regreso");
+    return res.json({ mensaje: `${u.nombre} quedó inactivo temporalmente hasta que lo reactiven` });
   }
   const dia = new Date(`${hasta}T00:00:00`);
   const hoy = new Date();
@@ -150,16 +151,27 @@ router.post("/:id/suspender", async (req, res) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(hasta) || isNaN(dia) || dia <= hoy || dia > maximo) {
     return res.status(400).json({ error: "La fecha de regreso debe ser posterior a hoy y dentro del próximo año" });
   }
-  await conHistorial(req, u.id, { activo: true, suspendidoHasta: dia }, "suspendido", `Regresa el ${hasta}`);
-  res.json({ mensaje: `${u.nombre} quedó suspendido hasta el ${hasta}` });
+  await conHistorial(req, u.id, { activo: true, suspendidoHasta: dia }, "inactivado temporalmente", `Regresa el ${hasta}`);
+  res.json({ mensaje: `${u.nombre} quedó inactivo temporalmente hasta el ${hasta}` });
 });
 
 // POST /api/equipo/:id/reactivar
 router.post("/:id/reactivar", async (req, res) => {
   const u = await buscarDeMiEquipo(req, res);
   if (!u) return;
-  await conHistorial(req, u.id, { activo: true, suspendidoHasta: null }, "reactivado");
+  await conHistorial(req, u.id, { activo: true, suspendidoHasta: null, inactivoDefinitivoEn: null }, "reactivado");
   res.json({ mensaje: `${u.nombre} ya puede entrar` });
+});
+
+// POST /api/equipo/:id/inactivar-definitivo  (ya no es parte de la compañía)
+// No vuelve a entrar ni recibe el informe diario de POS.
+// Los inactivos temporalmente sí lo reciben, para que lo tengan en su correo.
+router.post("/:id/inactivar-definitivo", async (req, res) => {
+  const u = await buscarDeMiEquipo(req, res);
+  if (!u) return;
+  if (u.inactivoDefinitivoEn) return res.status(400).json({ error: `${u.nombre} ya está inactivo definitivamente` });
+  await conHistorial(req, u.id, { activo: false, suspendidoHasta: null, inactivoDefinitivoEn: new Date() }, "inactivado definitivamente");
+  res.json({ mensaje: `${u.nombre} quedó inactivo definitivamente` });
 });
 
 // POST /api/equipo/:id/restablecer  (contraseña temporal nueva)
