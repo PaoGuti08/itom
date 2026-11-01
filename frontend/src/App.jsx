@@ -1,6 +1,8 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import { useSesion } from "./sesion.jsx";
 import Login from "./pages/Login.jsx";
+import IngresoInvitado from "./pages/IngresoInvitado.jsx";
+import Invitados from "./pages/Invitados.jsx";
 import CambiarPassword from "./pages/CambiarPassword.jsx";
 import Inicio from "./pages/Inicio.jsx";
 import ConsultarActivo from "./pages/ConsultarActivo.jsx";
@@ -26,6 +28,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/invitado" element={<IngresoInvitado />} />
       <Route
         path="/cambiar-password"
         element={<Protegida permitirTemporal><CambiarPassword /></Protegida>}
@@ -38,6 +41,7 @@ export default function App() {
       <Route path="/despachos" element={<Protegida><Despachos /></Protegida>} />
       <Route path="/despachos/nuevo" element={<Protegida><ImportarDespachos /></Protegida>} />
       <Route path="/despachos/:id" element={<Protegida><DetalleDespacho /></Protegida>} />
+      <Route path="/invitados" element={<Protegida><Invitados /></Protegida>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

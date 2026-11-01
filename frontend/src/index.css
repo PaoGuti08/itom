@@ -247,3 +247,17 @@ input[type="checkbox"] {
 :where(a:hover) {
   color: var(--azul-hover);
 }
+
+/* Invitados */
+.otra-opcion { text-align: center; margin: 16px 0 0; }
+.otra-opcion a, .login-form a { color: var(--azul); font-weight: 600; }
+.correo-elegido { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0 0 12px; }
+.correo-elegido strong { min-width: 0; overflow-wrap: anywhere; }
+.correo-elegido button.enlace { color: var(--azul); padding: 0; }
+input.codigo { font-size: 1.6rem; letter-spacing: 0.5em; text-align: center; font-family: Consolas, "Cascadia Mono", monospace; }
+.login-form button.enlace:not(:disabled) { color: var(--azul); }
+.login-form button.enlace:disabled { cursor: default; }
+button.pequeno { padding: 6px 12px; font-size: 0.85rem; white-space: nowrap; }
+.tabla.fija tbody tr { cursor: default; }
+.tabla tr.inactivo td { color: var(--suave); }
+.formulario + .tarjeta { margin-top: 24px; }

@@ -46,9 +46,11 @@ router.post("/login", async (req, res) => {
 // Siempre responde lo mismo, para no revelar qué correos están autorizados.
 router.post("/invitado/codigo", async (req, res) => {
   const correo = String(req.body.correo || "").trim().toLowerCase();
-  const respuesta = { mensaje: "Si el correo está autorizado, en un momento te llegará un código." };
+  const respuesta = { mensaje: "Te enviamos un código a tu correo. Puede tardar un momento en llegar." };
   const u = await prisma.usuario.findUnique({ where: { correo } });
-  if (!u || !u.activo || u.rol !== "invitado") return res.json(respuesta);
+  if (!u || !u.activo || u.rol !== "invitado") {
+    return res.status(403).json({ error: "Correo no autorizado. Contacte al administrador." });
+  }
 
   // Máximo un código por minuto, para que nadie llene el buzón del invitado
   const ultimo = await prisma.codigoIngreso.findFirst({ where: { usuarioId: u.id }, orderBy: { creadoEn: "desc" } });

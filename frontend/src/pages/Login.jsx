@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api.js";
 import { useSesion } from "../sesion.jsx";
 import banner from "../assets/robot-banner-itom.png";
@@ -49,6 +49,7 @@ export default function Login() {
 
         {error && <p className="error">{error}</p>}
         <button disabled={cargando}>{cargando ? "Ingresando..." : "Ingresar"}</button>
+        <p className="otra-opcion"><Link to="/invitado">Ingresar como invitado</Link></p>
       </form>
     </div>
   );
