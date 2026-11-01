@@ -13,6 +13,7 @@ import ImportarDespachos from "./pages/ImportarDespachos.jsx";
 import DetalleDespacho from "./pages/DetalleDespacho.jsx";
 import PosFalla from "./pages/PosFalla.jsx";
 import CargarCorte from "./pages/CargarCorte.jsx";
+import InformeSemanal from "./pages/InformeSemanal.jsx";
 import Usuarios from "./pages/Usuarios.jsx";
 import MiEquipo from "./pages/MiEquipo.jsx";
 import Invitados from "./pages/Invitados.jsx";
@@ -53,6 +54,7 @@ export default function App() {
       {/* POS en falla */}
       <Route path="/pos" element={<Protegida><PosFalla /></Protegida>} />
       <Route path="/pos/cargar" element={<Protegida><CargarCorte /></Protegida>} />
+      <Route path="/pos/informe" element={<Protegida><InformeSemanal /></Protegida>} />
 
       {/* Usuarios */}
       <Route path="/usuarios" element={<Protegida><Usuarios /></Protegida>} />

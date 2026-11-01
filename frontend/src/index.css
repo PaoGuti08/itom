@@ -298,3 +298,15 @@ form.novedad div { display: flex; gap: 6px; }
   top: 0;
   z-index: 100;
 }
+
+/* Informe semanal de POS */
+a.boton.secundario { background: transparent; color: var(--azul); border: 1px solid var(--azul); padding: 9px 17px; }
+a.boton.secundario:hover { background: #eef1f7; }
+.grupo-botones { display: flex; flex-wrap: wrap; gap: 8px; }
+.buscador button { white-space: nowrap; }
+h2.semana { font-size: 1.1rem; margin: 8px 0 12px; }
+.aviso-incompleto { background: #fbf0dc; color: #8a5a00; padding: 10px 14px; border-radius: 8px; }
+.dos-columnas { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin: 16px 0; }
+.dos-columnas .tarjeta { margin: 0; }
+.titulo-tabla { font-size: 1rem; margin: 0; padding: 14px 16px 6px; }
+.tabla tr.critica-informe td:nth-child(6) { color: var(--error); }

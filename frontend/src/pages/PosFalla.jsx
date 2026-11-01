@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { api } from "../api.js";
 import { ROLES_REGISTRO } from "../formato.js";
+import { descargarExcel } from "../lib/excel.js";
 import { useSesion } from "../sesion.jsx";
 import Encabezado from "../components/Encabezado.jsx";
 
@@ -22,6 +23,7 @@ export default function PosFalla() {
   const [error, setError] = useState("");
   const [guardando, setGuardando] = useState(false);
   const puedeEditar = ROLES_REGISTRO.includes(usuario.rol);
+  const veInforme = ["gestor", "subgerencia"].includes(usuario.rol);
 
   function cargar() {
     setError("");
@@ -55,6 +57,34 @@ export default function PosFalla() {
     }
   }
 
+  // Exporta la lista que se está viendo (con la búsqueda aplicada)
+  async function exportar() {
+    const recuperadas = estado === "recuperadas";
+    try {
+      await descargarExcel(`pos-${recuperadas ? "recuperados" : "en-falla"}-${new Date().toISOString().slice(0, 10)}.xlsx`, [{
+        nombre: recuperadas ? "Recuperados" : "En falla",
+        columnas: [
+          { titulo: "Tienda", ancho: 34, valor: (n) => n.tienda },
+          { titulo: "POS", ancho: 6, valor: (n) => n.pos },
+          { titulo: "Regional", ancho: 10, valor: (n) => n.regional },
+          { titulo: "Coordinador", ancho: 26, valor: (n) => n.coordinador },
+          { titulo: "Estado", ancho: 12, valor: (n) => n.estadoMonitoreo },
+          { titulo: "Tienda CT", ancho: 10, valor: (n) => (n.tiendaTemporal ? "Sí" : "No") },
+          { titulo: "En falla desde", ancho: 18, valor: (n) => new Date(n.desde) },
+          ...(recuperadas ? [{ titulo: "Recuperado", ancho: 18, valor: (n) => new Date(n.recuperadaEn) }] : []),
+          { titulo: "Días", ancho: 8, valor: (n) => n.dias },
+          { titulo: "Causa", ancho: 28, valor: (n) => n.causa },
+          { titulo: "Ticket", ancho: 14, valor: (n) => n.ticket },
+          { titulo: "Responsable", ancho: 22, valor: (n) => n.responsable },
+          { titulo: "Observaciones", ancho: 40, valor: (n) => n.observaciones },
+        ],
+        filas: novedades,
+      }]);
+    } catch (err) {
+      setError(`No se pudo exportar: ${err.message}`);
+    }
+  }
+
   const cambiar = (campo) => (e) => setDatos({ ...datos, [campo]: e.target.value });
 
   return (
@@ -64,7 +94,10 @@ export default function PosFalla() {
         <Link to="/" className="volver">← Inicio</Link>
         <div className="titulo-con-accion">
           <h1>POS en falla</h1>
-          {usuario.rol === "gestor" && <Link to="/pos/cargar" className="boton">Cargar corte</Link>}
+          <div className="grupo-botones">
+            {veInforme && <Link to="/pos/informe" className="boton secundario">Informe semanal</Link>}
+            {usuario.rol === "gestor" && <Link to="/pos/cargar" className="boton">Cargar corte</Link>}
+          </div>
         </div>
         {state?.aviso && <p className="aviso-ok">{state.aviso}</p>}
         <p className="suave">
@@ -80,6 +113,7 @@ export default function PosFalla() {
         <form className="buscador" onSubmit={(e) => { e.preventDefault(); cargar(); }}>
           <input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Código o nombre de tienda" />
           <button>Buscar</button>
+          <button type="button" className="secundario" onClick={exportar} disabled={!novedades?.length}>Exportar a Excel</button>
         </form>
         {error && editando === null && <p className="error">{error}</p>}
 
