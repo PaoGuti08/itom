@@ -5,9 +5,12 @@ import { prisma } from "./prisma.js";
 export async function regionalesPermitidas(usuarioId) {
   const u = await prisma.usuario.findUnique({
     where: { id: usuarioId },
-    select: { activo: true, nacional: true, rol: true, regionales: { select: { regionalId: true } } },
+      select: {
+      activo: true, suspendidoHasta: true, nacional: true, rol: true,
+      regionales: { select: { regionalId: true } },
+    },
   });
-  if (!u || !u.activo) return [];
+  if (!u || !u.activo || (u.suspendidoHasta && u.suspendidoHasta > new Date())) return [];
   // Nacional y subgerencia ven todas las regionales
   if (u.nacional || u.rol === "subgerencia") return null;
   return u.regionales.map((r) => r.regionalId);

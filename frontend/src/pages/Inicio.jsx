@@ -56,6 +56,12 @@ export default function Inicio() {
                   <p className="suave">Autoriza quién puede entrar como invitado y mira cuántas veces ha entrado.</p>
                 </Link>
               )}
+              {(usuario.rol === "subgerencia" || usuario.rol === "coordinador") && (
+                <Link to="/equipo" className="tarjeta modulo">
+                  <h2>Mi equipo</h2>
+                  <p className="suave">Agrega personas y suspende o reactiva su acceso, por ejemplo en vacaciones.</p>
+                </Link>
+              )}
             </>
           )}
         </section>

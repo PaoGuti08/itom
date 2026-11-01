@@ -261,3 +261,12 @@ button.pequeno { padding: 6px 12px; font-size: 0.85rem; white-space: nowrap; }
 .tabla.fija tbody tr { cursor: default; }
 .tabla tr.inactivo td { color: var(--suave); }
 .formulario + .tarjeta { margin-top: 24px; }
+
+/* Mi equipo */
+.regionales { border: 0; padding: 0; margin: 4px 0 12px; display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.regionales legend { font-weight: 600; margin-bottom: 6px; }
+.casilla { display: flex; align-items: center; gap: 6px; font-weight: 400; margin: 0; }
+.casilla input { width: auto; margin: 0; }
+td.acciones { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.regreso { font-size: 0.8rem; margin: 0; }
+.regreso input { padding: 4px 8px; }

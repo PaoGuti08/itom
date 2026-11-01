@@ -36,6 +36,10 @@ router.post("/login", async (req, res) => {
   if (!u || !u.activo || !u.passwordHash || !(await verificar(password, u.passwordHash))) {
     return res.status(401).json({ error: "Correo o contraseña incorrectos" });
   }
+  if (u.suspendidoHasta && u.suspendidoHasta > new Date()) {
+    const dia = u.suspendidoHasta.toLocaleDateString("es-CO", { day: "numeric", month: "long" });
+    return res.status(403).json({ error: `Tu usuario está suspendido. Podrás entrar desde el ${dia}.` });
+  }
   if (u.debeCambiarPassword && u.vencimientoPassword < new Date()) {
     return res.status(401).json({ error: "La contraseña temporal venció. Solicite una nueva al administrador" });
   }
