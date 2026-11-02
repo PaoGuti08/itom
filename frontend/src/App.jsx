@@ -15,8 +15,8 @@ import PosFalla from "./pages/PosFalla.jsx";
 import CargarCorte from "./pages/CargarCorte.jsx";
 import InformeSemanal from "./pages/InformeSemanal.jsx";
 import EnviarInforme from "./pages/EnviarInforme.jsx";
-import CargarBct from "./pages/CargarBct.jsx";
-import Usuarios from "./pages/Usuarios.jsx";
+import Administracion from "./pages/Administracion.jsx";
+import MaestroTiendas from "./pages/MaestroTiendas.jsx";
 import MiEquipo from "./pages/MiEquipo.jsx";
 import Invitados from "./pages/Invitados.jsx";
 
@@ -57,13 +57,15 @@ export default function App() {
       <Route path="/pos" element={<Protegida><PosFalla /></Protegida>} />
       <Route path="/pos/cargar" element={<Protegida><CargarCorte /></Protegida>} />
       <Route path="/pos/enviar" element={<Protegida><EnviarInforme /></Protegida>} />
-      <Route path="/pos/bct" element={<Protegida><CargarBct /></Protegida>} />
+      <Route path="/pos/bct" element={<Navigate to="/tiendas" replace />} />
 
       {/* Portal de Informes */}
       <Route path="/informes/pos-semanal" element={<Protegida><InformeSemanal /></Protegida>} />
 
-      {/* Usuarios */}
-      <Route path="/usuarios" element={<Protegida><Usuarios /></Protegida>} />
+      {/* Administración */}
+      <Route path="/administracion" element={<Protegida><Administracion /></Protegida>} />
+      <Route path="/usuarios" element={<Navigate to="/administracion" replace />} />
+      <Route path="/tiendas" element={<Protegida><MaestroTiendas /></Protegida>} />
       <Route path="/equipo" element={<Protegida><MiEquipo /></Protegida>} />
       <Route path="/invitados" element={<Protegida><Invitados /></Protegida>} />
 

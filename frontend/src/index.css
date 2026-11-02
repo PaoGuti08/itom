@@ -445,3 +445,29 @@ h2.semana small { margin-left: 10px; color: var(--suave); font-size: 0.8rem; fon
 @media (max-width: 700px) {
   .cifras-principales, .cifras-secundarias { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+
+
+/* Administración y maestro de tiendas */
+.cifras-secundarias.sin-borde { border-top: 0; border-radius: 14px; }
+.carga-maestro { display: flex; flex-direction: column; }
+.carga-maestro h2 small { margin-left: 8px; color: var(--suave); font-size: 0.78rem; font-weight: 400; }
+.carga-maestro > p.suave { font-size: 0.88rem; line-height: 1.45; }
+.carga-maestro .archivo { margin-top: auto; }
+.nota-carga { font-size: 0.82rem; color: var(--suave); margin: 0 0 12px; }
+.nota-carga span { overflow-wrap: anywhere; }
+.ultimos-cambios { margin-top: 16px; }
+.ultimos-cambios .tabla { font-size: 0.85rem; }
+.ultimos-cambios .tabla td { padding: 10px 16px; }
+.lista-corte h3.aviso { color: #8a5a00; }
+.lista-corte h3.error { color: var(--error); margin: 0 0 6px; }
+/* Tarjetas que son enlace (Administración): texto normal, sin la negrita de los enlaces */
+a.modulo { font-weight: 400; }
+.por-confirmar { margin-bottom: 16px; }
+.por-confirmar .titulo-tabla small { margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #fbf0dc; color: #8a5a00; font-size: 0.78rem; font-weight: 600; }
+.por-confirmar .nota { padding-top: 0; font-size: 0.85rem; }
+.por-confirmar .tabla { font-size: 0.85rem; }
+.aviso-ok { margin: 0 0 16px; }
+.por-confirmar td.propuesta { font-weight: 500; }
+.por-confirmar .coordenadas { display: block; font-variant-numeric: tabular-nums; }
+.por-confirmar a.mapa { display: block; margin-top: 2px; font-size: 0.8rem; font-weight: 400; }

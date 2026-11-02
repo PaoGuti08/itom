@@ -23,12 +23,55 @@ function celda(valor) {
   return valor == null ? "" : String(valor).trim();
 }
 
-// Lee la primera hoja del archivo y devuelve una fila por cada fila del Excel.
+// ---------- CSV ----------
+// Algunas descargas (por ejemplo TiendasSAP) llegan como .csv separado por punto y coma
+// y con tildes en formato de Windows (latin1).
+
+// Las tildes: se intenta UTF-8 y, si no es, se lee como Windows (latin1)
+async function textoDe(archivo) {
+  const bytes = await archivo.arrayBuffer();
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder("windows-1252").decode(bytes);
+  }
+}
+
+// Convierte el texto en filas y celdas. El separador (; o ,) se toma de la primera línea.
+// Respeta las comillas: "CL 10, LOCAL 2" es una sola celda.
+function filasCsv(texto) {
+  texto = texto.replace(/^\uFEFF/, ""); // marca que deja Excel al inicio de algunos CSV
+  const primera = texto.slice(0, texto.indexOf("\n") + 1 || undefined);
+  const sep = (primera.match(/;/g) ?? []).length >= (primera.match(/,/g) ?? []).length ? ";" : ",";
+  const filas = [];
+  let fila = [];
+  let celda = "";
+  let comillas = false;
+  for (let i = 0; i < texto.length; i++) {
+    const c = texto[i];
+    if (comillas) {
+      if (c === '"' && texto[i + 1] === '"') { celda += '"'; i++; }
+      else if (c === '"') comillas = false;
+      else celda += c;
+    } else if (c === '"') comillas = true;
+    else if (c === sep) { fila.push(celda); celda = ""; }
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && texto[i + 1] === "\n") i++;
+      fila.push(celda); filas.push(fila); fila = []; celda = "";
+    } else celda += c;
+  }
+  if (celda !== "" || fila.length) { fila.push(celda); filas.push(fila); }
+  return filas;
+}
+
+// Lee la primera hoja del archivo (.xlsx o .csv) y devuelve una fila por cada fila.
 // columnas dice qué encabezados buscar y cómo se llaman para el backend
 // (si no se indica, usa las de la plantilla de despachos).
+// Solo se devuelven esas columnas: las demás no salen del computador.
 // Lanza un error si falta alguna de esas columnas.
 export async function leerExcel(archivo, columnas = COLUMNAS) {
-  const hoja = await readSheet(archivo);
+  const esCsv = /\.csv$/i.test(archivo.name);
+  const hoja = esCsv ? filasCsv(await textoDe(archivo)) : await readSheet(archivo);
   if (hoja.length < 2) throw new Error("El archivo no tiene filas debajo de los encabezados");
 
   const encabezados = hoja[0].map(normalizar);

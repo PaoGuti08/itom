@@ -133,7 +133,7 @@ export default function MiEquipo() {
     <>
       <Encabezado />
       <main className="contenido">
-        <Link to="/usuarios" className="volver">← Usuarios</Link>
+        <Link to="/administracion" className="volver">← Administración</Link>
         <h1>Mi equipo</h1>
         <p className="suave">
           Agrega personas nuevas e inactiva o reactiva el acceso de tu equipo. Usa "Inactivar temporalmente" en vacaciones o

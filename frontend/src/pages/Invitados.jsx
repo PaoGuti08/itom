@@ -53,7 +53,7 @@ export default function Invitados() {
     <>
       <Encabezado />
       <main className="contenido">
-        <Link to="/usuarios" className="volver">← Usuarios</Link>
+        <Link to="/administracion" className="volver">← Administración</Link>
         <h1>Invitados</h1>
         <p className="suave">Solo las personas de esta lista pueden entrar como invitados. Entran sin contraseña, con un código que les llega al correo.</p>
 

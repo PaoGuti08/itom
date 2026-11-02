@@ -8,6 +8,7 @@ export function modulosPara(usuario) {
   const veInforme = ["gestor", "subgerencia"].includes(rol);
   const veEquipo = ["subgerencia", "coordinador"].includes(rol) || usuario.esAdmin;
   const veInvitados = rol === "subgerencia" || usuario.esAdmin;
+  const veMaestro = rol === "gestor";
 
   const activos = {
     titulo: "Activos",
@@ -26,9 +27,7 @@ export function modulosPara(usuario) {
     opciones: [
       { texto: "Defective y Offline", a: "/pos" },
       { texto: "Recuperados", a: "/pos?vista=recuperados" },
-      ...(rol === "gestor"
-        ? [{ texto: "Enviar informe", a: "/pos/enviar" }, { texto: "Maestro de tiendas (BCT)", a: "/pos/bct" }]
-        : []),
+      ...(rol === "gestor" ? [{ texto: "Enviar informe", a: "/pos/enviar" }] : []),
     ],
   };
   const backlog = { titulo: "Backlog", texto: "Pendientes del área y su seguimiento.", opciones: [] };
@@ -37,18 +36,20 @@ export function modulosPara(usuario) {
     texto: "Informes calculados por ITOM, listos para exportar a Excel.",
     opciones: veInforme ? [{ texto: "Informe semanal de POS", a: "/informes/pos-semanal" }] : [],
   };
-  const usuarios = {
-    titulo: "Usuarios",
-    texto: "Agrega personas, inactiva o reactiva su acceso y autoriza invitados.",
+  // Administración: lo que alimenta a todo ITOM (personas y maestro de tiendas)
+  const administracion = {
+    titulo: "Administración",
+    texto: "Personas, invitados y el maestro de tiendas que usan POS y Conectividad.",
     opciones: [
       ...(veEquipo ? [{ texto: "Mi equipo", a: "/equipo" }] : []),
       ...(veInvitados ? [{ texto: "Invitados", a: "/invitados" }] : []),
+      ...(veMaestro ? [{ texto: "Maestro de tiendas", a: "/tiendas" }] : []),
     ],
   };
 
-  // Orden del menú y de las tarjetas del inicio. Usuarios va al final y solo para quien administra personas.
+  // Orden del menú y de las tarjetas del inicio. Administración va al final y solo para quien tiene alguna opción.
   const modulos = [activos, conectividad, pos, backlog, informes];
-  if (veEquipo || veInvitados) modulos.push(usuarios);
+  if (administracion.opciones.length > 0) modulos.push(administracion);
   return modulos;
 }
 
