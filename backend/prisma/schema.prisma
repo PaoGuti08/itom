@@ -61,28 +61,32 @@ model Centro {
 }
 
 model Tienda {
-  id                 Int              @id @default(autoincrement())
-  cliente            String           @unique @db.VarChar(10)
-  codigoTienda       String           @unique @map("codigo_tienda") @db.VarChar(8)
-  centroBeneficio    String           @map("centro_beneficio") @db.VarChar(10)
-  nombre             String           @db.VarChar(60)
-  estado             EstadoTienda     @default(AC)
-  direccion          String?          @db.VarChar(120)
-  departamento       String?          @db.VarChar(40)
-  municipio          String?          @db.VarChar(60)
-  barrio             String?          @db.VarChar(60)
-  latitud            Decimal?         @db.Decimal(9, 6)
-  longitud           Decimal?         @db.Decimal(9, 6)
-  fechaApertura      DateTime?        @map("fecha_apertura") @db.Date
-  fechaCierre        DateTime?        @map("fecha_cierre") @db.Date
-  puestosPos         Int?             @map("puestos_pos")
-  centroId           Int              @map("centro_id")
-  centro             Centro           @relation(fields: [centroId], references: [id])
+  id                 Int                     @id @default(autoincrement())
+  cliente            String                  @unique @db.VarChar(10)
+  codigoTienda       String                  @unique @map("codigo_tienda") @db.VarChar(8)
+  centroBeneficio    String?                 @map("centro_beneficio") @db.VarChar(10)
+  nombre             String                  @db.VarChar(60)
+  estado             EstadoTienda            @default(AC)
+  direccion          String?                 @db.VarChar(120)
+  departamento       String?                 @db.VarChar(40)
+  municipio          String?                 @db.VarChar(60)
+  barrio             String?                 @db.VarChar(60)
+  latitud            Decimal?                @db.Decimal(9, 6)
+  longitud           Decimal?                @db.Decimal(9, 6)
+  fechaApertura      DateTime?               @map("fecha_apertura") @db.Date
+  fechaCierre        DateTime?               @map("fecha_cierre") @db.Date
+  puestosPos         Int?                    @map("puestos_pos")
+  gerenteVentas      String?                 @map("gerente_ventas") @db.VarChar(80)
+  jefeZona           String?                 @map("jefe_zona") @db.VarChar(80)
+  centroId           Int                     @map("centro_id")
+  centro             Centro                  @relation(fields: [centroId], references: [id])
   traslados          TrasladoTienda[]
   activos            Activo[]
-  movimientosOrigen  Movimiento[]     @relation("movTiendaOrigen")
-  movimientosDestino Movimiento[]     @relation("movTiendaDestino")
+  movimientosOrigen  Movimiento[]            @relation("movTiendaOrigen")
+  movimientosDestino Movimiento[]            @relation("movTiendaDestino")
   novedadesPos       NovedadPos[]
+  cambios            CambioTienda[]
+  porConfirmar       UbicacionPorConfirmar[]
 
   @@map("tienda")
 }
@@ -103,20 +107,20 @@ model TrasladoTienda {
 }
 
 model Usuario {
-  id                   Int                @id @default(autoincrement())
-  correo               String             @unique @db.VarChar(120)
-  nombre               String             @db.VarChar(120)
-  cargo                String             @db.VarChar(80)
+  id                   Int                     @id @default(autoincrement())
+  correo               String                  @unique @db.VarChar(120)
+  nombre               String                  @db.VarChar(120)
+  cargo                String                  @db.VarChar(80)
   rol                  Rol
-  passwordHash         String?            @map("password_hash") @db.VarChar(100)
-  debeCambiarPassword  Boolean            @default(true) @map("debe_cambiar_password")
-  vencimientoPassword  DateTime?          @map("vencimiento_password")
-  activo               Boolean            @default(true)
-  esAdmin              Boolean            @default(false) @map("es_admin")
-  creadoEn             DateTime           @default(now()) @map("creado_en")
-  nacional             Boolean            @default(false)
-  zonaId               Int?               @map("zona_id")
-  zona                 Zona?              @relation(fields: [zonaId], references: [id])
+  passwordHash         String?                 @map("password_hash") @db.VarChar(100)
+  debeCambiarPassword  Boolean                 @default(true) @map("debe_cambiar_password")
+  vencimientoPassword  DateTime?               @map("vencimiento_password")
+  activo               Boolean                 @default(true)
+  esAdmin              Boolean                 @default(false) @map("es_admin")
+  creadoEn             DateTime                @default(now()) @map("creado_en")
+  nacional             Boolean                 @default(false)
+  zonaId               Int?                    @map("zona_id")
+  zona                 Zona?                   @relation(fields: [zonaId], references: [id])
   regionales           UsuarioRegional[]
   movimientos          Movimiento[]
   despachosCreados     Despacho[]
@@ -124,13 +128,16 @@ model Usuario {
   notificaciones       Notificacion[]
   ingresos             Ingreso[]
   codigos              CodigoIngreso[]
-  suspendidoHasta      DateTime?          @map("suspendido_hasta")
-  inactivoDefinitivoEn DateTime?          @map("inactivo_definitivo_en") // ya no es parte de la compañía
-  historial            HistorialUsuario[] @relation("historialAfectado")
-  cambiosHechos        HistorialUsuario[] @relation("historialAutor")
+  suspendidoHasta      DateTime?               @map("suspendido_hasta")
+  inactivoDefinitivoEn DateTime?               @map("inactivo_definitivo_en") // ya no es parte de la compañía
+  historial            HistorialUsuario[]      @relation("historialAfectado")
+  cambiosHechos        HistorialUsuario[]      @relation("historialAutor")
   cortesPos            CortePos[]
   novedadesPosEditadas NovedadPos[]
   informesPosEnviados  EnvioInformePos[]
+  cargasMaestro        CargaMaestro[]
+  cambiosTienda        CambioTienda[]
+  ubicacionesResueltas UbicacionPorConfirmar[]
 
   @@map("usuario")
 }
@@ -479,4 +486,62 @@ model EnvioInformePos {
   enviadoPor    Usuario  @relation(fields: [enviadoPorId], references: [id])
 
   @@map("envio_informe_pos")
+}
+
+// Cada carga del maestro de tiendas: TiendasSAP (diaria) o BCT (semanal)
+model CargaMaestro {
+  id          Int                     @id @default(autoincrement())
+  tipo        String                  @db.VarChar(5) // sap o bct
+  archivo     String                  @db.VarChar(120)
+  resumen     Json // cuántas tiendas se leyeron, actualizaron, crearon, trasladaron...
+  autorId     Int                     @map("autor_id")
+  cargadaEn   DateTime                @default(now()) @map("cargada_en")
+  autor       Usuario                 @relation(fields: [autorId], references: [id])
+  cambios     CambioTienda[]
+  porConfirmar UbicacionPorConfirmar[]
+
+  @@index([tipo, cargadaEn])
+  @@map("carga_maestro")
+}
+
+// Historial de lo que cambió en cada tienda: estado, dirección, regional, gerente de ventas...
+// Viene de una carga (cargaId) o de una confirmación del gestor (autorId).
+model CambioTienda {
+  id       Int           @id @default(autoincrement())
+  tiendaId Int           @map("tienda_id")
+  cargaId  Int?          @map("carga_id")
+  autorId  Int?          @map("autor_id")
+  campo    String        @db.VarChar(20)
+  anterior String?       @db.VarChar(150)
+  nuevo    String?       @db.VarChar(150)
+  fecha    DateTime      @default(now())
+  tienda   Tienda        @relation(fields: [tiendaId], references: [id])
+  carga    CargaMaestro? @relation(fields: [cargaId], references: [id])
+  autor    Usuario?      @relation(fields: [autorId], references: [id])
+
+  @@index([tiendaId, fecha])
+  @@index([fecha])
+  @@map("cambio_tienda")
+}
+
+// Dirección (de TiendasSAP) o coordenadas (de BCT) distintas a las de ITOM.
+// No se usan hasta que el gestor confirme.
+model UbicacionPorConfirmar {
+  id            Int          @id @default(autoincrement())
+  tiendaId      Int          @map("tienda_id")
+  cargaId       Int          @map("carga_id")
+  campo         String       @db.VarChar(12) // direccion o coordenadas
+  anterior      String       @db.VarChar(120)
+  propuesta     String       @db.VarChar(120)
+  estado        String       @default("pendiente") @db.VarChar(12) // pendiente, aceptada, rechazada o reemplazada
+  detectadaEn   DateTime     @default(now()) @map("detectada_en")
+  resueltaPorId Int?         @map("resuelta_por_id")
+  resueltaEn    DateTime?    @map("resuelta_en")
+  tienda        Tienda       @relation(fields: [tiendaId], references: [id])
+  carga         CargaMaestro @relation(fields: [cargaId], references: [id])
+  resueltaPor   Usuario?     @relation(fields: [resueltaPorId], references: [id])
+
+  @@index([estado])
+  @@index([tiendaId, campo])
+  @@map("ubicacion_por_confirmar")
 }

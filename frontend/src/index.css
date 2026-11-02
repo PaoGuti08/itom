@@ -375,33 +375,6 @@ h2.semana { font-size: 1.1rem; margin: 8px 0 12px; }
 .vista-correo { overflow-x: auto; background: #fff; }
 .vista-correo img { max-width: 100%; height: auto; }
 
-/* Tarjetas del inicio con sus opciones */
-.modulo { display: flex; flex-direction: column; padding: 24px; }
-/* Título, descripción y opciones en filas compartidas: las líneas quedan al mismo nivel en todas las tarjetas */
-.modulos { row-gap: 16px; }
-.modulos > .modulo { display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 0; align-content: start; }
-.modulos > .modulo > * { align-self: start; }
-.modulo h2 { font-size: 1.1rem; margin-bottom: 4px; }
-.modulo > p.suave { font-size: 0.85rem; line-height: 1.45; margin-bottom: 14px; }
-.opciones-modulo { list-style: none; padding: 0; margin: 0; display: grid; border-top: 1px solid var(--borde); }
-.opciones-modulo li { border-bottom: 1px solid var(--borde); }
-.opciones-modulo li:last-child { border-bottom: 0; }
-.opciones-modulo a,
-.opciones-modulo .pronto {
-  display: flex; justify-content: space-between; align-items: center; gap: 8px;
-  padding: 10px 8px; font-size: 0.92rem; text-decoration: none;
-}
-.opciones-modulo a { color: var(--texto); font-weight: 400; border-radius: 6px; }
-.opciones-modulo a::after { content: "›"; color: var(--suave); font-size: 1.1rem; line-height: 1; }
-.opciones-modulo a:hover { background: #f0f3f8; color: var(--azul); text-decoration: none; }
-.opciones-modulo a:hover::after { color: var(--azul); }
-.opciones-modulo .pronto { color: var(--suave); }
-.etiqueta-pronto {
-  flex-shrink: 0; padding: 2px 8px; border-radius: 999px; background: #eef0f4;
-  color: var(--suave); font-size: 0.72rem;
-}
-.modulo.pronto .etiqueta-pronto { justify-self: start; }
-
 /* Encabezado más delgado y sobrio */
 .encabezado { padding: 6px 24px; }
 .marca { font-size: 1.15rem; }
@@ -418,6 +391,57 @@ button.salir {
 }
 .encabezado button.salir:hover:not(:disabled) { background: rgba(255, 255, 255, 0.12); color: #fff; }
 
-/* Menús sin negrita */
-.menu-titulo, .menu-titulo.pronto { font-weight: 400; }
-.submenu a, .submenu .pronto { font-weight: 400; }
+/* Tarjetas que vienen "Próximamente": en gris, como en el menú de arriba */
+.modulo.pronto h2 { color: var(--suave); }
+.modulo.pronto > p.suave { color: #7a8494; }
+
+/* Botones, campos y títulos más pequeños en todo ITOM */
+h1 { font-size: 1.35rem; }
+.bienvenida h1 { font-size: 1.6rem; }
+button { padding: 8px 14px; font-size: 0.9rem; }
+a.boton, .archivo .boton { padding: 8px 14px; font-size: 0.9rem; }
+a.boton.secundario { padding: 7px 13px; }
+input, select { padding: 8px 10px; }
+
+/* Logo de ITOM en el encabezado, junto a la cabeza del robot (reemplaza al texto) */
+.marca { gap: 8px; }
+.marca img.logo-itom { width: auto; height: 20px; display: block; }
+
+/* Mi equipo: la tarjeta va del ancho de la tabla y los datos en una fila */
+.formulario.formulario-ancho { max-width: none; }
+.formulario-ancho .fila { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.celda-acciones { width: 1%; white-space: nowrap; }
+.acciones-fila { display: flex; align-items: center; gap: 6px; }
+button.boton-icono {
+  position: relative; display: grid; place-items: center; width: 32px; height: 32px; padding: 0;
+  background: #fff; color: var(--azul); border: 1px solid var(--borde); border-radius: 8px;
+}
+button.boton-icono:hover:not(:disabled) { background: #eef1f7; border-color: var(--azul); }
+button.boton-icono.peligro { color: var(--error); }
+button.boton-icono.peligro:hover:not(:disabled) { background: #fdf0f0; border-color: var(--error); }
+/* Etiqueta con el texto del botón, al pasar el mouse o con el teclado */
+button.boton-icono::after {
+  content: attr(data-texto); position: absolute; bottom: calc(100% + 6px); right: 0; z-index: 20;
+  padding: 4px 8px; border-radius: 6px; background: var(--azul-osc); color: #fff;
+  font-size: 0.78rem; font-weight: 400; white-space: nowrap; pointer-events: none;
+  opacity: 0; transition: opacity 0.1s;
+}
+button.boton-icono:hover::after,
+button.boton-icono:focus-visible::after { opacity: 1; }
+
+/* Informe semanal: indicadores en dos filas */
+h2.semana small { margin-left: 10px; color: var(--suave); font-size: 0.8rem; font-weight: 400; }
+.indicadores { padding: 0; }
+.cifras-principales,
+.cifras-secundarias { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; padding: 20px 24px; }
+.cifras-secundarias { padding: 14px 24px; border-top: 1px solid var(--borde); background: #f8fafc; border-radius: 0 0 14px 14px; }
+.cifras-principales div,
+.cifras-secundarias div { display: flex; flex-direction: column; gap: 2px; }
+.cifras-principales strong { font-size: 1.7rem; font-weight: 600; color: var(--azul); line-height: 1.1; }
+.cifras-secundarias strong { font-size: 1.1rem; font-weight: 600; color: var(--texto); }
+.cifras-principales span,
+.cifras-secundarias span { font-size: 0.82rem; color: var(--suave); }
+.cifras-secundarias small { display: block; font-size: 0.75rem; }
+@media (max-width: 700px) {
+  .cifras-principales, .cifras-secundarias { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

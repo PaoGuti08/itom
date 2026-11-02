@@ -2,9 +2,13 @@
 // La imagen se envía con el informe de la mañana.
 // Tonos pastel aleatorios: cada vez que se dibuja, el primer tono es al azar y los siguientes
 // se separan 137,5° en el círculo de color, para que dos barras vecinas nunca se parezcan.
+// Poca saturación y mucha luz = pastel. El borde es el mismo tono, un poco más oscuro.
 function coloresPastel(cuantos) {
   const inicio = Math.random() * 360;
-  return Array.from({ length: cuantos }, (_, i) => `hsl(${(inicio + i * 137.5) % 360}, 70%, 80%)`);
+  return Array.from({ length: cuantos }, (_, i) => {
+    const tono = (inicio + i * 137.5) % 360;
+    return { relleno: `hsl(${tono}, 45%, 84%)`, borde: `hsl(${tono}, 30%, 68%)` };
+  });
 }
 
 export function dibujarGrafica(canvas, { barras, promedio }) {
@@ -48,13 +52,14 @@ export function dibujarGrafica(canvas, { barras, promedio }) {
 
   // Barras con su valor encima y la etiqueta inclinada abajo
   const paso = ancho / Math.max(barras.length, 1);
-  const anchoBarra = paso * 0.75;
+  // Ancho máximo: con pocos días las barras quedan delgadas; con muchos se reparten el espacio
+  const anchoBarra = Math.min(paso * 0.75, 110);
   const colores = coloresPastel(barras.length);
   barras.forEach((b, i) => {
     const x = izq + i * paso + (paso - anchoBarra) / 2;
-    g.fillStyle = colores[i];
+    g.fillStyle = colores[i].relleno;
     g.fillRect(x, y(b.valor), anchoBarra, y(0) - y(b.valor));
-    g.strokeStyle = "#8a8a8a";
+    g.strokeStyle = colores[i].borde;
     g.strokeRect(x, y(b.valor), anchoBarra, y(0) - y(b.valor));
     g.fillStyle = "#000";
     g.textAlign = "center";

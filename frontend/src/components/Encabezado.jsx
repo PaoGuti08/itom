@@ -2,6 +2,7 @@ import { Link, useLocation } from "react-router-dom";
 import { useSesion } from "../sesion.jsx";
 import { modulosPara, listo } from "../menu.js";
 import cabeza from "../assets/robot-cabeza.png";
+import logo from "../assets/itom-logo.png";
 import Campana from "./Campana.jsx";
 
 export default function Encabezado() {
@@ -14,9 +15,9 @@ export default function Encabezado() {
 
   return (
     <header className="encabezado">
-      <Link to="/" className="marca">
+      <Link to="/" className="marca" title="Inicio">
         <img src={cabeza} alt="" />
-        <span>ITOM</span>
+        <img src={logo} alt="ITOM" className="logo-itom" />
       </Link>
 
       {modulos.length > 0 && (

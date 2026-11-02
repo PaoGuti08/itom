@@ -142,7 +142,10 @@ export default function InformeSemanal() {
 
         {informe && (
           <>
-            <h2 className="semana">Semana del {diaCorto(informe.semana.desde)} al {diaCorto(informe.semana.hasta)}</h2>
+            <h2 className="semana">
+              Semana del {diaCorto(informe.semana.desde)} al {diaCorto(informe.semana.hasta)}
+              <small>{informe.cortes} {informe.cortes === 1 ? "corte" : "cortes"} en la semana</small>
+            </h2>
             {informe.incompleto && (
               <p className="aviso-incompleto">
                 Informe incompleto.{" "}
@@ -151,24 +154,23 @@ export default function InformeSemanal() {
               </p>
             )}
 
-            <section className="tarjeta">
-              <div className="cifras">
+            <section className="tarjeta indicadores">
+              <div className="cifras-principales">
                 <div><strong>{r.total}</strong><span>POS con falla en la semana</span></div>
                 <div><strong>{r.nuevos}</strong><span>Nuevos</span></div>
                 <div><strong>{r.venianDeAntes}</strong><span>Venían de antes</span></div>
                 <div><strong>{r.recuperados}</strong><span>Recuperados</span></div>
                 <div><strong>{r.siguenEnFalla}</strong><span>Siguen en falla al cierre</span></div>
+              </div>
+              <div className="cifras-secundarias">
                 <div><strong>{r.criticos}</strong><span>Siguen con 9 días o más</span></div>
                 <div><strong>{r.promedioDiario}</strong><span>Promedio diario en falla</span></div>
                 <div>
                   <strong>{r.maximoDiario?.enFalla ?? 0}</strong>
-                  <span>Máximo diario{r.maximoDiario ? ` (${diaLargo(r.maximoDiario.fecha)})` : ""}</span>
+                  <span>Máximo diario{r.maximoDiario && <small>{diaLargo(r.maximoDiario.fecha)}</small>}</span>
                 </div>
                 <div><strong>{r.tiendasTemporales}</strong><span>Tiendas en CT (revisar BCT)</span></div>
               </div>
-              <p className="nota suave">
-                {informe.cortes} corte(s) en la semana. Total = nuevos + venían de antes = recuperados + siguen en falla.
-              </p>
             </section>
 
             <div className="dos-columnas">

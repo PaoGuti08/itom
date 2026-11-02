@@ -14,6 +14,46 @@ function manana() {
   return d.toLocaleDateString("en-CA");
 }
 
+// Íconos de las acciones (trazo fino, como la campana y Salir)
+const ICONOS = {
+  pausar: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M10 9v6M14 9v6" />
+    </>
+  ),
+  reactivar: (
+    <>
+      <path d="M3 12a9 9 0 1 0 3-6.7" />
+      <path d="M3 4v5h5" />
+    </>
+  ),
+  llave: (
+    <>
+      <circle cx="8" cy="15" r="4" />
+      <path d="M10.8 12.2 20 3M16 7l3 3M18 5l2 2" />
+    </>
+  ),
+  inactivar: (
+    <>
+      <circle cx="9" cy="8" r="4" />
+      <path d="M2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 3 .8" />
+      <path d="M17 15l5 5M22 15l-5 5" />
+    </>
+  ),
+};
+
+// Botón con solo ícono: el texto sale en una etiqueta al pasar el mouse (y lo leen los lectores de pantalla)
+function BotonIcono({ icono, texto, peligro, onClick }) {
+  return (
+    <button type="button" className={`boton-icono${peligro ? " peligro" : ""}`} onClick={onClick} aria-label={texto} data-texto={texto}>
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        {ICONOS[icono]}
+      </svg>
+    </button>
+  );
+}
+
 function Estado({ u }) {
   if (u.inactivoDefinitivoEn) return <span className="estado estado-retirado">Inactivo definitivamente</span>;
   if (!u.activo) return <span className="estado estado-retirado">Inactivo temporalmente</span>;
@@ -100,7 +140,7 @@ export default function MiEquipo() {
           licencias (siguen recibiendo el informe diario de POS) e "Inactivar definitivamente" cuando ya no son parte de la compañía.
         </p>
 
-        <form className="tarjeta formulario" onSubmit={agregar}>
+        <form className="tarjeta formulario formulario-ancho" onSubmit={agregar}>
           <h2>Agregar persona</h2>
           <div className="fila">
             <label>Nombre<input required maxLength={120} value={nuevo.nombre} onChange={cambiar("nombre")} /></label>
@@ -146,8 +186,8 @@ export default function MiEquipo() {
                     <td>{ROL[u.rol]}</td>
                     <td>{u.regionales.join(", ")}</td>
                     <td><Estado u={u} /></td>
-                    <td>
-                      <div className="acciones">
+                    <td className="celda-acciones">
+                      <div className="acciones-fila">
                       {suspendiendo === u.id ? (
                         <>
                           <label className="regreso">
@@ -158,14 +198,14 @@ export default function MiEquipo() {
                           <button className="secundario pequeno" onClick={() => { setSuspendiendo(null); setHasta(""); }}>Cancelar</button>
                         </>
                       ) : u.inactivoDefinitivoEn ? (
-                        <button className="secundario pequeno" onClick={() => reactivar(u)}>Reactivar</button>
+                        <BotonIcono icono="reactivar" texto="Reactivar" onClick={() => reactivar(u)} />
                       ) : (
                         <>
                           {suspendido(u)
-                            ? <button className="secundario pequeno" onClick={() => reactivar(u)}>Reactivar</button>
-                            : <button className="secundario pequeno" onClick={() => setSuspendiendo(u.id)}>Inactivar temporalmente</button>}
-                          <button className="secundario pequeno" onClick={() => restablecer(u)}>Restablecer contraseña</button>
-                          <button className="secundario pequeno" onClick={() => inactivarDefinitivo(u)}>Inactivar definitivamente</button>
+                            ? <BotonIcono icono="reactivar" texto="Reactivar" onClick={() => reactivar(u)} />
+                            : <BotonIcono icono="pausar" texto="Inactivar temporalmente" onClick={() => setSuspendiendo(u.id)} />}
+                          <BotonIcono icono="llave" texto="Restablecer contraseña" onClick={() => restablecer(u)} />
+                          <BotonIcono icono="inactivar" texto="Inactivar definitivamente" peligro onClick={() => inactivarDefinitivo(u)} />
                         </>
                       )}
                       </div>
