@@ -8,7 +8,8 @@
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
     "respaldar": "node src/scripts/respaldar.js",
-    "probar-correo": "node src/scripts/probar-correo.js"
+    "probar-correo": "node src/scripts/probar-correo.js",
+    "cargar-usuarios": "node src/scripts/cargar-usuarios.js"
   },
   "keywords": [],
   "author": "",

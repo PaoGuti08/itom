@@ -473,3 +473,8 @@ a.modulo { font-weight: 400; }
 .por-confirmar td.propuesta { font-weight: 500; }
 .por-confirmar .coordenadas { display: block; font-variant-numeric: tabular-nums; }
 .por-confirmar a.mapa { display: block; margin-top: 2px; font-size: 0.8rem; font-weight: 400; }
+
+/* Páginas con tablas grandes: más anchas que las demás */
+.contenido.ancho { max-width: 1400px; }
+/* Celdas que no deben partirse en varias líneas */
+.tabla td.sin-corte { white-space: nowrap; }

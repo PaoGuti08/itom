@@ -132,7 +132,7 @@ export default function MiEquipo() {
   return (
     <>
       <Encabezado />
-      <main className="contenido">
+      <main className="contenido ancho">
         <Link to="/administracion" className="volver">← Administración</Link>
         <h1>Mi equipo</h1>
         <p className="suave">
@@ -182,11 +182,11 @@ export default function MiEquipo() {
               <tbody>
                 {equipo.map((u) => (
                   <tr key={u.id} className={suspendido(u) ? "inactivo" : ""}>
-                    <td>{u.nombre}</td>
+                    <td className="sin-corte">{u.nombre}</td>
                     <td>{u.correo}</td>
                     <td>{u.celular || "—"}</td>
                     <td>{ROL[u.rol]}</td>
-                    <td>{u.regionales.join(", ")}</td>
+                    <td className="sin-corte">{u.regionales.join(", ")}</td>
                     <td><Estado u={u} /></td>
                     <td className="celda-acciones">
                       <div className="acciones-fila">
