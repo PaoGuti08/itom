@@ -40,7 +40,7 @@ async function miAlcance(req) {
 }
 
 const campos = {
-  id: true, nombre: true, correo: true, cargo: true, rol: true, activo: true, suspendidoHasta: true, inactivoDefinitivoEn: true,
+  id: true, nombre: true, correo: true, cargo: true, celular: true, rol: true, activo: true, suspendidoHasta: true, inactivoDefinitivoEn: true,
   esAdmin: true, nacional: true,
   regionales: { select: { regionalId: true, regional: { select: { abreviacion: true } } } },
 };
@@ -95,6 +95,7 @@ router.post("/", async (req, res) => {
   const a = await miAlcance(req);
   const nombre = limpio(req.body.nombre, 120);
   const cargo = limpio(req.body.cargo, 80);
+  const celular = limpio(req.body.celular, 20) || null;
   const correo = limpio(req.body.correo, 120).toLowerCase();
   const rol = req.body.rol;
   const pedidas = Array.isArray(req.body.regionales) ? [...new Set(req.body.regionales.map(String))] : [];
@@ -111,7 +112,7 @@ router.post("/", async (req, res) => {
     const u = await prisma.$transaction(async (tx) => {
       const nuevo = await tx.usuario.create({
         data: {
-          nombre, correo, cargo, rol,
+          nombre, correo, cargo, celular, rol,
           passwordHash: await cifrar(temporal),
           debeCambiarPassword: true,
           vencimientoPassword: vencimientoTemporal(),

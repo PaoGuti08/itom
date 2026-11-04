@@ -4,7 +4,7 @@ import { api } from "../api.js";
 import { fecha } from "../formato.js";
 import Encabezado from "../components/Encabezado.jsx";
 
-const VACIO = { nombre: "", correo: "", cargo: "", rol: "analista", regionales: [] };
+const VACIO = { nombre: "", correo: "", cargo: "", celular: "", rol: "analista", regionales: [] };
 const ROL = { coordinador: "Coordinador", analista: "Analista" };
 
 // Fecha de mañana en formato del calendario (aaaa-mm-dd): no se puede elegir hoy ni días pasados
@@ -146,6 +146,7 @@ export default function MiEquipo() {
             <label>Nombre<input required maxLength={120} value={nuevo.nombre} onChange={cambiar("nombre")} /></label>
             <label>Correo<input type="email" required maxLength={120} value={nuevo.correo} onChange={cambiar("correo")} /></label>
             <label>Cargo<input required maxLength={80} value={nuevo.cargo} onChange={cambiar("cargo")} /></label>
+            <label>Celular<input type="tel" maxLength={20} value={nuevo.celular} onChange={cambiar("celular")} /></label>
             {opciones.roles.length > 1 && (
               <label>Rol
                 <select value={nuevo.rol} onChange={cambiar("rol")}>
@@ -176,13 +177,14 @@ export default function MiEquipo() {
           ) : (
             <table className="tabla fija">
               <thead>
-                <tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Regionales</th><th>Estado</th><th></th></tr>
+                  <tr><th>Nombre</th><th>Correo</th><th>Celular</th><th>Rol</th><th>Regionales</th><th>Estado</th><th></th></tr>
               </thead>
               <tbody>
                 {equipo.map((u) => (
                   <tr key={u.id} className={suspendido(u) ? "inactivo" : ""}>
                     <td>{u.nombre}</td>
                     <td>{u.correo}</td>
+                    <td>{u.celular || "—"}</td>
                     <td>{ROL[u.rol]}</td>
                     <td>{u.regionales.join(", ")}</td>
                     <td><Estado u={u} /></td>

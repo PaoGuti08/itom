@@ -33,6 +33,7 @@ label { display: block; font-size: 0.9rem; font-weight: 600; margin-bottom: 14px
 input {
   display: block; width: 100%; margin-top: 6px; padding: 10px 12px;
   font: inherit; border: 1px solid var(--borde); border-radius: 8px;
+  font: inherit; font-weight: 400; border: 1px solid var(--borde); border-radius: 8px;  
 }
 input:focus {
   outline: none;
@@ -149,6 +150,7 @@ a.boton:hover { background: var(--azul-hover); }
 select {
   display: block; width: 100%; margin-top: 6px; padding: 10px 12px;
   font: inherit; border: 1px solid var(--borde); border-radius: 8px; background: #fff;
+  font: inherit; font-weight: 400; border: 1px solid var(--borde); border-radius: 8px; background: #fff;  
 }
 select:focus { outline: none; border-color: var(--azul); box-shadow: 0 0 0 3px rgba(17, 43, 96, 0.15); }
 label .suave { font-weight: 400; }

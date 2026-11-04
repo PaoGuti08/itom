@@ -12,7 +12,7 @@ const CORREO_VALIDO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // Campos que se devuelven (nunca el hash de la contraseña)
 const campos = {
-  id: true, correo: true, nombre: true, cargo: true, rol: true,
+  id: true, correo: true, nombre: true, cargo: true, celular: true, rol: true,
   esAdmin: true, activo: true, debeCambiarPassword: true, vencimientoPassword: true,
   nacional: true,
   zona: { select: { nombre: true } },
@@ -41,6 +41,7 @@ router.post("/", async (req, res) => {
   const correo = String(req.body.correo || "").trim().toLowerCase();
   const nombre = String(req.body.nombre || "").trim();
   const cargo = String(req.body.cargo || "").trim();
+  const celular = String(req.body.celular || "").trim().slice(0, 20) || null;
   const { rol, zona, regionales = [], nacional = false, esAdmin = false } = req.body;
 
   if (!CORREO_VALIDO.test(correo)) return res.status(400).json({ error: "Correo no válido" });
@@ -54,7 +55,7 @@ router.post("/", async (req, res) => {
   try {
     const usuario = await prisma.usuario.create({
       data: {
-        correo, nombre, cargo, rol,
+        correo, nombre, cargo, celular, rol,
         nacional: nacional === true,
         esAdmin: esAdmin === true,
         passwordHash: await cifrar(temporal),
@@ -75,7 +76,7 @@ router.post("/", async (req, res) => {
 
 router.patch("/:id", async (req, res) => {
   const id = Number(req.params.id);
-  const { nombre, cargo, rol, zona, regionales, nacional, activo, esAdmin } = req.body;
+  const { nombre, cargo, celular, rol, zona, regionales, nacional, activo, esAdmin } = req.body;
 
   if (rol !== undefined && !ROLES.includes(rol)) return res.status(400).json({ error: "Rol no válido" });
   if (id === req.usuario.sub && (activo === false || esAdmin === false)) {
@@ -85,6 +86,7 @@ router.patch("/:id", async (req, res) => {
   const data = {};
   if (nombre !== undefined) data.nombre = String(nombre).trim();
   if (cargo !== undefined) data.cargo = String(cargo).trim();
+  if (celular !== undefined) data.celular = String(celular ?? "").trim().slice(0, 20) || null;
   if (rol !== undefined) data.rol = rol;
   if (nacional !== undefined) data.nacional = nacional === true;
   if (activo !== undefined) data.activo = activo === true;
