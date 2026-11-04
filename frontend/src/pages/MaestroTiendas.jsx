@@ -103,6 +103,12 @@ function ResultadoSap({ r }) {
         <div><strong>{r.faltan}</strong><span>Abiertas en ITOM que no vinieron</span></div>
         <div><strong>{r.errores}</strong><span>Filas con error</span></div>
       </div>
+      {(r.nuevasCerradas > 0 || r.cerradasSinCentro > 0) && (
+        <p className="nota suave">
+          {r.nuevasCerradas > 0 && `De las nuevas, ${r.nuevasCerradas} ya estaban cerradas (CE). `}
+          {r.cerradasSinCentro > 0 && `${r.cerradasSinCentro} cerrada(s) no se cargaron porque son de centros que ITOM no maneja.`}
+        </p>
+      )}
       <div className="listas-corte">
         <Lista titulo="Tiendas nuevas" filas={r.listas.nuevas} texto={(f) => `${f.codigo} ${f.nombre} · ${f.regional} · ${f.estado}`} />
         <Lista titulo="Cambiaron de regional o código" filas={r.listas.trasladadas} texto={(f) => `${f.nombre}: ${f.anterior} → ${f.nuevo}`} />

@@ -169,6 +169,8 @@ router.post("/sap", async (req, res) => {
     actualizadas: r.actualizar.length,
     sinCambios: r.sinCambios,
     nuevas: r.nuevas.length,
+    nuevasCerradas: r.nuevas.filter((n) => n.estado === "CE").length,
+    cerradasSinCentro: r.cerradasSinCentro,
     trasladadas: trasladadas.length,
     cambiosEstado: conCambio("estado").length,
     direccionesPorConfirmar: r.porConfirmar.length,

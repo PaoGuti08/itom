@@ -101,7 +101,7 @@ export function compararSap(limpias, tiendas, centros, hoy, direcciones = new Ma
   const nuevas = [];
   const actualizar = []; // { id, data, cambios: [{ campo, anterior, nuevo }], traslado }
   let sinCambios = 0;
-  let cerradasQueNoEstan = 0;
+  let cerradasSinCentro = 0;
   const vistos = new Set();
 
   for (const [clave, grupo] of grupos) {
@@ -113,10 +113,12 @@ export function compararSap(limpias, tiendas, centros, hoy, direcciones = new Ma
     if (error) { errores.push({ fila: grupo[0].fila, motivo: error }); if (t) vistos.add(t.id); continue; }
     const prefijo = f.codigo.slice(0, 4);
 
-    // Tienda que ITOM no tiene: se crea, salvo que ya esté cerrada
+    // Tienda que ITOM no tiene: se crea, también si ya está cerrada (CE), porque a las cerradas
+    // todavía hay que cancelarles o trasladarles el canal del ISP y trasladar sus activos.
     if (!t) {
-      if (f.estado === "CE") { cerradasQueNoEstan++; continue; }
       const centro = centros.get(prefijo);
+      // Una cerrada de un centro que ITOM no maneja (por ejemplo, un centro que ya no existe) no es un error
+      if (!centro && f.estado === "CE") { cerradasSinCentro++; continue; }
       if (!centro) { errores.push({ fila: f.fila, motivo: `El centro ${prefijo} de ${f.codigo} no existe en ITOM` }); continue; }
       if (porCodigo.has(f.codigo)) { errores.push({ fila: f.fila, motivo: `${f.codigo} ya es de otra tienda en ITOM, con otro CLIENTE` }); continue; }
       nuevas.push({
@@ -199,7 +201,7 @@ export function compararSap(limpias, tiendas, centros, hoy, direcciones = new Ma
   // Tiendas abiertas en ITOM que no vinieron en el archivo: no se tocan, solo se avisan
   const faltan = tiendas.filter((t) => !vistos.has(t.id) && t.estado !== "CE");
 
-  return { nuevas, actualizar, porConfirmar, sinCambios, cerradasQueNoEstan, faltan, errores };
+  return { nuevas, actualizar, porConfirmar, sinCambios, cerradasSinCentro, faltan, errores };
 }
 
 // ---------- BCT (semanal) ----------
