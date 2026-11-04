@@ -7,6 +7,7 @@ import { enviarCorreo } from "../lib/correo.js";
 import {
   generarCodigo, cifrarCodigo, verificarCodigo, MINUTOS_CODIGO, MAX_INTENTOS, ESPERA_REENVIO,
 } from "../lib/codigo.js";
+import { minutosBloqueo, registrarFallo, limpiarFallos, respuestaBloqueo } from "../lib/limite.js";
 
 const router = Router();
 
@@ -30,10 +31,13 @@ async function abrirSesion(u, res) {
 router.post("/login", async (req, res) => {
   const correo = String(req.body.correo || "").trim().toLowerCase();
   const password = String(req.body.password || "");
+  const bloqueo = minutosBloqueo(req, correo);
+  if (bloqueo) return respuestaBloqueo(res, bloqueo);
   const u = await prisma.usuario.findUnique({ where: { correo }, include: CON_ALCANCE });
 
   // Los invitados no tienen contraseña: entran con código
   if (!u || !u.activo || !u.passwordHash || !(await verificar(password, u.passwordHash))) {
+    registrarFallo(req, correo);
     return res.status(401).json({ error: "Correo o contraseña incorrectos" });
   }
   if (u.suspendidoHasta && u.suspendidoHasta > new Date()) {
@@ -43,6 +47,7 @@ router.post("/login", async (req, res) => {
   if (u.debeCambiarPassword && u.vencimientoPassword < new Date()) {
     return res.status(401).json({ error: "La contraseña temporal venció. Solicite una nueva al administrador" });
   }
+  limpiarFallos(correo);
   await abrirSesion(u, res);
 });
 
@@ -51,8 +56,11 @@ router.post("/login", async (req, res) => {
 router.post("/invitado/codigo", async (req, res) => {
   const correo = String(req.body.correo || "").trim().toLowerCase();
   const respuesta = { mensaje: "Te enviamos un código a tu correo. Puede tardar un momento en llegar." };
+  const bloqueo = minutosBloqueo(req, correo);
+  if (bloqueo) return respuestaBloqueo(res, bloqueo);
   const u = await prisma.usuario.findUnique({ where: { correo } });
   if (!u || !u.activo || u.rol !== "invitado") {
+    registrarFallo(req, correo);
     return res.status(403).json({ error: "Correo no autorizado. Contacte al administrador." });
   }
 
@@ -95,17 +103,26 @@ router.post("/invitado/ingresar", async (req, res) => {
   const correo = String(req.body.correo || "").trim().toLowerCase();
   const codigo = String(req.body.codigo || "").trim();
   const invalido = { error: "El código no es válido o ya venció. Pide uno nuevo." };
+  const bloqueo = minutosBloqueo(req, correo);
+  if (bloqueo) return respuestaBloqueo(res, bloqueo);
 
   const u = await prisma.usuario.findUnique({ where: { correo }, include: CON_ALCANCE });
-  if (!u || !u.activo || u.rol !== "invitado") return res.status(401).json(invalido);
+  if (!u || !u.activo || u.rol !== "invitado") {
+    registrarFallo(req, correo);
+    return res.status(401).json(invalido);
+  }
 
   const c = await prisma.codigoIngreso.findFirst({
     where: { usuarioId: u.id, usado: false, expira: { gt: new Date() } },
     orderBy: { creadoEn: "desc" },
   });
-  if (!c) return res.status(401).json(invalido);
+  if (!c) {
+    registrarFallo(req, correo);
+    return res.status(401).json(invalido);
+  }
 
   if (!/^\d{6}$/.test(codigo) || !(await verificarCodigo(codigo, c.codigoHash))) {
+    registrarFallo(req, correo);
     const intentos = c.intentos + 1;
     // Al quinto intento fallido el código deja de servir
     await prisma.codigoIngreso.update({ where: { id: c.id }, data: { intentos, usado: intentos >= MAX_INTENTOS } });
@@ -117,6 +134,7 @@ router.post("/invitado/ingresar", async (req, res) => {
   }
 
   await prisma.codigoIngreso.update({ where: { id: c.id }, data: { usado: true } });
+  limpiarFallos(correo);
   await abrirSesion(u, res);
 });
 
@@ -125,7 +143,10 @@ router.post("/cambiar-password", requiereSesion, async (req, res) => {
   const nueva = String(req.body.nueva || "");
   const u = await prisma.usuario.findUnique({ where: { id: req.usuario.sub } });
 
+  const bloqueo = minutosBloqueo(req, `id:${req.usuario.sub}`);
+  if (bloqueo) return respuestaBloqueo(res, bloqueo);
   if (!u || !u.passwordHash || !(await verificar(actual, u.passwordHash))) {
+    registrarFallo(req, `id:${req.usuario.sub}`);
     return res.status(400).json({ error: "La contraseña actual no es correcta" });
   }
   if (!cumplePolitica(nueva)) {

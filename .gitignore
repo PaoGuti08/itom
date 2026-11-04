@@ -3,3 +3,21 @@ node_modules/
 dist/
 *.log
 respaldos/
+
+# Variantes del .env (solo .env.example se sube)
+.env.*
+!.env.example
+
+# Respaldos y exportes de la base, estén donde estén
+*.dump
+*.backup
+*.bak
+
+# Certificados y claves de HTTPS
+*.crt
+*.key
+*.pem
+*.pfx
+
+# Archivos con información real para cargar a ITOM: nunca van a GitHub
+datos-reales/

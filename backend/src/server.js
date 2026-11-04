@@ -1,6 +1,7 @@
 import "dotenv/config";
 import express from "express";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { createServer } from "node:https";
 import { fileURLToPath } from "node:url";
 import { prisma } from "./lib/prisma.js";
 import authRouter from "./routes/auth.js";
@@ -19,7 +20,38 @@ if (!process.env.JWT_SECRET) {
   process.exit(1);
 }
 
+const HOST = process.env.HOST || "127.0.0.1";
+const PORT = process.env.PORT || 3000;
+const SOLO_ESTE_PC = ["127.0.0.1", "localhost", "::1"].includes(HOST);
+const CERT = process.env.HTTPS_CERT;
+const KEY = process.env.HTTPS_KEY;
+// Si ITOM queda detrás de otro servidor que pone el HTTPS (IIS, nginx...), se indica con HTTPS_POR_PROXY=si
+const POR_PROXY = process.env.HTTPS_POR_PROXY === "si";
+
+// En la red solo se permite con HTTPS: sin él, las contraseñas viajarían legibles
+if (!SOLO_ESTE_PC && !(CERT && KEY) && !POR_PROXY) {
+  console.error(
+    `HOST=${HOST} abre ITOM a la red, pero no hay HTTPS configurado.\n` +
+    "Configura HTTPS_CERT y HTTPS_KEY en el .env (o HTTPS_POR_PROXY=si si otro servidor pone el HTTPS)."
+  );
+  process.exit(1);
+}
+
 const app = express();
+app.disable("x-powered-by");
+// Detrás de un proxy, req.ip debe ser la IP real del usuario (la usa el límite de intentos)
+if (POR_PROXY) app.set("trust proxy", 1);
+
+// Cabeceras básicas de seguridad para el navegador
+app.use((req, res, next) => {
+  res.set({
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "same-origin",
+  });
+  if (CERT || POR_PROXY) res.set("Strict-Transport-Security", "max-age=31536000");
+  next();
+});
 
 app.use(express.json({ limit: "2mb" })); // hasta 2 MB, para importar archivos grandes
 app.use("/api/auth", authRouter);
@@ -78,8 +110,12 @@ app.use((err, req, res, next) => {
 
 // Por defecto solo responde en este PC. Para abrirlo a la red hay que cambiar HOST en el .env,
 // y eso solo debe hacerse cuando esté autorizado.
-const HOST = process.env.HOST || "127.0.0.1";
-const PORT = process.env.PORT || 3000;
-app.listen(PORT, HOST, () => {
-  console.log(`ITOM en http://${HOST}:${PORT}`);
-});
+if (CERT && KEY) {
+  createServer({ cert: readFileSync(CERT), key: readFileSync(KEY) }, app).listen(PORT, HOST, () => {
+    console.log(`ITOM en https://${HOST}:${PORT}`);
+  });
+} else {
+  app.listen(PORT, HOST, () => {
+    console.log(`ITOM en http://${HOST}:${PORT}`);
+  });
+}
