@@ -1,5 +1,7 @@
 import "dotenv/config";
 import express from "express";
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { prisma } from "./lib/prisma.js";
 import authRouter from "./routes/auth.js";
 import usuariosRouter from "./routes/usuarios.js";
@@ -50,6 +52,16 @@ app.get("/api/regionales", async (req, res) => {
   res.json(regionales);
 });
 
+// Pantallas de ITOM: el frontend compilado (frontend/dist) lo sirve este mismo servidor.
+// Cualquier ruta que no sea de la API devuelve index.html y React Router se encarga.
+const DIST = fileURLToPath(new URL("../../frontend/dist", import.meta.url));
+if (existsSync(DIST)) {
+  app.use(express.static(DIST));
+  app.get(/^\/(?!api(?:\/|$)).*/, (req, res) => {
+    res.sendFile("index.html", { root: DIST });
+  });
+}
+
 // Rutas que no existen
 app.use((req, res) => {
   res.status(404).json({ error: "Ruta no encontrada" });
@@ -64,7 +76,10 @@ app.use((err, req, res, next) => {
   });
 });
 
+// Por defecto solo responde en este PC. Para abrirlo a la red hay que cambiar HOST en el .env,
+// y eso solo debe hacerse cuando esté autorizado.
+const HOST = process.env.HOST || "127.0.0.1";
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => {
-  console.log(`API de ITOM en http://localhost:${PORT}`);
+app.listen(PORT, HOST, () => {
+  console.log(`ITOM en http://${HOST}:${PORT}`);
 });
