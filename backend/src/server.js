@@ -14,6 +14,7 @@ import invitadosRouter from "./routes/invitados.js";
 import equipoRouter from "./routes/equipo.js";
 import posRouter from "./routes/pos.js";
 import tiendasRouter from "./routes/tiendas.js";
+import { programarRevisionTemporales } from "./lib/temporales.js";
 
 if (!process.env.JWT_SECRET) {
   console.error("Falta JWT_SECRET en el archivo .env");
@@ -119,3 +120,6 @@ if (CERT && KEY) {
     console.log(`ITOM en http://${HOST}:${PORT}`);
   });
 }
+
+// Encargos y contratos de aprendiz que terminaron: al arrancar y cada medianoche
+programarRevisionTemporales();

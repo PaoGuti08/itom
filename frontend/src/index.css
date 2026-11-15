@@ -478,3 +478,30 @@ a.modulo { font-weight: 400; }
 .contenido.ancho { max-width: 1400px; }
 /* Celdas que no deben partirse en varias líneas */
 .tabla td.sin-corte { white-space: nowrap; }
+
+
+
+/* Paso 35: ayuda ⓘ y formularios con edición */
+.ayuda { position: relative; display: inline-flex; vertical-align: middle; margin-left: 6px; }
+button.enlace.ayuda-icono { padding: 2px; color: var(--suave); line-height: 0; }
+button.enlace.ayuda-icono:hover { color: var(--azul); }
+.ayuda-texto {
+  display: none; position: absolute; left: 0; top: calc(100% + 6px); z-index: 30; width: 320px;
+  background: #fff; border: 1px solid var(--borde); border-radius: 8px; padding: 8px 10px;
+  box-shadow: 0 4px 14px rgba(17, 43, 96, 0.12);
+  font-size: 0.85rem; font-weight: 400; line-height: 1.4; color: var(--texto); text-align: left;
+}
+.ayuda:hover .ayuda-texto, .ayuda.abierta .ayuda-texto { display: block; }
+
+.acciones-formulario { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.suave.bloque { display: block; margin: 0; font-size: 0.8rem; }
+
+h1.con-ayuda { display: flex; align-items: center; margin-bottom: 14px; }
+.bloque-estado { display: inline-block; margin-top: 4px; }
+.decidir-encargo { display: flex; gap: 6px; margin-top: 6px; }
+.tabla tr.por-decidir td { background: #fffaf0; }
+.no-aprobado { display: block; margin-top: 6px; }
+.no-aprobado label { font-size: 0.8rem; font-weight: 400; }
+.no-aprobado select { margin-top: 3px; max-width: 260px; }
+.filtro-equipo { display: flex; gap: 12px; align-items: flex-end; padding: 14px 16px 6px; font-size: 0.85rem; }
+.filtro-equipo label { margin: 0; }

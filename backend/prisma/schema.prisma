@@ -112,6 +112,11 @@ model Usuario {
   nombre               String                  @db.VarChar(120)
   cargo                String                  @db.VarChar(80)
   celular              String?                 @db.VarChar(20)
+  inicioTemporal       DateTime?               @map("inicio_temporal") @db.Date // inicio del encargo (E)
+  finTemporal          DateTime?               @map("fin_temporal") @db.Date // fin del contrato del aprendiz o del encargo (E)
+  cargoAnterior        String?                 @map("cargo_anterior") @db.VarChar(80) // al que vuelve si el encargo no se aprueba
+  rolAnterior          Rol?                    @map("rol_anterior")
+  avisoTemporalEn      DateTime?               @map("aviso_temporal_en") // cuándo se avisó que terminó
   rol                  Rol
   passwordHash         String?                 @map("password_hash") @db.VarChar(100)
   debeCambiarPassword  Boolean                 @default(true) @map("debe_cambiar_password")
