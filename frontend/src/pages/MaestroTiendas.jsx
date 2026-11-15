@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { api } from "../api.js";
 import { leerExcel } from "../lib/excel.js";
 import Encabezado from "../components/Encabezado.jsx";
+import Ayuda, { IconoAdvertencia } from "../components/Ayuda.jsx";
 
 // Solo se envían estas columnas; las demás no salen del computador.
 // TiendasSAP se puede cargar como .csv (como se descarga) o como .xlsx.
@@ -75,53 +76,70 @@ function Cargar({ texto, columnas, ruta, formatos, alTerminar, ocupado, setOcupa
   );
 }
 
-// Lista corta dentro del resultado (no se muestra si está vacía)
-function Lista({ titulo, filas, texto, clase }) {
-  if (!filas?.length) return null;
+// Detalle de una carga: una pestaña por lista, con su número. Los errores van primero, con ⚠.
+function Detalle({ grupos }) {
+  const conFilas = grupos.filter((g) => g.filas?.length);
+  const [activa, setActiva] = useState(null);
+  if (!conFilas.length) return null;
+  const g = conFilas.find((x) => x.id === activa) ?? conFilas[0];
   return (
-    <div className="lista-corte">
-      <h3 className={clase}>{titulo}</h3>
-      <ul>{filas.map((f, i) => <li key={i}>{texto(f)}</li>)}</ul>
+    <div className="detalle-carga">
+      <div className="pestanas">
+        {conFilas.map((x) => (
+          <button key={x.id} type="button" className={`enlace pestana${x.id === g.id ? " activa" : ""}${x.error ? " con-error" : ""}`} onClick={() => setActiva(x.id)}>
+            {x.error && <IconoAdvertencia />}
+            {x.titulo} <span className="cuenta">{x.total ?? x.filas.length}</span>
+          </button>
+        ))}
+        {g.ayuda && <Ayuda texto={g.ayuda} />}
+      </div>
+      <div className="tabla-scroll">
+        <table className="tabla compacta">
+          <thead><tr>{g.columnas.map((c) => <th key={c}>{c}</th>)}</tr></thead>
+          <tbody>
+            {g.filas.map((f, i) => <tr key={i}>{g.celdas(f).map((v, j) => <td key={j}>{v ?? "—"}</td>)}</tr>)}
+          </tbody>
+        </table>
+      </div>
+      {(g.total ?? 0) > g.filas.length && <p className="cuenta-filas">Se muestran {g.filas.length} de {g.total}.</p>}
     </div>
   );
 }
 
+const ERRORES = (lista, total) => ({ id: "errores", titulo: "Errores", error: true, filas: lista, total, columnas: ["Fila", "Motivo"], celdas: (f) => [f.fila, f.motivo] });
+const CAMBIO = ["Código", "Tienda", "Antes", "Ahora"];
+const celdasCambio = (f) => [f.codigo, f.nombre, f.anterior, f.nuevo];
+
 function ResultadoSap({ r }) {
+  const l = r.listas;
   return (
     <section className="tarjeta indicadores">
       <div className="cifras-principales">
         <div><strong>{r.leidas}</strong><span>Tiendas leídas</span></div>
-        <div><strong>{r.actualizadas}</strong><span>Actualizadas</span></div>
         <div><strong>{r.nuevas}</strong><span>Nuevas</span></div>
+        <div><strong>{r.actualizadas}</strong><span>Actualizadas</span></div>
         <div><strong>{r.trasladadas}</strong><span>Cambiaron de regional o código</span></div>
         <div><strong>{r.sinCambios}</strong><span>Sin cambios</span></div>
       </div>
-      <div className="cifras-secundarias">
-        <div><strong>{r.cambiosEstado}</strong><span>Cambios de estado</span></div>
-        <div><strong>{r.direccionesPorConfirmar}</strong><span>Direcciones por confirmar</span></div>
-        <div><strong>{r.cambiosGerente}</strong><span>Cambios de gerente o jefe de zona</span></div>
-        <div><strong>{r.faltan}</strong><span>Abiertas en ITOM que no vinieron</span></div>
-        <div><strong>{r.errores}</strong><span>Filas con error</span></div>
-      </div>
-      {(r.nuevasCerradas > 0 || r.cerradasSinCentro > 0) && (
-        <p className="nota suave">
-          {r.nuevasCerradas > 0 && `De las nuevas, ${r.nuevasCerradas} ya estaban cerradas (CE). `}
-          {r.cerradasSinCentro > 0 && `${r.cerradasSinCentro} cerrada(s) no se cargaron porque son de centros que ITOM no maneja.`}
-        </p>
-      )}
-      <div className="listas-corte">
-        <Lista titulo="Tiendas nuevas" filas={r.listas.nuevas} texto={(f) => `${f.codigo} ${f.nombre} · ${f.regional} · ${f.estado}`} />
-        <Lista titulo="Cambiaron de regional o código" filas={r.listas.trasladadas} texto={(f) => `${f.nombre}: ${f.anterior} → ${f.nuevo}`} />
-        <Lista titulo="Cambios de estado" filas={r.listas.cambiosEstado} texto={(f) => `${f.codigo} ${f.nombre}: ${f.anterior} → ${f.nuevo}`} />
-        <Lista titulo="Direcciones por confirmar" clase="aviso" filas={r.listas.porConfirmar} texto={(f) => `${f.codigo} ${f.nombre}: ${f.anterior} → ${f.nuevo}`} />
-        <Lista titulo="Abiertas que no vinieron" clase="aviso" filas={r.listas.faltan} texto={(f) => `${f.codigo} ${f.nombre} · ${f.estado}`} />
-        <Lista titulo="Filas con error" clase="error" filas={r.listas.errores} texto={(f) => `Fila ${f.fila}: ${f.motivo}`} />
-      </div>
+      <Detalle grupos={[
+        ERRORES(l.errores, r.errores),
+        { id: "nuevas", titulo: "Nuevas", filas: l.nuevas, total: r.nuevas, columnas: ["Código", "Tienda", "Regional", "Estado"], celdas: (f) => [f.codigo, f.nombre, f.regional, f.estado] },
+        { id: "omitidas", titulo: "Cerradas no cargadas", filas: l.omitidas, total: r.cerradasSinCentro,
+          ayuda: "Tiendas cerradas (CE) de centros que ITOM no maneja. No son un error: no se cargan porque no tienen regional en ITOM.",
+          columnas: ["Código", "Tienda", "Centro"], celdas: (f) => [f.codigo, f.nombre, f.centro] },
+        { id: "traslados", titulo: "Cambiaron de regional o código", filas: l.trasladadas, total: r.trasladadas, columnas: CAMBIO, celdas: celdasCambio },
+        { id: "estado", titulo: "Cambios de estado", filas: l.cambiosEstado, total: r.cambiosEstado, columnas: CAMBIO, celdas: celdasCambio },
+        { id: "direcciones", titulo: "Direcciones por confirmar", filas: l.porConfirmar, total: r.direccionesPorConfirmar, columnas: ["Código", "Tienda", "En ITOM", "En SAP"], celdas: celdasCambio },
+        { id: "faltan", titulo: "Abiertas que no vinieron", filas: l.faltan, total: r.faltan,
+          ayuda: "Tiendas abiertas en ITOM que no están en este archivo. Revisa si el archivo está completo.",
+          columnas: ["Código", "Tienda", "Estado"], celdas: (f) => [f.codigo, f.nombre, f.estado] },
+      ]} />
     </section>
   );
 }
 
 function ResultadoBct({ r }) {
+  const l = r.listas;
   return (
     <section className="tarjeta indicadores">
       <div className="cifras-principales">
@@ -129,21 +147,16 @@ function ResultadoBct({ r }) {
         <div><strong>{r.puestos}</strong><span>Puestos POS actualizados</span></div>
         <div><strong>{r.ubicacion}</strong><span>Ubicación actualizada</span></div>
         <div><strong>{r.sinCambios}</strong><span>Sin cambios</span></div>
-        <div><strong>{r.noEstanEnItom}</strong><span>No están en ITOM</span></div>
-      </div>
-      <div className="cifras-secundarias">
-        <div><strong>{r.coordenadasPorConfirmar}</strong><span>Coordenadas por confirmar</span></div>
-        <div><strong>{r.coordenadasParaRevisar}</strong><span>Coordenadas para revisar</span></div>
-        <div><strong>{r.tiendasActivasSinPuestos}</strong><span>Abiertas sin puestos POS</span></div>
         <div><strong>{r.tiendasActivasSinCoordenadas}</strong><span>Abiertas sin coordenadas</span></div>
-        <div><strong>{r.errores}</strong><span>Filas con error</span></div>
       </div>
-      <div className="listas-corte">
-        <Lista titulo="Coordenadas por confirmar" clase="aviso" filas={r.listas.porConfirmar} texto={(f) => `${f.codigo} ${f.nombre}: ${f.anterior} → ${f.nuevo}`} />
-        <Lista titulo="Coordenadas para revisar (en 0 o fuera de Colombia)" clase="aviso" filas={r.listas.revisar} texto={(f) => `Fila ${f.fila} · ${f.codigo}: ${f.latitud}, ${f.longitud}`} />
-        <Lista titulo="No están en ITOM" filas={r.listas.noEstan} texto={(c) => c} />
-        <Lista titulo="Filas con error" clase="error" filas={r.listas.errores} texto={(f) => `Fila ${f.fila}: ${f.motivo}`} />
-      </div>
+      <Detalle grupos={[
+        ERRORES(l.errores, r.errores),
+        { id: "porConfirmar", titulo: "Coordenadas por confirmar", filas: l.porConfirmar, total: r.coordenadasPorConfirmar, columnas: ["Código", "Tienda", "En ITOM", "En BCT"], celdas: celdasCambio },
+        { id: "revisar", titulo: "Coordenadas para revisar", filas: l.revisar, total: r.coordenadasParaRevisar,
+          ayuda: "Coordenadas en 0 o fuera de Colombia. No se cargaron.",
+          columnas: ["Fila", "Código", "Latitud", "Longitud"], celdas: (f) => [f.fila, f.codigo, f.latitud, f.longitud] },
+        { id: "noEstan", titulo: "No están en ITOM", filas: l.noEstan, total: r.noEstanEnItom, columnas: ["Código"], celdas: (c) => [c] },
+      ]} />
     </section>
   );
 }
@@ -180,8 +193,9 @@ function PorConfirmar({ filas, alResolver }) {
 
   return (
     <section className="tarjeta tabla-contenedor por-confirmar">
-      <h2 className="titulo-tabla">Ubicaciones por confirmar <small>{filas.length}</small></h2>
-      <p className="nota suave">No se usan hasta que decidas. Si mantienes la actual, no se vuelve a preguntar.</p>
+      <h2 className="titulo-tabla">Ubicaciones por confirmar <small>{filas.length}</small>
+        <Ayuda texto="No se usan hasta que decidas. Si mantienes la actual, no se vuelve a preguntar." />
+      </h2>
       {error && <p className="error nota">{error}</p>}
       <table className="tabla fija">
         <colgroup>
@@ -239,9 +253,12 @@ export default function MaestroTiendas() {
     <>
       <Encabezado />
       <main className="contenido">
-        <Link to="/administracion" className="volver">← Administración</Link>
-        <h1>Maestro de tiendas</h1>
-        <p className="suave">Estado, regional, ubicación y puestos POS de cada tienda.</p>
+        <Link to="/consulta-tiendas" className="volver">← Tiendas</Link>
+        <div className="titulo-pagina">
+          <h1>Maestro de tiendas
+            <Ayuda texto="Carga TiendasSAP y BCT. Para consultar las tiendas usa Tiendas." />
+          </h1>
+        </div>
         {error && <p className="error">{error}</p>}
         {aviso && <p className="aviso-ok">{aviso}</p>}
 
@@ -261,14 +278,12 @@ export default function MaestroTiendas() {
 
         <div className="dos-columnas">
           <section className="tarjeta carga-maestro">
-            <h2>TiendasSAP</h2>
-            <p className="suave">Estado, nombre, dirección, gerente, jefe de zona y traslados. Archivo .csv o .xlsx.</p>
+            <h2>TiendasSAP <Ayuda texto="Estado, nombre, dirección, gerente, jefe de zona y traslados. Archivo .csv o .xlsx." /></h2>
             {resumen && <UltimaCarga carga={resumen.ultimaSap} />}
             <Cargar texto="Cargar TiendasSAP" columnas={COLUMNAS_SAP} ruta="/tiendas/sap" formatos=".csv,.xlsx" alTerminar={terminar("sap")} ocupado={ocupado} setOcupado={setOcupado} />
           </section>
           <section className="tarjeta carga-maestro">
-            <h2>BCT</h2>
-            <p className="suave">Puestos POS y ubicación: departamento, municipio, barrio y coordenadas.</p>
+            <h2>BCT <Ayuda texto="Puestos POS y ubicación: departamento, municipio, barrio y coordenadas. Archivo .xlsx." /></h2>
             {resumen && <UltimaCarga carga={resumen.ultimaBct} />}
             <Cargar texto="Cargar BCT" columnas={COLUMNAS_BCT} ruta="/tiendas/bct" formatos=".xlsx" alTerminar={terminar("bct")} ocupado={ocupado} setOcupado={setOcupado} />
           </section>

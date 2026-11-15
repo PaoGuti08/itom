@@ -17,6 +17,7 @@ import InformeSemanal from "./pages/InformeSemanal.jsx";
 import EnviarInforme from "./pages/EnviarInforme.jsx";
 import Administracion from "./pages/Administracion.jsx";
 import MaestroTiendas from "./pages/MaestroTiendas.jsx";
+import ConsultaTiendas from "./pages/ConsultaTiendas.jsx";
 import MiEquipo from "./pages/MiEquipo.jsx";
 import Invitados from "./pages/Invitados.jsx";
 
@@ -66,6 +67,7 @@ export default function App() {
       <Route path="/administracion" element={<Protegida><Administracion /></Protegida>} />
       <Route path="/usuarios" element={<Navigate to="/administracion" replace />} />
       <Route path="/tiendas" element={<Protegida><MaestroTiendas /></Protegida>} />
+      <Route path="/consulta-tiendas" element={<Protegida><ConsultaTiendas /></Protegida>} />
       <Route path="/equipo" element={<Protegida><MiEquipo /></Protegida>} />
       <Route path="/invitados" element={<Protegida><Invitados /></Protegida>} />
 

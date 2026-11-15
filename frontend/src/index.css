@@ -505,3 +505,48 @@ h1.con-ayuda { display: flex; align-items: center; margin-bottom: 14px; }
 .no-aprobado select { margin-top: 3px; max-width: 260px; }
 .filtro-equipo { display: flex; gap: 12px; align-items: flex-end; padding: 14px 16px 6px; font-size: 0.85rem; }
 .filtro-equipo label { margin: 0; }
+
+
+/* Paso 36: tabla de tiendas, detalle de cargas y encabezado con siete módulos */
+.titulo-pagina { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.titulo-pagina h1 { display: flex; align-items: center; margin: 0; }
+.enlace-lateral { font-size: 0.9rem; color: var(--azul); text-decoration: none; }
+.enlace-lateral:hover { text-decoration: underline; }
+
+/* Consulta de tiendas */
+.barra-filtros { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-bottom: 12px; }
+.barra-filtros label { margin: 0; font-size: 0.85rem; }
+.barra-filtros input[type="search"] { min-width: 260px; }
+.barra-filtros .derecha { margin-left: auto; display: flex; gap: 8px; }
+.cuenta-filas { font-size: 0.85rem; color: var(--suave); margin: 0 0 8px; }
+.panel-columnas {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 4px 12px;
+  border: 1px solid var(--borde); border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; background: #fafbfc;
+}
+.panel-columnas .casilla { font-size: 0.85rem; margin: 0; }
+.tabla-scroll { overflow-x: auto; }
+.tabla.compacta th, .tabla.compacta td { padding: 6px 8px; font-size: 0.85rem; }
+.tabla th.ordenable { cursor: pointer; user-select: none; }
+.tabla th.ordenable:hover { color: var(--azul); }
+.tabla .vacio-celda { color: var(--suave); }
+.estado-tienda { font-size: 0.78rem; border-radius: 10px; padding: 1px 8px; white-space: nowrap; }
+.estado-tienda.AC { background: #e6f3ea; color: #2f7a45; }
+.estado-tienda.CT { background: #fdf3e1; color: #8a5a00; }
+.estado-tienda.CE { background: #eef0f3; color: var(--suave); }
+.ver-mas { text-align: center; margin-top: 10px; }
+
+/* Detalle de una carga: una pestaña por lista */
+.pestanas { display: flex; flex-wrap: wrap; gap: 6px; margin: 16px 0 10px; }
+button.enlace.pestana {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border: 1px solid var(--borde);
+  border-radius: 16px; color: var(--texto); font-size: 0.85rem; font-weight: 400; background: #fff;
+}
+button.enlace.pestana.activa { border-color: var(--azul); color: var(--azul); background: #eef2fa; }
+button.enlace.pestana.con-error { color: var(--error); border-color: #e8b4b6; }
+button.enlace.pestana.con-error.activa { background: #fbeeee; }
+.pestana .cuenta { font-variant-numeric: tabular-nums; color: var(--suave); }
+.pestana.con-error .cuenta { color: var(--error); }
+.detalle-carga .tabla-scroll { max-height: 360px; overflow-y: auto; }
+.menu-titulo { padding: 6px 9px; } /* siete módulos en una sola línea */
+.encabezado { gap: 14px; }
+.encabezado .usuario small { display: block; max-width: 230px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-left: auto; } /* cargos largos */

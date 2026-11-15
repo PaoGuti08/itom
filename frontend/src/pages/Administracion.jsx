@@ -7,7 +7,6 @@ import { modulosPara } from "../menu.js";
 const DESCRIPCION = {
   "/equipo": "Personas y su acceso.",
   "/invitados": "Quién entra como invitado.",
-  "/tiendas": "Cargas de TiendasSAP y BCT.",
 };
 
 export default function Administracion() {
@@ -21,7 +20,7 @@ export default function Administracion() {
       <main className="contenido">
         <Link to="/" className="volver">← Inicio</Link>
         <h1>Administración</h1>
-        <p className="suave">Personas y maestro de tiendas.</p>
+        <p className="suave">Personas e invitados que entran a ITOM.</p>
         <section className="modulos">
           {opciones.map((o) => (
             <Link key={o.a} to={o.a} className="tarjeta modulo">

@@ -12,7 +12,7 @@ router.use(requiereSesion, requiereRol("gestor"));
 
 const limpio = (v, max) => String(v ?? "").trim().slice(0, max);
 const hoyColombia = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" });
-const LISTA = 50; // cuántos ejemplos se devuelven de cada lista
+const LISTA = 1000; // cuántas filas se devuelven de cada lista
 
 // Revisa lo que llega del formulario de carga
 function leerEntrada(req, res) {
@@ -170,7 +170,7 @@ router.post("/sap", async (req, res) => {
     sinCambios: r.sinCambios,
     nuevas: r.nuevas.length,
     nuevasCerradas: r.nuevas.filter((n) => n.estado === "CE").length,
-    cerradasSinCentro: r.cerradasSinCentro,
+    cerradasSinCentro: r.cerradasSinCentro.length,
     trasladadas: trasladadas.length,
     cambiosEstado: conCambio("estado").length,
     direccionesPorConfirmar: r.porConfirmar.length,
@@ -214,6 +214,7 @@ router.post("/sap", async (req, res) => {
       cambiosEstado: cambiosDe("estado"),
       porConfirmar: r.porConfirmar.slice(0, LISTA).map((p) => ({ codigo: p.codigo, nombre: p.nombre, anterior: p.anterior, nuevo: p.propuesta })),
       faltan: r.faltan.slice(0, LISTA).map((t) => ({ codigo: t.codigoTienda, nombre: t.nombre, estado: t.estado })),
+      omitidas: r.cerradasSinCentro.slice(0, LISTA),
       errores: errores.slice(0, LISTA),
     },
   });
@@ -314,7 +315,7 @@ router.post("/bct", async (req, res) => {
     listas: {
       porConfirmar: r.porConfirmar.slice(0, LISTA).map((p) => ({ codigo: p.codigo, nombre: p.nombre, anterior: p.anterior, nuevo: p.propuesta })),
       revisar: revisar.slice(0, LISTA),
-      noEstan: r.noEstan.slice(0, 10),
+      noEstan: r.noEstan.slice(0, LISTA),
       errores: errores.slice(0, LISTA),
     },
   });

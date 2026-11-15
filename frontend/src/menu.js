@@ -6,7 +6,7 @@ export function modulosPara(usuario) {
 
   const rol = usuario.rol;
   const veInforme = ["gestor", "subgerencia"].includes(rol);
-  const veEquipo = ["subgerencia", "coordinador"].includes(rol) || usuario.esAdmin;
+  const veEquipo = ["gestor", "subgerencia", "coordinador"].includes(rol) || usuario.esAdmin;
   const veInvitados = rol === "subgerencia" || usuario.esAdmin;
   const veMaestro = rol === "gestor";
 
@@ -36,19 +36,26 @@ export function modulosPara(usuario) {
     texto: "Informes calculados por ITOM, listos para exportar a Excel.",
     opciones: veInforme ? [{ texto: "Informe semanal de POS", a: "/informes/pos-semanal" }] : [],
   };
-  // Administración: lo que alimenta a todo ITOM (personas y maestro de tiendas)
+  const tiendas = {
+    titulo: "Tiendas",
+    texto: "Todas las tiendas con su estado, ubicación y responsables, y el maestro que las carga.",
+    opciones: [
+      { texto: "Consultar tiendas", a: "/consulta-tiendas" },
+      ...(veMaestro ? [{ texto: "Maestro de tiendas", a: "/tiendas" }] : []),
+    ],
+  };
+  // Administración: las personas que entran a ITOM
   const administracion = {
     titulo: "Administración",
-    texto: "Personas, invitados y el maestro de tiendas que usan POS y Conectividad.",
+    texto: "Personas e invitados que entran a ITOM.",
     opciones: [
       ...(veEquipo ? [{ texto: "Mi equipo", a: "/equipo" }] : []),
       ...(veInvitados ? [{ texto: "Invitados", a: "/invitados" }] : []),
-      ...(veMaestro ? [{ texto: "Maestro de tiendas", a: "/tiendas" }] : []),
     ],
   };
 
   // Orden del menú y de las tarjetas del inicio. Administración va al final y solo para quien tiene alguna opción.
-  const modulos = [activos, conectividad, pos, backlog, informes];
+  const modulos = [activos, conectividad, pos, backlog, informes, tiendas];
   if (administracion.opciones.length > 0) modulos.push(administracion);
   return modulos;
 }
