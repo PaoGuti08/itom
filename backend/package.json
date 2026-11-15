@@ -8,6 +8,7 @@
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
     "datos-prueba": "node prisma/datos-prueba.js",
+    "usuarios-prueba": "node prisma/usuarios-prueba.js",
     "respaldar": "node src/scripts/respaldar.js",
     "probar-correo": "node src/scripts/probar-correo.js",
     "cargar-usuarios": "node src/scripts/cargar-usuarios.js"
