@@ -13,22 +13,21 @@ export const TIPOS = {
 export const ACTIVACIONES = { nueva: "Nueva", reposicion: "Reposición" };
 
 // Tipos que reemplazan un equipo: piden los datos del celular anterior
-export const CON_EQUIPO_ANTERIOR = ["renovacion", "hurto_perdida"];
+export const CON_EQUIPO_ANTERIOR = ["reemplazo", "renovacion", "hurto_perdida"];
 
 // Soportes que debe tener el ticket de Aranda. Los "opcional" no impiden enviar.
 const S = {
   correo_da: "El correo del usuario está activo en DA",
   solicitud_th: "Solicitud de Talento Humano Regional",
-  formato_da: "Formato de creación de usuario en DA",
   job_description: "Job Description del cargo",
-  plantilla: "Plantilla de solicitud de herramienta",
-  ok_dr: "Aprobación del Director Regional",
-  ubicacion_anteriores: "Ubicación de las herramientas del anterior, registrada en el kardex",
+  solicitud_usuario: "Solicitud del usuario",
+  ok_dr: "Aprobación (OK) del Director Regional, Gerente Administrativo Regional o Nacional",
+  ubicacion_anteriores: "Ubicación de las herramientas del usuario anterior",
   fechas_encargo: "Fechas del encargo o del período de prueba",
   soporte_fabricante: "Soporte del fabricante con su ticket: la reparación no procede",
-  foto_dano: "Foto del daño",
-  foto_serial: "Foto del serial",
-  fiscalia: "Formato Único de Noticia Criminal (Fiscalía) con los activos afectados",
+  foto_dano: "Evidencia visual del daño (foto o video)",
+  foto_serial: "Evidencia visual del serial (foto o video)",
+  fiscalia: "Formato Único de Noticia Criminal (FUNC), con el serial o IMEI en el relato de los hechos",
   notificacion_th_nacional: "Notificación de Talento Humano Nacional",
 };
 const item = (clave, opcional = false) => ({ clave, texto: S[clave], opcional });
@@ -38,39 +37,40 @@ export function soportesDe(tipo, garantiaVigente) {
   const base = [item("correo_da")];
   switch (tipo) {
     case "ingreso":
-      return [...base, item("solicitud_th"), item("formato_da"), item("job_description"), item("plantilla"), item("ok_dr")];
+      return [...base, item("solicitud_th"), item("ok_dr")];
     case "reemplazo":
-      return [...base, item("solicitud_th"), item("formato_da"), item("job_description"), item("plantilla"), item("ok_dr"), item("ubicacion_anteriores")];
+      return [...base, item("solicitud_th"), item("ok_dr"), item("ubicacion_anteriores")];
     case "encargo_ascenso":
-      return [...base, item("solicitud_th"), item("job_description"), item("fechas_encargo"), item("plantilla"), item("ok_dr")];
+      return [...base, item("solicitud_th"), item("fechas_encargo"), item("ok_dr")];
     case "cambio_jd":
-      return [...base, item("notificacion_th_nacional"), item("plantilla")];
+      return [...base, item("notificacion_th_nacional"), item("job_description")];
     case "renovacion":
       return garantiaVigente
-        ? [...base, item("ok_dr"), item("soporte_fabricante")]
-        : [...base, item("ok_dr"), item("foto_dano", true), item("foto_serial", true)];
+        ? [...base, item("solicitud_usuario"), item("ok_dr"), item("foto_dano"), item("foto_serial"), item("soporte_fabricante")]
+        : [...base, item("solicitud_usuario"), item("ok_dr"), item("foto_dano"), item("foto_serial")];
     case "hurto_perdida":
-      return [...base, item("ok_dr"), item("fiscalia")];
+      return [...base, item("solicitud_usuario"), item("ok_dr"), item("fiscalia")];
     default:
       return base;
   }
 }
 
-// Lo que revisa la gestora (las columnas verdes de su Excel), según el tipo
+// Lo que revisa la gestora (las columnas verdes de su Excel), según el tipo.
+// "solicitud" es la Solicitud TH, o la Solicitud de usuario en renovación y hurto/pérdida.
 const V = {
   correo_da: "Correo activo en DA",
-  solicitud_th: "Solicitud TH",
-  ok_dr: "OK DR",
-  foto: "Foto",
-  fiscalia: "Fiscalía",
+  solicitud: "Solicitud TH",
+  ok_dr: "Aprobación (OK) del Director Regional, Gerente Administrativo Regional o Nacional",
+  foto: "Evidencia visual (foto o video)",
+  fiscalia: "Formato Único de Noticia Criminal (FUNC) con serial o IMEI en el relato",
 };
 export function verificacionesDe(tipo) {
-  const claves = ["correo_da"];
-  if (["ingreso", "reemplazo", "encargo_ascenso", "cambio_jd"].includes(tipo)) claves.push("solicitud_th");
+  const claves = ["correo_da", "solicitud"];
   if (tipo !== "cambio_jd") claves.push("ok_dr");
   if (tipo === "renovacion") claves.push("foto");
   if (tipo === "hurto_perdida") claves.push("fiscalia");
-  return claves.map((clave) => ({ clave, texto: V[clave] }));
+  const deUsuario = ["renovacion", "hurto_perdida"].includes(tipo);
+  return claves.map((clave) => ({ clave, texto: clave === "solicitud" && deUsuario ? "Solicitud de usuario" : V[clave] }));
 }
 
 export const MOTIVOS_DENEGACION = [
@@ -81,8 +81,9 @@ export const MOTIVOS_DENEGACION = [
   "Otro",
 ];
 
-// Diagnósticos de celular, agrupados (lista del kardex, ordenada por tema)
+// Diagnósticos de celular, agrupados (ordenados por tema)
 export const DIAGNOSTICOS = [
+  { grupo: "Sin falla", opciones: ["Operativo o funcional"] },
   { grupo: "Batería y carga", opciones: ["No enciende", "No carga", "Carga intermitente", "Calentamiento durante la carga", "Batería se descarga rápido", "Indicador de batería incorrecto", "Puerto de carga suelto o dañado"] },
   { grupo: "Pantalla", opciones: ["Pantalla sin imagen", "Pantalla negra pero el equipo vibra o enciende", "Táctil no responde", "Táctil responde de forma errática", "Zonas de la pantalla sin respuesta", "Pantalla con manchas o líneas", "Brillo defectuoso", "Parpadeos", "Vidrio roto o fisurado"] },
   { grupo: "Audio y llamadas", opciones: ["No se escucha audio", "Altavoz bajo o distorsionado", "Sin sonido en auricular interno", "Micrófono no capta voz", "Eco en llamadas", "Ruido en la comunicación", "No realiza ni recibe llamadas", "Se escuchan cortes durante la llamada", "Se pierde la llamada sin motivo", "No funciona el buzón de voz"] },

@@ -29,18 +29,18 @@ enum EstadoTienda {
 }
 
 model Regional {
-  id                 Int               @id @default(autoincrement())
-  abreviacion        String            @unique @db.VarChar(5)
-  codigo             String            @unique @db.VarChar(4)
-  nombre             String?           @db.VarChar(60)
-  zonaId             Int?              @map("zona_id")
-  zona               Zona?             @relation(fields: [zonaId], references: [id])
+  id                 Int                @id @default(autoincrement())
+  abreviacion        String             @unique @db.VarChar(5)
+  codigo             String             @unique @db.VarChar(4)
+  nombre             String?            @db.VarChar(60)
+  zonaId             Int?               @map("zona_id")
+  zona               Zona?              @relation(fields: [zonaId], references: [id])
   centros            Centro[]
   usuarios           UsuarioRegional[]
   sedes              Sede[]
   activos            Activo[]
-  movimientosOrigen  Movimiento[]      @relation("movRegionalOrigen")
-  movimientosDestino Movimiento[]      @relation("movRegionalDestino")
+  movimientosOrigen  Movimiento[]       @relation("movRegionalOrigen")
+  movimientosDestino Movimiento[]       @relation("movRegionalDestino")
   despachos          Despacho[]
   solicitudesCelular SolicitudCelular[]
 
@@ -500,14 +500,14 @@ model EnvioInformePos {
 
 // Cada carga del maestro de tiendas: TiendasSAP (diaria) o BCT (semanal)
 model CargaMaestro {
-  id          Int                     @id @default(autoincrement())
-  tipo        String                  @db.VarChar(5) // sap o bct
-  archivo     String                  @db.VarChar(120)
-  resumen     Json // cuántas tiendas se leyeron, actualizaron, crearon, trasladaron...
-  autorId     Int                     @map("autor_id")
-  cargadaEn   DateTime                @default(now()) @map("cargada_en")
-  autor       Usuario                 @relation(fields: [autorId], references: [id])
-  cambios     CambioTienda[]
+  id           Int                     @id @default(autoincrement())
+  tipo         String                  @db.VarChar(5) // sap o bct
+  archivo      String                  @db.VarChar(120)
+  resumen      Json // cuántas tiendas se leyeron, actualizaron, crearon, trasladaron...
+  autorId      Int                     @map("autor_id")
+  cargadaEn    DateTime                @default(now()) @map("cargada_en")
+  autor        Usuario                 @relation(fields: [autorId], references: [id])
+  cambios      CambioTienda[]
   porConfirmar UbicacionPorConfirmar[]
 
   @@index([tipo, cargadaEn])
@@ -555,6 +555,7 @@ model UbicacionPorConfirmar {
   @@index([tiendaId, campo])
   @@map("ubicacion_por_confirmar")
 }
+
 // ---------- Solicitud de celulares ----------
 enum TipoSolicitudCelular {
   ingreso
@@ -581,44 +582,45 @@ enum EstadoSolicitudCelular {
 
 // Una solicitud = un celular para un usuario. Se puede guardar a medias (borrador).
 model SolicitudCelular {
-  id                   Int                    @id @default(autoincrement())
-  estado               EstadoSolicitudCelular @default(borrador)
-  regionalId           Int?                   @map("regional_id")
-  usuarioCorreo        String?                @map("usuario_correo") @db.VarChar(120)
-  esCelularArea        Boolean                @default(false) @map("es_celular_area") // segundo celular, del área
-  areaNombre           String?                @map("area_nombre") @db.VarChar(80)
-  cargo                String?                @db.VarChar(80)
-  ticket               String?                @db.VarChar(30)
-  tipo                 TipoSolicitudCelular?
-  deuda                Boolean                @default(false) // ingreso de hace más de 3 meses sin celular
-  activaSim            Boolean                @default(false) @map("activa_sim")
-  tipoActivacion       TipoActivacionSim?     @map("tipo_activacion")
-  cedula               String?                @db.VarChar(12) // la necesita Colaboración TI para activar la SIM
-  iccid                String?                @db.VarChar(22)
-  garantiaVigente      Boolean?               @map("garantia_vigente") // solo renovación
-  modeloAnterior       String?                @map("modelo_anterior") @db.VarChar(60)
-  serialAnterior       String?                @map("serial_anterior") @db.VarChar(40)
-  imeiAnterior         String?                @map("imei_anterior") @db.VarChar(15)
-  responsableAnterior  String?                @map("responsable_anterior") @db.VarChar(120)
-  diagnostico          String?                @db.VarChar(80)
-  observaciones        String?                @db.VarChar(500)
-  soportes             String[]               @default([]) // soportes que el regional marcó como adjuntos en Aranda
-  verificacion         Json                   @default("{}") // checks de la gestora: { correo_da: true, ok_dr: true, ... }
-  motivoDenegacion     String?                @map("motivo_denegacion") @db.VarChar(60)
-  comentarioDenegacion String?                @map("comentario_denegacion") @db.VarChar(300)
-  fechaEnvio           DateTime?              @map("fecha_envio") // cuando el regional la envió completa
-  revisadaPorId        Int?                   @map("revisada_por_id")
-  revisadaEn           DateTime?              @map("revisada_en")
-  loteId               Int?                   @map("lote_id")
-  guiaDespacho         String?                @map("guia_despacho") @db.VarChar(40)
-  despachadaEn         DateTime?              @map("despachada_en")
-  creadoPorId          Int                    @map("creado_por_id")
-  creadaEn             DateTime               @default(now()) @map("creada_en")
-  actualizadaEn        DateTime               @updatedAt @map("actualizada_en")
-  regional             Regional?              @relation(fields: [regionalId], references: [id])
-  creadoPor            Usuario                @relation("solicitudCelularCreador", fields: [creadoPorId], references: [id])
-  revisadaPor          Usuario?               @relation("solicitudCelularRevisor", fields: [revisadaPorId], references: [id])
-  lote                 LoteCelulares?         @relation(fields: [loteId], references: [id])
+  id                     Int                    @id @default(autoincrement())
+  estado                 EstadoSolicitudCelular @default(borrador)
+  regionalId             Int?                   @map("regional_id")
+  usuarioCorreo          String?                @map("usuario_correo") @db.VarChar(120)
+  esCelularArea          Boolean                @default(false) @map("es_celular_area") // segundo celular, del área
+  areaNombre             String?                @map("area_nombre") @db.VarChar(80)
+  cargo                  String?                @db.VarChar(80)
+  ticket                 String?                @db.VarChar(30)
+  tipo                   TipoSolicitudCelular?
+  deuda                  Boolean                @default(false) // ingreso de hace más de 3 meses sin celular
+  activaSim              Boolean                @default(false) @map("activa_sim")
+  tipoActivacion         TipoActivacionSim?     @map("tipo_activacion")
+  cedula                 String?                @db.VarChar(12) // la necesita Colaboración TI para activar la SIM
+  iccid                  String?                @db.VarChar(22)
+  garantiaVigente        Boolean?               @map("garantia_vigente") // solo renovación
+  anteriorConservaEquipo Boolean                @default(false) @map("anterior_conserva_equipo") // reemplazo: el usuario anterior se quedó con su celular
+  modeloAnterior         String?                @map("modelo_anterior") @db.VarChar(60)
+  serialAnterior         String?                @map("serial_anterior") @db.VarChar(40)
+  imeiAnterior           String?                @map("imei_anterior") @db.VarChar(15)
+  responsableAnterior    String?                @map("responsable_anterior") @db.VarChar(120)
+  diagnostico            String?                @db.VarChar(80)
+  observaciones          String?                @db.VarChar(500)
+  soportes               String[]               @default([]) // soportes que el regional marcó como adjuntos en Aranda
+  verificacion           Json                   @default("{}") // checks de la gestora: { correo_da: true, ok_dr: true, ... }
+  motivoDenegacion       String?                @map("motivo_denegacion") @db.VarChar(60)
+  comentarioDenegacion   String?                @map("comentario_denegacion") @db.VarChar(300)
+  fechaEnvio             DateTime?              @map("fecha_envio") // cuando el regional la envió completa
+  revisadaPorId          Int?                   @map("revisada_por_id")
+  revisadaEn             DateTime?              @map("revisada_en")
+  loteId                 Int?                   @map("lote_id")
+  guiaDespacho           String?                @map("guia_despacho") @db.VarChar(40)
+  despachadaEn           DateTime?              @map("despachada_en")
+  creadoPorId            Int                    @map("creado_por_id")
+  creadaEn               DateTime               @default(now()) @map("creada_en")
+  actualizadaEn          DateTime               @updatedAt @map("actualizada_en")
+  regional               Regional?              @relation(fields: [regionalId], references: [id])
+  creadoPor              Usuario                @relation("solicitudCelularCreador", fields: [creadoPorId], references: [id])
+  revisadaPor            Usuario?               @relation("solicitudCelularRevisor", fields: [revisadaPorId], references: [id])
+  lote                   LoteCelulares?         @relation(fields: [loteId], references: [id])
 
   @@index([usuarioCorreo])
   @@index([estado])

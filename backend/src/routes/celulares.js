@@ -65,6 +65,7 @@ function datosDelFormulario(b) {
     cedula: activaSim ? soloDigitos(b.cedula, 12) : null,
     iccid: activaSim ? soloDigitos(b.iccid, 22) : null,
     garantiaVigente: tipo === "renovacion" && typeof b.garantiaVigente === "boolean" ? b.garantiaVigente : null,
+    anteriorConservaEquipo: tipo === "reemplazo" && b.anteriorConservaEquipo === true,
     modeloAnterior: conAnterior ? texto(b.modeloAnterior, 60) : null,
     serialAnterior: conAnterior ? texto(b.serialAnterior, 40)?.toUpperCase() ?? null : null,
     imeiAnterior: conAnterior ? soloDigitos(b.imeiAnterior, 15) : null,
@@ -190,11 +191,15 @@ router.get("/lotes/:id", async (req, res) => {
   res.json({ ...lote, solicitudes: lote.solicitudes.map((s) => presentar(s, u)) });
 });
 
-// Arma el lote de hoy con todas las aprobadas y se lo envía a Colaboración TI
+// Arma el lote de hoy con las aprobadas que llegaron antes del cierre (domingo 11:59 p. m.) y se lo envía a Colaboración TI.
+// Las que llegaron después quedan para el lote del lunes siguiente, aunque ya estén aprobadas.
 router.post("/lotes", async (req, res) => {
   const u = req.usuario;
   if (!esGestor(u)) return res.status(403).json({ error: "Solo la gestora arma el lote" });
-  const aprobadas = await prisma.solicitudCelular.findMany({ where: { estado: "aprobada", loteId: null }, select: { id: true } });
+  const aprobadas = await prisma.solicitudCelular.findMany({
+    where: { estado: "aprobada", loteId: null, fechaEnvio: { lt: inicioSemana() } },
+    select: { id: true },
+  });
   if (!aprobadas.length) return res.status(400).json({ error: "No hay solicitudes aprobadas para el lote" });
   const fecha = hoyColombia();
   // Si ya hubo un lote hoy, el segundo lleva (2), y así
