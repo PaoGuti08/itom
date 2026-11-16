@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { api } from "../api.js";
 import { useSesion } from "../sesion.jsx";
 import cabeza from "../assets/robot-cabeza.png";
+import CampoClave from "../components/CampoClave.jsx";
 
 export default function CambiarPassword() {
   const [actual, setActual] = useState("");
@@ -53,18 +54,15 @@ export default function CambiarPassword() {
 
         <label>
           Contraseña actual
-          <input type="password" value={actual} onChange={(e) => setActual(e.target.value)}
-            autoComplete="current-password" required />
+          <CampoClave value={actual} onChange={(e) => setActual(e.target.value)} autoComplete="current-password" />
         </label>
         <label>
           Nueva contraseña
-          <input type="password" value={nueva} onChange={(e) => setNueva(e.target.value)}
-            autoComplete="new-password" required />
+          <CampoClave value={nueva} onChange={(e) => setNueva(e.target.value)} autoComplete="new-password" />
         </label>
         <label>
           Confirmar nueva contraseña
-          <input type="password" value={confirmar} onChange={(e) => setConfirmar(e.target.value)}
-            autoComplete="new-password" required />
+          <CampoClave value={confirmar} onChange={(e) => setConfirmar(e.target.value)} autoComplete="new-password" />
         </label>
 
         <ul className="reglas">

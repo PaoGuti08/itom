@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api.js";
 import { useSesion } from "../sesion.jsx";
 import banner from "../assets/robot-banner-itom.png";
+import CampoClave from "../components/CampoClave.jsx";
 
 export default function Login() {
   const [correo, setCorreo] = useState("");
@@ -43,8 +44,7 @@ export default function Login() {
         </label>
         <label>
           Contraseña
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)}
-            autoComplete="current-password" required />
+          <CampoClave value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
         </label>
 
         {error && <p className="error">{error}</p>}

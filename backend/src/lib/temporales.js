@@ -6,7 +6,6 @@ import { tipoTemporal } from "./cargos.js";
 // - Aprendiz: queda inactivo definitivamente (los aprendices no se renuevan) y se avisa también a su coordinador.
 // Se revisa al arrancar el servidor y cada medianoche. Cada persona se avisa una sola vez.
 
-const corto = (c) => c.replace(/\s*•\s*Sistemas$/, "");
 const dia = (d) => d.toISOString().slice(0, 10).split("-").reverse().join("/");
 // Hoy en Colombia, como fecha sin hora (así se guarda la fecha de fin)
 const hoyColombia = () => new Date(`${new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" })}T00:00:00Z`);
@@ -43,7 +42,7 @@ export async function revisarTemporales() {
         && suyas.every((r) => d.regionales.some((x) => x.regionalId === r)))
     ));
     const [titulo, mensaje] = tipo === "encargo"
-      ? ["Período de prueba terminado", `${u.nombre} terminó el período de prueba como ${corto(u.cargo)} el ${dia(u.finTemporal)}. Apruébalo o no en Mi equipo.`]
+      ? ["Período de prueba terminado", `${u.nombre} terminó el período de prueba como ${u.cargo} el ${dia(u.finTemporal)}. Apruébalo o no en Mi equipo.`]
       : ["Terminó un contrato de aprendiz", `El contrato de ${u.nombre} terminó el ${dia(u.finTemporal)} y quedó inactivo definitivamente. Si la fecha estaba mal, reactívalo en Mi equipo y corrígela.`];
 
     const cambios = [

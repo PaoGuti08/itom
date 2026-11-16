@@ -260,12 +260,11 @@ router.post("/:id/encargo", async (req, res) => {
   if (!u) return;
   if (tipoTemporal(u.cargo) !== "encargo") return res.status(400).json({ error: `${u.nombre} no está en encargo` });
   const limpiar = { inicioTemporal: null, finTemporal: null, cargoAnterior: null, rolAnterior: null, avisoTemporalEn: null };
-  const corto = (c) => c.replace(/\s*•\s*Sistemas$/, "");
 
   if (req.body.aprobado === true) {
     const cargo = sinEncargo(u.cargo);
     await conHistorial(req, u.id, { cargo, ...limpiar }, "encargo aprobado", `${u.cargo} → ${cargo}`);
-    return res.json({ mensaje: `${u.nombre} pasó el período de prueba: ahora es ${corto(cargo)}` });
+    return res.json({ mensaje: `${u.nombre} pasó el período de prueba: ahora es ${cargo}` });
   }
 
   if (req.body.sale === true) {
@@ -279,7 +278,7 @@ router.post("/:id/encargo", async (req, res) => {
     return res.status(400).json({ error: "Elige el cargo al que vuelve" });
   }
   await conHistorial(req, u.id, { cargo, rol, ...limpiar }, "encargo no aprobado", `${u.cargo} → ${cargo}`);
-  res.json({ mensaje: `${u.nombre} queda como ${corto(cargo)}` });
+  res.json({ mensaje: `${u.nombre} queda como ${cargo}` });
 });
 
 // POST /api/equipo/:id/suspender  { hasta?: "2026-11-20" }

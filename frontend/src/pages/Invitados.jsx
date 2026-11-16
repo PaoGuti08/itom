@@ -7,7 +7,6 @@ import Ayuda from "../components/Ayuda.jsx";
 
 const VACIO = { nombre: "", correo: "", cargo: "" };
 // "Gerente De Operaciones • Sistemas" → "Gerente De Operaciones"
-const cargoCorto = (c) => c.replace(/\s*•\s*Sistemas$/, "");
 
 // Lista de invitados autorizados (solo subgerencia y el administrador)
 export default function Invitados() {
@@ -94,7 +93,7 @@ export default function Invitados() {
             <label>Cargo
               <select required value={nuevo.cargo} onChange={cambiar("cargo")}>
                 <option value="">Elige el cargo</option>
-                {listaCargos.map((c) => <option key={c} value={c}>{cargoCorto(c)}</option>)}
+                {listaCargos.map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
             </label>
           </div>
@@ -121,7 +120,7 @@ export default function Invitados() {
                   <tr key={i.id} className={i.activo ? "" : "inactivo"}>
                     <td>{i.nombre}</td>
                     <td>{i.correo}</td>
-                    <td>{cargoCorto(i.cargo)}</td>
+                    <td>{i.cargo}</td>
                     <td>{i.ingresos}</td>
                     <td>{i.ultimoIngreso ? fecha(i.ultimoIngreso) : "—"}</td>
                     <td>{i.activo ? <span className="estado estado-asignado">Activo</span> : <span className="estado estado-retirado">Sin acceso</span>}</td>

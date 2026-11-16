@@ -5,6 +5,7 @@ import cabeza from "../assets/tommy-encabezado.png";
 import logo from "../assets/itom-logo.png";
 import Campana from "./Campana.jsx";
 
+
 export default function Encabezado() {
   const { usuario, cerrar } = useSesion();
   const { pathname } = useLocation();
@@ -44,9 +45,10 @@ export default function Encabezado() {
       )}
 
       <div className="usuario">
-        <span>
+        {/* El cargo se ve completo; las regionales o la zona salen al pasar el mouse */}
+        <span title={usuario.alcance || undefined}>
           <strong>{usuario.nombre}</strong>
-          <small>{usuario.cargo}{usuario.alcance && ` · ${usuario.alcance}`}</small>
+          <small>{usuario.cargo}</small>
         </span>
         <Campana />
         <button className="salir" onClick={cerrar} title="Cerrar sesión">

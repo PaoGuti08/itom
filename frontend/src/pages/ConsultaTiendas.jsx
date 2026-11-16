@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api.js";
 import { descargarExcel } from "../lib/excel.js";
 import { useSesion } from "../sesion.jsx";
@@ -24,7 +24,7 @@ const COLUMNAS = [
   { id: "direccion", titulo: "Dirección", inicial: true, ancho: 32 },
   { id: "coordenadas", titulo: "Coordenadas", ancho: 22,
     valor: (t) => (t.latitud != null ? `${t.latitud}, ${t.longitud}` : ""),
-    celda: (t) => (mapa(t) ? <a href={mapa(t)} target="_blank" rel="noreferrer">{t.latitud}, {t.longitud}</a> : "") },
+    celda: (t) => (mapa(t) ? <a href={mapa(t)} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>{t.latitud}, {t.longitud}</a> : "") },
   { id: "puestos", titulo: "Puestos POS", inicial: true, ancho: 11 },
   { id: "gerente", titulo: "Gerente de ventas", ancho: 26 },
   { id: "jefeZona", titulo: "Jefe de zona", ancho: 26 },
@@ -46,6 +46,7 @@ function leerColumnas(usuario) {
 
 export default function ConsultaTiendas() {
   const { usuario } = useSesion();
+  const navigate = useNavigate();
   const [tiendas, setTiendas] = useState(null);
   const [error, setError] = useState("");
   const [buscar, setBuscar] = useState("");
@@ -107,7 +108,7 @@ export default function ConsultaTiendas() {
       <main className="contenido ancho">
         <div className="titulo-pagina">
           <h1>Tiendas
-            <Ayuda texto="Todas las tiendas de tus regionales, abiertas y cerradas, con los datos de TiendasSAP y BCT. Elige las columnas que usas: quedan guardadas para la próxima vez." />
+            <Ayuda texto="Todas las tiendas de tus regionales, abiertas y cerradas, con los datos de TiendasSAP y BCT. Elige las columnas que usas: quedan guardadas para la próxima vez. Da clic en una tienda para ver su ficha." />
           </h1>
           {usuario?.rol === "gestor" && <Link to="/tiendas" className="enlace-lateral">Maestro de tiendas →</Link>}
         </div>
@@ -165,7 +166,7 @@ export default function ConsultaTiendas() {
                   </thead>
                   <tbody>
                     {filtradas.slice(0, mostrar).map((t) => (
-                      <tr key={t.id}>
+                      <tr key={t.id} className="clic" title="Ver la ficha de la tienda" onClick={() => navigate(`/consulta-tiendas/${t.id}`)}>
                         {columnas.map((c) => {
                           const v = c.celda ? c.celda(t) : valorDe(c, t);
                           return <td key={c.id} className={v === "" || v == null ? "vacio-celda" : ""}>{v === "" || v == null ? "—" : v}</td>;

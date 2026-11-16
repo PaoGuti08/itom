@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api.js";
 import { fecha } from "../formato.js";
@@ -7,6 +7,16 @@ import Ayuda from "../components/Ayuda.jsx";
 
 const VACIO = { nombre: "", correo: "", cargo: "", celular: "", rol: "analista", regionales: [], zonaId: "", inicioTemporal: "", finTemporal: "" };
 const ROL = { subgerencia: "Subgerencia", coordinador: "Coordinador", analista: "Analista", gestor: "Gestor", colaboracion_ti: "Colaboración TI" };
+// Secciones de la tabla, en este orden
+const GRUPOS = [
+  { id: "subgerencia", titulo: "Subgerentes" },
+  { id: "coordinador", titulo: "Coordinadores" },
+  { id: "analista", titulo: "Analistas" },
+  { id: "aprendiz", titulo: "Aprendices" },
+  { id: "gestor", titulo: "Gestores" },
+  { id: "colaboracion_ti", titulo: "Colaboración TI" },
+];
+const grupoDe = (u) => (u.rol === "analista" && /^Aprendiz/i.test(u.cargo) ? "aprendiz" : u.rol);
 // Dónde trabaja la persona: zona (subgerencia), regionales o nacional (gestores y colaboración TI)
 const ubicacionTexto = (u) => (u.nacional ? "Nacional" : u.zona ?? u.regionales.join(", "));
 
@@ -16,8 +26,6 @@ function tipoTemporal(cargo) {
   if (/\(E\)/.test(cargo)) return "encargo";
   return null;
 }
-// "Analista IT Regional • Sistemas" → "Analista IT Regional"
-const cargoCorto = (c) => c.replace(/\s*•\s*Sistemas$/, "");
 // Fecha sin hora (aaaa-mm-dd...) → dd/mm/aaaa, sin correrla por la zona horaria
 const dia = (valor) => valor.slice(0, 10).split("-").reverse().join("/");
 const hoy = () => new Date().toLocaleDateString("en-CA");
@@ -96,7 +104,7 @@ function Estado({ u }) {
 export default function MiEquipo() {
   const [equipo, setEquipo] = useState(null);
   const [opciones, setOpciones] = useState({ roles: [], cargos: {}, ubicacion: {}, regionales: [], zonas: [], apruebaEncargos: false });
-  const [filtroRol, setFiltroRol] = useState("");
+  const [abiertos, setAbiertos] = useState([]); // secciones abiertas en la tabla
   const [editando, setEditando] = useState(null); // la persona que se está editando, o null para agregar
   const [nuevo, setNuevo] = useState(VACIO);
   const [error, setError] = useState("");
@@ -214,14 +222,21 @@ export default function MiEquipo() {
   // Cargos a los que puede volver: los de planta de los roles que manejo (sin encargos)
   const cargosDePlanta = opciones.roles.flatMap((r) => (opciones.cargos[r] ?? [])
     .filter((c) => tipoTemporal(c) !== "encargo")
-    .map((c) => ({ valor: `${r}|${c}`, texto: cargoCorto(c) })));
+    .map((c) => ({ valor: `${r}|${c}`, texto: c })));
   // Cargos del rol elegido; al editar, también el que ya tenía si no está en la lista
   const cargos = opciones.cargos[nuevo.rol] ?? [];
   const listaCargos = editando && nuevo.cargo && !cargos.includes(nuevo.cargo) ? [nuevo.cargo, ...cargos] : cargos;
   const temporal = tipoTemporal(nuevo.cargo);
   const unaRegional = nuevo.rol === "analista";
   const ubicacion = opciones.ubicacion?.[nuevo.rol] ?? "regionales";
-  const visibles = (equipo ?? []).filter((u) => !filtroRol || u.rol === filtroRol);
+  // La tabla va por secciones de cargo; cada una se abre con un clic
+  const grupos = GRUPOS
+    .map((g) => {
+      const personas = (equipo ?? []).filter((u) => grupoDe(u) === g.id);
+      return { ...g, personas, porDecidir: personas.filter((u) => terminado(u) && tipoTemporal(u.cargo) === "encargo").length };
+    })
+    .filter((g) => g.personas.length > 0);
+  const alternarGrupo = (id) => setAbiertos(abiertos.includes(id) ? abiertos.filter((x) => x !== id) : [...abiertos, id]);
   // Analistas y aprendices pertenecen a una sola regional: marcar otra reemplaza la anterior
   const marcarRegional = (abreviacion) => setNuevo({
     ...nuevo,
@@ -230,6 +245,77 @@ export default function MiEquipo() {
       : unaRegional ? [abreviacion] : [...nuevo.regionales, abreviacion],
   });
   const suspendido = (u) => !u.activo || (u.suspendidoHasta && new Date(u.suspendidoHasta) > new Date());
+
+  // Una persona en la tabla
+  const fila = (u) => (
+    <tr key={u.id} className={suspendido(u) ? "inactivo" : terminado(u) && tipoTemporal(u.cargo) === "encargo" ? "por-decidir" : ""}>
+      <td className="sin-corte">{u.nombre}</td>
+      <td>
+        {u.cargo}
+        {u.finTemporal && !terminado(u) && <span className="suave bloque">hasta {dia(u.finTemporal)}</span>}
+        {terminado(u) && tipoTemporal(u.cargo) === "aprendiz" && (
+          <span className="suave bloque">Contrato terminó el {dia(u.finTemporal)}</span>
+        )}
+        {terminado(u) && tipoTemporal(u.cargo) === "encargo" && (
+          <>
+            <span className="estado estado-en_reparacion bloque-estado">Período de prueba terminado</span>
+            {opciones.apruebaEncargos && noAprobado?.id !== u.id && (
+              <span className="decidir-encargo">
+                <button type="button" className="pequeno" onClick={() => aprobarEncargo(u)}>Aprobar</button>
+                <button type="button" className="secundario pequeno" onClick={() => abrirNoAprobado(u)}>No aprobar</button>
+              </span>
+            )}
+            {noAprobado?.id === u.id && (
+              <span className="no-aprobado">
+                <label>¿Qué pasa con {u.nombre}?
+                  <select value={noAprobado.destino} onChange={(e) => setNoAprobado({ ...noAprobado, destino: e.target.value })}>
+                    <option value="">Elige…</option>
+                    <optgroup label="Sigue en la compañía como">
+                      {cargosDePlanta.map((c) => <option key={c.valor} value={c.valor}>{c.texto}</option>)}
+                    </optgroup>
+                    <option value="sale">Sale de la compañía (inactivar)</option>
+                  </select>
+                </label>
+                <span className="decidir-encargo">
+                  <button type="button" className="pequeno" disabled={!noAprobado.destino} onClick={() => confirmarNoAprobado(u)}>Confirmar</button>
+                  <button type="button" className="secundario pequeno" onClick={() => setNoAprobado(null)}>Cancelar</button>
+                </span>
+              </span>
+            )}
+          </>
+        )}
+      </td>
+      <td>{u.correo}</td>
+      <td>{u.celular || "—"}</td>
+      <td className="sin-corte">{ubicacionTexto(u)}</td>
+      <td><Estado u={u} /></td>
+      <td className="celda-acciones">
+        <div className="acciones-fila">
+        {suspendiendo === u.id ? (
+          <>
+            <label className="regreso">
+              Regresa el (opcional)
+              <input type="date" min={manana()} value={hasta} onChange={(e) => setHasta(e.target.value)} />
+            </label>
+            <button className="pequeno" onClick={() => suspender(u)}>Confirmar</button>
+            <button className="secundario pequeno" onClick={() => { setSuspendiendo(null); setHasta(""); }}>Cancelar</button>
+          </>
+        ) : u.inactivoDefinitivoEn ? (
+          <BotonIcono icono="reactivar" texto="Reactivar" onClick={() => reactivar(u)} />
+        ) : (
+          <>
+            {suspendido(u)
+              ? <BotonIcono icono="reactivar" texto="Reactivar" onClick={() => reactivar(u)} />
+              : <BotonIcono icono="pausar" texto="Inactivar temporalmente" onClick={() => setSuspendiendo(u.id)} />}
+            <BotonIcono icono="editar" texto="Editar" onClick={() => editar(u)} />
+            <BotonIcono icono="llave" texto="Restablecer contraseña" onClick={() => restablecer(u)} />
+            <BotonIcono icono="inactivar" texto="Inactivar definitivamente" peligro onClick={() => inactivarDefinitivo(u)} />
+          </>
+        )}
+        </div>
+      </td>
+    </tr>
+  );
 
   return (
     <>
@@ -258,7 +344,7 @@ export default function MiEquipo() {
             <label>Cargo
               <select required value={nuevo.cargo} onChange={cambiarCargo}>
                 <option value="">Elige el cargo</option>
-                {listaCargos.map((c) => <option key={c} value={c}>{cargoCorto(c)}</option>)}
+                {listaCargos.map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
             </label>
             {ubicacion === "zona" && (
@@ -301,17 +387,6 @@ export default function MiEquipo() {
         {aviso && <p className="ok">{aviso}</p>}
 
         <section className="tarjeta tabla-contenedor">
-          {opciones.roles.length > 2 && equipo?.length > 0 && (
-            <div className="filtro-equipo">
-              <label>Rol
-                <select value={filtroRol} onChange={(e) => setFiltroRol(e.target.value)}>
-                  <option value="">Todos</option>
-                  {opciones.roles.map((r) => <option key={r} value={r}>{ROL[r]}</option>)}
-                </select>
-              </label>
-              <span className="suave">{visibles.length} de {equipo.length} personas</span>
-            </div>
-          )}
           {!equipo ? (
             <p className="nota suave">Cargando…</p>
           ) : equipo.length === 0 ? (
@@ -322,75 +397,25 @@ export default function MiEquipo() {
                   <tr><th>Nombre</th><th>Cargo</th><th>Correo</th><th>Celular</th><th>Ubicación</th><th>Estado</th><th></th></tr>
               </thead>
               <tbody>
-                {visibles.map((u) => (
-                  <tr key={u.id} className={suspendido(u) ? "inactivo" : terminado(u) && tipoTemporal(u.cargo) === "encargo" ? "por-decidir" : ""}>
-                    <td className="sin-corte">{u.nombre}</td>
-                    <td>
-                      {cargoCorto(u.cargo)}
-                      {u.finTemporal && !terminado(u) && <span className="suave bloque">hasta {dia(u.finTemporal)}</span>}
-                      {terminado(u) && tipoTemporal(u.cargo) === "aprendiz" && (
-                        <span className="suave bloque">Contrato terminó el {dia(u.finTemporal)}</span>
+                {grupos.map((g) => {
+                  const abierto = abiertos.includes(g.id) || grupos.length === 1;
+                  return (
+                    <Fragment key={g.id}>
+                      {grupos.length > 1 && (
+                        <tr className="grupo">
+                          <td colSpan={7}>
+                            <button type="button" className="enlace grupo-boton" onClick={() => alternarGrupo(g.id)} aria-expanded={abierto}>
+                              <span className="grupo-flecha">{abierto ? "▾" : "▸"}</span> {g.titulo}
+                              <span className="grupo-cuenta">{g.personas.length}</span>
+                              {g.porDecidir > 0 && <span className="estado estado-en_reparacion">{g.porDecidir} por decidir</span>}
+                            </button>
+                          </td>
+                        </tr>
                       )}
-                      {terminado(u) && tipoTemporal(u.cargo) === "encargo" && (
-                        <>
-                          <span className="estado estado-en_reparacion bloque-estado">Período de prueba terminado</span>
-                          {opciones.apruebaEncargos && noAprobado?.id !== u.id && (
-                            <span className="decidir-encargo">
-                              <button type="button" className="pequeno" onClick={() => aprobarEncargo(u)}>Aprobar</button>
-                              <button type="button" className="secundario pequeno" onClick={() => abrirNoAprobado(u)}>No aprobar</button>
-                            </span>
-                          )}
-                          {noAprobado?.id === u.id && (
-                            <span className="no-aprobado">
-                              <label>¿Qué pasa con {u.nombre}?
-                                <select value={noAprobado.destino} onChange={(e) => setNoAprobado({ ...noAprobado, destino: e.target.value })}>
-                                  <option value="">Elige…</option>
-                                  <optgroup label="Sigue en la compañía como">
-                                    {cargosDePlanta.map((c) => <option key={c.valor} value={c.valor}>{c.texto}</option>)}
-                                  </optgroup>
-                                  <option value="sale">Sale de la compañía (inactivar)</option>
-                                </select>
-                              </label>
-                              <span className="decidir-encargo">
-                                <button type="button" className="pequeno" disabled={!noAprobado.destino} onClick={() => confirmarNoAprobado(u)}>Confirmar</button>
-                                <button type="button" className="secundario pequeno" onClick={() => setNoAprobado(null)}>Cancelar</button>
-                              </span>
-                            </span>
-                          )}
-                        </>
-                      )}
-                    </td>
-                    <td>{u.correo}</td>
-                    <td>{u.celular || "—"}</td>
-                    <td className="sin-corte">{ubicacionTexto(u)}</td>
-                    <td><Estado u={u} /></td>
-                    <td className="celda-acciones">
-                      <div className="acciones-fila">
-                      {suspendiendo === u.id ? (
-                        <>
-                          <label className="regreso">
-                            Regresa el (opcional)
-                            <input type="date" min={manana()} value={hasta} onChange={(e) => setHasta(e.target.value)} />
-                          </label>
-                          <button className="pequeno" onClick={() => suspender(u)}>Confirmar</button>
-                          <button className="secundario pequeno" onClick={() => { setSuspendiendo(null); setHasta(""); }}>Cancelar</button>
-                        </>
-                      ) : u.inactivoDefinitivoEn ? (
-                        <BotonIcono icono="reactivar" texto="Reactivar" onClick={() => reactivar(u)} />
-                      ) : (
-                        <>
-                          {suspendido(u)
-                            ? <BotonIcono icono="reactivar" texto="Reactivar" onClick={() => reactivar(u)} />
-                            : <BotonIcono icono="pausar" texto="Inactivar temporalmente" onClick={() => setSuspendiendo(u.id)} />}
-                          <BotonIcono icono="editar" texto="Editar" onClick={() => editar(u)} />
-                          <BotonIcono icono="llave" texto="Restablecer contraseña" onClick={() => restablecer(u)} />
-                          <BotonIcono icono="inactivar" texto="Inactivar definitivamente" peligro onClick={() => inactivarDefinitivo(u)} />
-                        </>
-                      )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                      {abierto && g.personas.map(fila)}
+                    </Fragment>
+                  );
+                })}
               </tbody>
             </table>
           )}

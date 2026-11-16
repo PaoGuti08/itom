@@ -503,9 +503,6 @@ h1.con-ayuda { display: flex; align-items: center; margin-bottom: 14px; }
 .no-aprobado { display: block; margin-top: 6px; }
 .no-aprobado label { font-size: 0.8rem; font-weight: 400; }
 .no-aprobado select { margin-top: 3px; max-width: 260px; }
-.filtro-equipo { display: flex; gap: 12px; align-items: flex-end; padding: 14px 16px 6px; font-size: 0.85rem; }
-.filtro-equipo label { margin: 0; }
-
 
 /* Paso 36: tabla de tiendas, detalle de cargas y encabezado con siete módulos */
 .titulo-pagina { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
@@ -558,3 +555,48 @@ label[data-aviso]::after {
   display: block; margin-top: 3px;
   font-size: 0.78rem; font-weight: 400; color: #c2410c;
 }
+
+
+/* Paso 39: ficha de la tienda */
+.miga { margin: 0 0 6px; font-size: 0.85rem; color: var(--suave); }
+.miga a { color: var(--suave); text-decoration: none; }
+.miga a:hover { color: var(--azul); }
+.ficha-titulo { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ficha-titulo h1 { margin: 0; }
+.ficha-titulo .estado-tienda { font-size: 0.85rem; padding: 2px 10px; }
+.ficha-sub { margin: 4px 0 14px; }
+.ficha-bloque { margin-bottom: 14px; }
+.ficha-cabeza { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.ficha-cabeza h2 { margin: 0; font-size: 1.05rem; }
+.ficha-cabeza .suave { font-size: 0.82rem; }
+.ficha-datos { display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; }
+.ficha-datos dl { display: grid; grid-template-columns: 160px 1fr; gap: 6px 12px; margin: 0; }
+.ficha-datos dt { color: var(--suave); }
+.ficha-datos dd { margin: 0; }
+.ficha-dos { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.ficha-dos .ficha-bloque { margin-bottom: 14px; }
+.ficha-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.chip { background: #eef1f6; border-radius: 12px; padding: 2px 10px; font-size: 0.82rem; }
+.ficha-scroll { max-height: 320px; overflow-y: auto; }
+.texto-alerta { color: #b42318; }
+.tabla tr.clic { cursor: pointer; }
+.tabla tr.clic:hover td { background: #f5f7fb; }
+@media (max-width: 900px) {
+  .ficha-datos, .ficha-dos { grid-template-columns: 1fr; }
+}
+
+/* Paso 39: el cargo se ve completo en el encabezado (si es largo, pasa a dos líneas) */
+.encabezado .usuario small { max-width: 230px; overflow: visible; text-overflow: clip; white-space: normal; line-height: 1.25; text-align: right; }
+
+/* Paso 39: ojo para ver la contraseña */
+.campo-clave { position: relative; display: block; }
+.campo-clave input { width: 100%; padding-right: 38px; }
+button.enlace.ojo { position: absolute; right: 6px; top: calc(50% + 3px); transform: translateY(-50%); padding: 4px; line-height: 0; color: var(--suave); }
+button.enlace.ojo:hover { color: var(--azul); }
+
+/* Paso 39: Mi equipo por secciones de cargo */
+.tabla tr.grupo td { background: #f3f5f9; padding: 0; }
+button.enlace.grupo-boton { display: flex; align-items: center; gap: 8px; width: 100%; padding: 9px 16px; font-weight: 600; color: var(--texto); text-align: left; }
+button.enlace.grupo-boton:hover { background: #eaeef5; }
+.grupo-flecha { width: 12px; color: var(--suave); }
+.grupo-cuenta { font-weight: 400; color: var(--suave); }
