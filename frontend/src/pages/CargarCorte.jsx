@@ -88,7 +88,7 @@ export default function CargarCorte() {
   return (
     <>
       <Encabezado />
-      <main className="contenido">
+      <main className="contenido ancho">
         <Link to="/pos" className="volver">← POS en falla</Link>
         <h1>Cargar corte</h1>
         <p className="suave">Sube el reporte de monitoreo tal como se descarga (columnas Host, Pos y Status). ITOM lo compara con el corte anterior.</p>
@@ -116,8 +116,8 @@ export default function CargarCorte() {
               <div><strong>{r.nuevos}</strong><span>Nuevos</span></div>
               <div><strong>{r.persistentes}</strong><span>Persistentes</span></div>
               <div><strong>{r.recuperados}</strong><span>Recuperados</span></div>
-              <div><strong>{r.tiendasTemporales}</strong><span>Tiendas en CT (cuentan, revisar BCT)</span></div>
-              <div><strong>{r.tiendasCerradas}</strong><span>De tiendas cerradas CE (no cuentan)</span></div>
+              <div><strong>{r.tiendasTemporales}</strong><span>Tiendas CT (revisar BCT)</span></div>
+              <div><strong>{r.tiendasCerradas}</strong><span>Tiendas CE (no cuentan)</span></div>
               <div><strong>{r.noEncontradas}</strong><span>Tiendas no encontradas</span></div>
             </div>
             <div className="listas-corte">

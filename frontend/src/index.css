@@ -640,3 +640,43 @@ button.enlace.grupo-boton:focus { outline: none; }
 button.enlace.grupo-boton:focus-visible { outline: 2px solid var(--azul); outline-offset: -2px; }
 /* Mi equipo tiene muchas columnas: en pantallas grandes usa más ancho */
 .contenido.extra-ancho { max-width: 1700px; }
+
+/* Paso 42: todo ITOM alineado */
+/* En las tablas cada fila va en una sola línea: la columna toma el ancho de su texto más largo.
+   Si la tabla no cabe, se desplaza hacia los lados en lugar de partir el texto. */
+.tabla th, .tabla td { white-space: nowrap; }
+.tabla td.envolver { white-space: normal; }
+/* Las páginas con tablas usan más ancho (Mi equipo ya tiene el suyo) */
+.contenido:not(.ancho):has(.tabla) { max-width: 1400px; }
+/* Las cifras de un resumen van todas en una fila */
+.cifras { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.cifras span { line-height: 1.25; }
+/* POS en falla: la novedad se registra en una fila debajo del POS */
+.tabla tr.editando td { background: #f5f7fb; border-bottom: 0; }
+.tabla tr.fila-novedad td { background: #f5f7fb; padding: 4px 16px 14px; }
+.tabla tr.fila-novedad:hover { background: none; }
+form.novedad-fila { display: grid; grid-template-columns: 1.2fr 0.8fr 1fr 1.6fr auto; gap: 8px; align-items: center; }
+form.novedad-fila input { margin: 0; padding: 6px 8px; font-size: 0.85rem; }
+form.novedad-fila .error { grid-column: 1 / -1; margin: 0; }
+/* Mi equipo e Invitados: cada campo del ancho que necesita y tarjetas del ancho de su contenido */
+.formulario.formulario-ancho { width: fit-content; max-width: 100%; }
+.fila.campos { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.fila.campos > label { flex: 0 0 auto; }
+.campo-nombre { width: 260px; }
+.campo-correo { width: 300px; }
+.campo-celular { width: 150px; }
+.campo-rol { width: 190px; }
+.campo-cargo { width: 380px; }
+.campo-fecha { width: 190px; }
+.tarjeta.tabla-contenedor:has(.tabla.una-linea) { width: fit-content; max-width: 100%; }
+.tabla.una-linea { width: max-content; }
+/* El botón de cada sección no estira la tabla: el fondo y el hover van en la fila */
+.tabla.una-linea button.enlace.grupo-boton { width: auto; }
+.tabla.una-linea button.enlace.grupo-boton:hover { background: none; }
+.tabla.una-linea tr.grupo:hover td { background: #eaeef5; }
+/* Todo ITOM: los campos de los formularios no se estiran más de lo que necesitan */
+.formulario input:not([type=checkbox]):not([type=radio]):not([type=file]), .formulario select { max-width: 380px; }
+.formulario input[type=date], .formulario input[type=datetime-local], .formulario input[type=tel] { max-width: 220px; }
+/* Todo ITOM: una tarjeta que solo tiene una tabla mide lo que mide la tabla, y las columnas quedan juntas */
+.tarjeta.tabla-contenedor:has(> .tabla:only-child) { width: fit-content; max-width: 100%; }
+.tarjeta.tabla-contenedor > .tabla:only-child { width: max-content; }

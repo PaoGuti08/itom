@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { api } from "../api.js";
 import { ROLES_REGISTRO } from "../formato.js";
@@ -134,49 +134,57 @@ export default function PosFalla() {
               </thead>
               <tbody>
                 {novedades.map((n) => (
-                  <tr key={n.id} className={n.dias >= 9 ? "critica" : ""}>
-                    <td>
-                      {n.tienda}
-                      {n.tiendaTemporal && (
-                        <span className="alerta" title="En BCT figura cerrada temporalmente (CT). Revisa si ya está activa.">⚠ CT</span>
-                      )}
-                    </td>
-                    <td>{n.pos}</td>
-                    <td>{n.regional}</td>
-                    <td>{n.coordinador}</td>
-                    <td><span className={`estado ${n.estadoMonitoreo === "Offline" ? "estado-retirado" : "estado-en_reparacion"}`}>{n.estadoMonitoreo}</span></td>
-                    <td>{cuando(n.desde)}</td>
-                    <td><strong>{n.dias}</strong></td>
-                    <td>
-                      {editando === n.id ? (
-                        <form className="novedad" onSubmit={guardar} noValidate>
-                          <input required maxLength={120} placeholder="Causa" value={datos.causa} onChange={cambiar("causa")} />
-                          <input required maxLength={20} placeholder="Ticket (o N/A)" value={datos.ticket} onChange={cambiar("ticket")} />
-                          <input maxLength={120} placeholder="Responsable" value={datos.responsable} onChange={cambiar("responsable")} />
-                          <input maxLength={300} placeholder="Observaciones" value={datos.observaciones} onChange={cambiar("observaciones")} />
-                          {error && <p className="error">{error}</p>}
-                          <div>
-                            <button className="pequeno" disabled={guardando}>{guardando ? "Guardando…" : "Guardar"}</button>
-                            <button type="button" className="secundario pequeno" onClick={() => { setEditando(null); setError(""); }}>Cancelar</button>
-                          </div>
-                        </form>
-                      ) : n.causa ? (
-                        <>
-                          <div>{n.causa}</div>
-                          <small className="suave">{n.ticket}{n.responsable ? ` · ${n.responsable}` : ""}</small>
-                        </>
-                      ) : (
-                        <span className="suave">Sin registrar</span>
-                      )}
-                    </td>
-                    {puedeEditar && estado === "abiertas" && (
+                  <Fragment key={n.id}>
+                    <tr className={`${n.dias >= 9 ? "critica" : ""}${editando === n.id ? " editando" : ""}`}>
                       <td>
-                        {editando !== n.id && (
-                          <button className="secundario pequeno" onClick={() => abrir(n)}>{n.causa ? "Editar" : "Registrar"}</button>
+                        {n.tienda}
+                        {n.tiendaTemporal && (
+                          <span className="alerta" title="En BCT figura cerrada temporalmente (CT). Revisa si ya está activa.">⚠ CT</span>
                         )}
                       </td>
+                      <td>{n.pos}</td>
+                      <td>{n.regional}</td>
+                      <td>{n.coordinador}</td>
+                      <td><span className={`estado ${n.estadoMonitoreo === "Offline" ? "estado-retirado" : "estado-en_reparacion"}`}>{n.estadoMonitoreo}</span></td>
+                      <td>{cuando(n.desde)}</td>
+                      <td><strong>{n.dias}</strong></td>
+                      <td>
+                        {n.causa ? (
+                          <>
+                            {n.causa}
+                            <span className="suave"> · {n.ticket}{n.responsable ? ` · ${n.responsable}` : ""}</span>
+                          </>
+                        ) : (
+                          <span className="suave">Sin registrar</span>
+                        )}
+                      </td>
+                      {puedeEditar && estado === "abiertas" && (
+                        <td className="celda-acciones">
+                          {editando !== n.id && (
+                            <button className="secundario pequeno" onClick={() => abrir(n)}>{n.causa ? "Editar" : "Registrar"}</button>
+                          )}
+                        </td>
+                      )}
+                    </tr>
+                    {/* La novedad se escribe en una fila debajo, con los campos uno al lado del otro */}
+                    {editando === n.id && (
+                      <tr className="fila-novedad">
+                        <td colSpan={9}>
+                          <form className="novedad-fila" onSubmit={guardar} noValidate>
+                            <input required maxLength={120} placeholder="Causa" value={datos.causa} onChange={cambiar("causa")} />
+                            <input required maxLength={20} placeholder="Ticket (o N/A)" value={datos.ticket} onChange={cambiar("ticket")} />
+                            <input maxLength={120} placeholder="Responsable" value={datos.responsable} onChange={cambiar("responsable")} />
+                            <input maxLength={300} placeholder="Observaciones" value={datos.observaciones} onChange={cambiar("observaciones")} />
+                            <div className="acciones-fila">
+                              <button className="pequeno" disabled={guardando}>{guardando ? "Guardando…" : "Guardar"}</button>
+                              <button type="button" className="secundario pequeno" onClick={() => { setEditando(null); setError(""); }}>Cancelar</button>
+                            </div>
+                            {error && <p className="error">{error}</p>}
+                          </form>
+                        </td>
+                      </tr>
                     )}
-                  </tr>
+                  </Fragment>
                 ))}
               </tbody>
             </table>

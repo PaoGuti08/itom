@@ -284,27 +284,25 @@ export default function MiEquipo() {
 
         <form className="tarjeta formulario formulario-ancho" onSubmit={guardar}>
           <h2>{editando ? `Editar a ${editando.nombre}` : "Agregar persona"}</h2>
-          <div className="fila">
-            <label>Nombre<input required maxLength={120} value={nuevo.nombre} onChange={cambiar("nombre")} /></label>
-            <label>Correo<input type="email" required maxLength={120} value={nuevo.correo} onChange={cambiar("correo")} /></label>
-            <label>Celular<input type="tel" maxLength={20} value={nuevo.celular} onChange={cambiar("celular")} /></label>
-          </div>
-          <div className="fila">
+          <div className="fila campos">
+            <label className="campo-nombre">Nombre<input required maxLength={120} value={nuevo.nombre} onChange={cambiar("nombre")} /></label>
+            <label className="campo-correo">Correo<input type="email" required maxLength={120} value={nuevo.correo} onChange={cambiar("correo")} /></label>
+            <label className="campo-celular">Celular<input type="tel" maxLength={20} value={nuevo.celular} onChange={cambiar("celular")} /></label>
             {opciones.roles.length > 1 && (
-              <label>Rol
+              <label className="campo-rol">Rol
                 <select value={nuevo.rol} onChange={cambiarRol}>
                   {opciones.roles.map((r) => <option key={r} value={r}>{ROL[r]}</option>)}
                 </select>
               </label>
             )}
-            <label>Cargo
+            <label className="campo-cargo">Cargo
               <select required value={nuevo.cargo} onChange={cambiarCargo}>
                 <option value="">Elige el cargo</option>
                 {listaCargos.map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
             </label>
             {ubicacion === "zona" && (
-              <label>Zona
+              <label className="campo-rol">Zona
                 <select required value={nuevo.zonaId} onChange={cambiar("zonaId")}>
                   <option value="">Elige la zona</option>
                   {opciones.zonas.map((z) => <option key={z.id} value={z.id}>{z.nombre}</option>)}
@@ -312,12 +310,12 @@ export default function MiEquipo() {
               </label>
             )}
             {temporal === "encargo" && (
-              <label>Inicio del encargo
+              <label className="campo-fecha">Inicio del encargo
                 <input type="date" required value={nuevo.inicioTemporal} onChange={cambiarInicio} />
               </label>
             )}
             {temporal && (
-              <label>{temporal === "aprendiz" ? "Último día del contrato" : "Último día del período de prueba"}
+              <label className="campo-fecha">{temporal === "aprendiz" ? "Último día del contrato" : "Último día del período de prueba"}
                 <input type="date" required min={temporal === "aprendiz" ? manana() : nuevo.inicioTemporal} value={nuevo.finTemporal} onChange={cambiar("finTemporal")} />
               </label>
             )}
