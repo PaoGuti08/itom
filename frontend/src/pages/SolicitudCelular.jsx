@@ -73,7 +73,8 @@ export default function SolicitudCelular() {
 
   const datosParaEnviar = () => ({
     ...f,
-    regionalId: f.regionalId ? Number(f.regionalId) : null,
+    // Con una sola regional, siempre va esa (también en borradores viejos que la dejaron vacía)
+    regionalId: f.regionalId ? Number(f.regionalId) : cat?.regionales.length === 1 ? cat.regionales[0].id : null,
     cargoId: f.cargoId ? Number(f.cargoId) : null,
     tipo: f.tipo || null,
     tipoActivacion: f.tipoActivacion || null,
@@ -176,21 +177,31 @@ export default function SolicitudCelular() {
             {/* Solicitud */}
             <section>
               <h2>Solicitud</h2>
-              <div className="fila">
-                <label>Regional
-                  <select value={f.regionalId} onChange={(e) => cambiar("regionalId", e.target.value)} disabled={!editable}>
-                    <option value="">Elige la regional</option>
-                    {cat.regionales.map((r) => <option key={r.id} value={r.id}>{r.abreviacion} · {r.nombre}</option>)}
-                  </select>
-                  {regional && <span className="suave bloque">Código {regional.codigo}{regional.direccion ? ` · ${regional.direccion}` : ""}</span>}
-                </label>
+              <div className="fila fila-solicitud">
+                {/* Quien tiene una sola regional (analistas y aprendices) no la elige: ITOM la pone sola */}
+                {cat.regionales.length === 1 ? (
+                  <div className="regional-fija">
+                    <span className="etiqueta-campo">Regional</span>
+                    <p className="campo-fijo">{cat.regionales[0].abreviacion} · {cat.regionales[0].nombre}</p>
+                    {regional && <span className="suave bloque">Código {regional.codigo}{regional.direccion ? ` · ${regional.direccion}` : ""}</span>}
+                  </div>
+                ) : (
+                  <label>Regional
+                    <select value={f.regionalId} onChange={(e) => cambiar("regionalId", e.target.value)} disabled={!editable}>
+                      <option value="">Elige la regional</option>
+                      {cat.regionales.map((r) => <option key={r.id} value={r.id}>{r.abreviacion} · {r.nombre}</option>)}
+                    </select>
+                    {regional && <span className="suave bloque">Código {regional.codigo}{regional.direccion ? ` · ${regional.direccion}` : ""}</span>}
+                  </label>
+                )}
                 <label>Usuario
                   <input type="email" placeholder="correo@empresa.com" {...texto("usuarioCorreo")} onBlur={() => revisarHistorial()} />
                 </label>
-                <BuscadorCargo cargos={cat.cargos} f={f} setF={setF} editable={editable} />
                 <label>Ticket de Aranda
                   <input {...texto("ticket")} />
                 </label>
+                {/* El cargo va abajo, más ancho, para que se vea completo */}
+                <BuscadorCargo cargos={cat.cargos} f={f} setF={setF} editable={editable} />
               </div>
 
               <label className="interruptor">
@@ -365,16 +376,21 @@ function BuscadorCargo({ cargos, f, setF, editable }) {
   const [abierto, setAbierto] = useState(false);
   const elegir = (datos) => { setF((x) => ({ ...x, ...datos })); setTexto(""); setAbierto(false); };
 
-  // Ya elegido (de la lista o nuevo): se muestra con "Cambiar"
+  // Ya elegido (de la lista o nuevo): se muestra en un recuadro con una x para cambiarlo
   if (f.cargoId || f.cargoNuevo || !editable) {
     const porCrear = f.cargoNuevo || (!f.cargoId && f.cargo);
     return (
       <div className="cargo-celular">
+        {/* Una sola línea, del alto de un campo: el cargo largo se corta con "…" (completo al pasar el mouse) */}
         <span className="etiqueta-campo">Cargo</span>
         <p className="elegida">
-          <span>{f.cargo || "—"}{porCrear && <span className="suave bloque">Cargo nuevo: la gestora lo crea al revisar</span>}</span>
+          <span className="texto-elegido" title={f.cargo}>{f.cargo || "—"}</span>
+          {porCrear && <span className="globo-cargo-nuevo" title="La gestora lo crea al revisar la solicitud">Nuevo</span>}
           {editable && (
-            <button type="button" className="enlace" onClick={() => elegir({ cargoId: "", cargoNuevo: false, cargo: "" })}>Cambiar</button>
+            <button type="button" className="quitar-cargo" aria-label="Cambiar el cargo" title="Cambiar el cargo"
+              onClick={() => elegir({ cargoId: "", cargoNuevo: false, cargo: "" })}>
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+            </button>
           )}
         </p>
       </div>

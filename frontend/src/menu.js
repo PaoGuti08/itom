@@ -61,7 +61,10 @@ export function modulosPara(usuario) {
 
   // Orden del menú y de las tarjetas del inicio. Administración va al final y solo para quien tiene alguna opción.
   // Colaboración TI (Gestor de Activos y Analista de Colaboración IT) solo trabaja con Activos, Conectividad y Tiendas.
-  const modulos = rol === "colaboracion_ti" ? [activos, conectividad, tiendas] : [activos, conectividad, pos, backlog, informes, tiendas];
+  // El Portal de Informes es solo para la gestora y la subgerencia: los regionales no lo ven.
+  const modulos = rol === "colaboracion_ti"
+    ? [activos, conectividad, tiendas]
+    : [activos, conectividad, pos, backlog, ...(veInforme || usuario.esAdmin ? [informes] : []), tiendas];
   if (administracion.opciones.length > 0) modulos.push(administracion);
   return modulos;
 }

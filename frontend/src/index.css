@@ -1019,3 +1019,45 @@ a.cargo-nuevo:hover { background: #f9e7c2; }
 .cargos-gamas .tarjeta.tabla-contenedor, .cargos-gamas .tarjeta.tabla-contenedor:has(> .tabla:only-child) { width: auto; }
 .cargos-gamas .tarjeta.tabla-contenedor > .tabla, .cargos-gamas .tarjeta.tabla-contenedor > .tabla:only-child { width: 100%; }
 .revision-celulares .tabla.una-linea th { white-space: nowrap; }
+
+
+/* ---------- Paso 54: cargo elegido en una sola línea y globito "Nuevo" ---------- */
+.globo-cargo-nuevo {
+  display: inline-block; flex: none; padding: 0 6px; border-radius: 999px; white-space: nowrap;
+  font-size: 0.72rem; font-weight: 400; color: #8a5a00; background: #fdf3df;
+}
+/* Dentro del recuadro, en la misma línea (anula el estilo anterior del paso 53, si lo copiaste) */
+.cargo-celular .globo-cargo-nuevo { display: inline-block; margin: 0; }
+/* El cargo elegido ocupa lo mismo que un campo: una línea completa, mismo alto y mismo borde */
+.cargo-celular .elegida {
+  flex-wrap: nowrap; align-items: center; gap: 6px; height: 35px; box-sizing: border-box;
+  margin: 6px 0 0; padding: 0 4px 0 10px; font-size: 0.9rem; font-weight: 400;
+  border: 1px solid var(--borde); border-radius: 8px; background: #f7f8fb;
+}
+.cargo-celular .texto-elegido { white-space: nowrap; }
+/* Solicitud: Regional, Usuario y Ticket arriba; el cargo abajo, en dos columnas, para que se vea completo */
+.formulario-ancho .fila.fila-solicitud { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.fila.fila-solicitud > .cargo-celular { grid-column: span 2; }
+/* Si el cargo es más largo que las dos columnas, el recuadro crece (y aparece el scroll si hace falta) */
+.cargo-celular .elegida { width: max-content; min-width: 100%; }
+@media (max-width: 760px) {
+  .formulario-ancho .fila.fila-solicitud { grid-template-columns: 1fr; }
+  .fila.fila-solicitud > .cargo-celular { grid-column: auto; }
+}
+.formulario .cargo-celular input:not([type=checkbox]):not([type=radio]):not([type=file]) { max-width: none; }
+/* La x para cambiar el cargo */
+.cargo-celular button.quitar-cargo {
+  flex: none; display: grid; place-items: center; margin-left: auto; width: 26px; height: 26px; padding: 0;
+  border: 0; border-radius: 6px; background: none; color: var(--suave); cursor: pointer;
+}
+.cargo-celular button.quitar-cargo:hover { background: #e9edf4; color: var(--texto); }
+.cargo-celular .sugerencias { right: 0; } /* la lista del ancho del campo */
+
+/* Regional fija (analistas y aprendices): se ve como un campo, sin poder cambiarla */
+.regional-fija { margin-bottom: 14px; align-self: start; }
+.regional-fija .etiqueta-campo { display: block; font-size: 0.9rem; font-weight: 600; }
+.campo-fijo {
+  display: flex; align-items: center; height: 35px; box-sizing: border-box; margin: 6px 0 0; padding: 0 10px;
+  font-size: 0.9rem; border: 1px solid var(--borde); border-radius: 8px; background: #f7f8fb; white-space: nowrap;
+}
+.regional-fija .suave.bloque { margin-top: 4px; }
