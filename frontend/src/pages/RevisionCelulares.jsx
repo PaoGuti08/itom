@@ -1,10 +1,11 @@
 import { Fragment, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api.js";
 import Encabezado from "../components/Encabezado.jsx";
 import Ayuda from "../components/Ayuda.jsx";
 import BotonIcono from "../components/BotonIcono.jsx";
 import { EstadoCelular, fecha } from "../lib/celulares.jsx";
+import { AvanceLote } from "./LotesCelulares.jsx";
 
 // 16 nov, 5:19 p. m. (sin el año, para que la tabla quepa)
 const fechaCorta = (f) => (f ? new Date(f).toLocaleString("es-CO", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "");
@@ -28,6 +29,7 @@ const PESTANAS = [
 ];
 
 export default function RevisionCelulares() {
+  const navigate = useNavigate();
   const [datos, setDatos] = useState(null);
   const [lotes, setLotes] = useState([]);
   const [motivos, setMotivos] = useState([]);
@@ -96,6 +98,8 @@ export default function RevisionCelulares() {
 
   const filtroDe = (clave) => PESTANAS.find((p) => p.clave === clave).filtro;
   const lista = datos.solicitudes.filter(filtroDe(pestana));
+  // En "Por revisar" y "Aprobadas" el estado ya lo dice la pestaña: la columna solo sale en las otras
+  const conEstado = ["denegada", "siguiente"].includes(pestana);
   const cuenta = (clave) => datos.solicitudes.filter(filtroDe(clave)).length;
   const aprobadas = cuenta("aprobada"); // solo las de este lunes entran al lote
   // Solo se muestran las columnas de revisión que usa alguna solicitud de la vista
@@ -155,9 +159,9 @@ export default function RevisionCelulares() {
             <table className="tabla una-linea">
               <thead>
                 <tr>
-                  <th>Regional</th><th>Usuario</th><th>Tipo</th><th>Ticket</th><th>SIM</th>
+                  <th>Usuario</th><th>Tipo</th><th>Ticket</th><th>SIM</th>
                   {columnas.map((c) => <th key={c.clave} className="col-check" title={c.ayuda}>{c.texto}</th>)}
-                  <th>Enviada</th><th>Estado</th><th></th>
+                  <th>Enviada</th>{conEstado && <th>Estado</th>}<th></th>
                 </tr>
               </thead>
               <tbody>
@@ -167,10 +171,9 @@ export default function RevisionCelulares() {
                   return (
                     <Fragment key={s.id}>
                       <tr>
-                        <td>{s.regional?.abreviacion}</td>
                         <td>
                           <Link to={`/celulares/${s.id}`} className="enlace-usuario">{s.usuarioCorreo}</Link>
-                          <span className="suave bloque">{s.esCelularArea ? `Área ${s.areaNombre}` : s.cargo}</span>
+                          <span className="suave bloque">{s.regional?.abreviacion} · {s.esCelularArea ? `Área ${s.areaNombre}` : s.cargo}</span>
                         </td>
                         <td>{s.tipoTexto}{s.deuda && <span className="suave bloque">Deuda</span>}</td>
                         <td className="mono">{s.ticket}</td>
@@ -181,7 +184,7 @@ export default function RevisionCelulares() {
                               <label className="check-revision" title={aplica[c.clave]}>
                                 <input type="checkbox" aria-label={aplica[c.clave]} checked={!!s.verificacion?.[c.clave]}
                                   disabled={s.estado !== "enviada" || ocupado} onChange={() => marcar(s, c.clave)} />
-                                {c.clave === "solicitud" && <span className="suave">{aplica[c.clave] === "Solicitud TH" ? "TH" : "Usuario"}</span>}
+                                {c.clave === "solicitud" && <span className="suave tipo-solicitud">{aplica[c.clave] === "Solicitud TH" ? "TH" : "Usuario"}</span>}
                               </label>
                             ) : <span className="vacio-celda">—</span>}
                           </td>
@@ -189,10 +192,13 @@ export default function RevisionCelulares() {
                         <td className="suave">
                           {fechaCorta(s.fechaEnvio)}
                         </td>
-                        <td>
-                          <EstadoCelular estado={s.estado} />
-                          {s.estado === "denegada" && <span className="suave bloque">{s.motivoDenegacion}</span>}
-                        </td>
+                        {conEstado && (
+                          <td>
+                            <EstadoCelular estado={s.estado} />
+                            {s.estado === "denegada" && <span className="suave bloque">{s.motivoDenegacion}</span>}
+                            {s.estado === "denegada" && s.loteId && <span className="suave bloque">Rechazada por Colaboración TI</span>}
+                          </td>
+                        )}
                         <td>
                           <div className="acciones-fila">
                             {s.estado === "enviada" && (
@@ -203,7 +209,7 @@ export default function RevisionCelulares() {
                                   onClick={() => setDenegando({ id: s.id, motivo: "", comentario: "" })} />
                               </>
                             )}
-                            {["aprobada", "denegada"].includes(s.estado) && (
+                            {["aprobada", "denegada"].includes(s.estado) && !s.loteId && (
                               <BotonIcono icono="reactivar" texto="Deshacer: volver a por revisar" onClick={() => reabrir(s)} />
                             )}
                           </div>
@@ -211,7 +217,7 @@ export default function RevisionCelulares() {
                       </tr>
                       {denegando?.id === s.id && (
                         <tr className="fila-denegar">
-                          <td colSpan={8 + columnas.length}>
+                          <td colSpan={(conEstado ? 7 : 6) + columnas.length}>
                             <div className="denegar">
                               <label>Motivo
                                 <select value={denegando.motivo} onChange={(e) => setDenegando({ ...denegando, motivo: e.target.value })}>
@@ -244,14 +250,14 @@ export default function RevisionCelulares() {
           <section className="tarjeta tabla-contenedor lotes-enviados">
             <h2>Lotes enviados</h2>
             <table className="tabla una-linea">
-              <thead><tr><th>Lote</th><th>Fecha</th><th>Celulares</th><th>Despachados</th><th>Armó</th></tr></thead>
+              <thead><tr><th>Lote</th><th>Fecha</th><th>Celulares</th><th>Despacho</th><th>Armó</th></tr></thead>
               <tbody>
                 {lotes.map((l) => (
-                  <tr key={l.id}>
-                    <td>{l.nombre}</td>
+                  <tr key={l.id} className="clic" onClick={() => navigate(`/celulares/lotes/${l.id}`)}>
+                    <td><Link to={`/celulares/lotes/${l.id}`} className="enlace-usuario" onClick={(e) => e.stopPropagation()}>{l.nombre}</Link></td>
                     <td>{fecha(l.creadoEn)}</td>
                     <td>{l.total}</td>
-                    <td>{l.despachadas === l.total ? <span className="estado estado-cel-despachada">Todos</span> : `${l.despachadas} de ${l.total}`}</td>
+                    <td><AvanceLote hechos={l.despachadas} total={l.total} /></td>
                     <td>{l.creadoPor?.nombre}</td>
                   </tr>
                 ))}

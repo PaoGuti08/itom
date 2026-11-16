@@ -71,6 +71,7 @@ export const ORIGENES = {
   mayorista: "Compra mayorista",
   compra_directa: "Compra directa",
   caja_menor: "Caja menor",
+  colaboracion_ti: "Colaboración TI", // celulares que despacha Colaboración TI
 };
 
 export const RECEPCION = {

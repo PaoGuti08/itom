@@ -309,6 +309,7 @@ enum OrigenCompra {
   mayorista
   compra_directa
   caja_menor
+  colaboracion_ti // celulares que despacha Colaboración TI desde un lote
 }
 
 enum EstadoRecepcion {
@@ -339,22 +340,25 @@ model Despacho {
 
 // Cada equipo de un despacho. Solo se vuelve activo cuando se confirma que llegó bien.
 model DespachoItem {
-  id                  Int             @id @default(autoincrement())
-  despachoId          Int             @map("despacho_id")
-  modeloId            Int             @map("modelo_id")
-  serial              String          @db.VarChar(40)
-  estado              EstadoRecepcion @default(pendiente)
-  sinDanos            Boolean?        @map("sin_danos")
+  id                  Int               @id @default(autoincrement())
+  despachoId          Int               @map("despacho_id")
+  modeloId            Int               @map("modelo_id")
+  serial              String            @db.VarChar(40)
+  estado              EstadoRecepcion   @default(pendiente)
+  sinDanos            Boolean?          @map("sin_danos")
   funciona            Boolean?
-  accesoriosCompletos Boolean?        @map("accesorios_completos")
-  observaciones       String?         @db.VarChar(500)
-  recibidoPorId       Int?            @map("recibido_por_id")
-  fechaRecepcion      DateTime?       @map("fecha_recepcion") @db.Date
-  activoId            Int?            @unique @map("activo_id")
-  despacho            Despacho        @relation(fields: [despachoId], references: [id], onDelete: Cascade)
-  modelo              ModeloEquipo    @relation(fields: [modeloId], references: [id])
-  recibidoPor         Usuario?        @relation(fields: [recibidoPorId], references: [id])
-  activo              Activo?         @relation(fields: [activoId], references: [id])
+  accesoriosCompletos Boolean?          @map("accesorios_completos")
+  observaciones       String?           @db.VarChar(500)
+  recibidoPorId       Int?              @map("recibido_por_id")
+  fechaRecepcion      DateTime?         @map("fecha_recepcion") @db.Date
+  activoId            Int?              @unique @map("activo_id")
+  imei                String?           @db.VarChar(15) // celulares: pasa al activo cuando se recibe
+  finGarantia         DateTime?         @map("fin_garantia") @db.Date // celulares: la registra Colaboración TI
+  despacho            Despacho          @relation(fields: [despachoId], references: [id], onDelete: Cascade)
+  modelo              ModeloEquipo      @relation(fields: [modeloId], references: [id])
+  recibidoPor         Usuario?          @relation(fields: [recibidoPorId], references: [id])
+  activo              Activo?           @relation(fields: [activoId], references: [id])
+  solicitudCelular    SolicitudCelular?
 
   @@index([despachoId])
   @@index([serial])
@@ -614,6 +618,12 @@ model SolicitudCelular {
   loteId                 Int?                   @map("lote_id")
   guiaDespacho           String?                @map("guia_despacho") @db.VarChar(40)
   despachadaEn           DateTime?              @map("despachada_en")
+  verificacionTi         Json                   @default("{}") @map("verificacion_ti") // checks de Colaboración TI, los mismos de la gestora
+  modeloNuevo            String?                @map("modelo_nuevo") @db.VarChar(60) // el celular que alista Colaboración TI
+  serialNuevo            String?                @map("serial_nuevo") @db.VarChar(40)
+  imeiNuevo              String?                @map("imei_nuevo") @db.VarChar(15)
+  finGarantiaNuevo       DateTime?              @map("fin_garantia_nuevo") @db.Date
+  despachoItemId         Int?                   @unique @map("despacho_item_id") // el celular nuevo, en Despachos
   creadoPorId            Int                    @map("creado_por_id")
   creadaEn               DateTime               @default(now()) @map("creada_en")
   actualizadaEn          DateTime               @updatedAt @map("actualizada_en")
@@ -621,6 +631,7 @@ model SolicitudCelular {
   creadoPor              Usuario                @relation("solicitudCelularCreador", fields: [creadoPorId], references: [id])
   revisadaPor            Usuario?               @relation("solicitudCelularRevisor", fields: [revisadaPorId], references: [id])
   lote                   LoteCelulares?         @relation(fields: [loteId], references: [id])
+  despachoItem           DespachoItem?          @relation(fields: [despachoItemId], references: [id])
 
   @@index([usuarioCorreo])
   @@index([estado])

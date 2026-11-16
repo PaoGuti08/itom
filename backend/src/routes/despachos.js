@@ -11,6 +11,10 @@ router.use(requiereSesion, requiereRol("gestor", "analista", "coordinador", "sub
 
 const ORIGENES = ["mayorista", "compra_directa"];
 
+// Si el equipo es un celular pedido en una solicitud, para quién es (va en el movimiento de entrada)
+const paraQuien = (sol) =>
+  !sol ? "" : `, para ${sol.esCelularArea ? `el área ${sol.areaNombre}` : sol.usuarioCorreo} (ticket ${sol.ticket})`;
+
 // Revisa que lleguen filas y un origen válido
 function leerEntrada(req, res) {
   const { filas, origen } = req.body;
@@ -147,7 +151,10 @@ router.get("/:id", async (req, res) => {
 router.post("/items/:id/recepcion", requiereRol("gestor", "analista", "coordinador"), async (req, res) => {
   const item = await prisma.despachoItem.findUnique({
     where: { id: Number(req.params.id) },
-    include: { despacho: { include: { regional: { select: { abreviacion: true } } } } },
+    include: {
+      despacho: { include: { regional: { select: { abreviacion: true } } } },
+      solicitudCelular: { select: { ticket: true, usuarioCorreo: true, esCelularArea: true, areaNombre: true } },
+    },
   });
   const permitidas = await regionalesPermitidas(req.usuario.sub);
   if (!item || (permitidas !== null && !permitidas.includes(item.despacho.regionalId))) {
@@ -186,6 +193,8 @@ router.post("/items/:id/recepcion", requiereRol("gestor", "analista", "coordinad
         const activo = await tx.activo.create({
           data: {
             serial: item.serial,
+            imei: item.imei, // celulares de Colaboración TI
+            finGarantia: item.finGarantia,
             modeloId: item.modeloId,
             origen: item.despacho.origen,
             estado: "bodega",
@@ -198,7 +207,7 @@ router.post("/items/:id/recepcion", requiereRol("gestor", "analista", "coordinad
                 fecha,
                 sedeDestinoId: item.despacho.sedeId,
                 regionalDestinoId: item.despacho.regionalId,
-                observaciones: `Recibido del despacho con guía ${item.despacho.guia}`,
+                observaciones: `Recibido del despacho con guía ${item.despacho.guia}${paraQuien(item.solicitudCelular)}`,
                 usuarioId: req.usuario.sub,
               },
             },
@@ -207,7 +216,7 @@ router.post("/items/:id/recepcion", requiereRol("gestor", "analista", "coordinad
         await tx.despachoItem.update({ where: { id: item.id }, data: { ...datosItem, activoId: activo.id } });
       });
     } catch (e) {
-      if (e.code === "P2002") return res.status(409).json({ error: "Ya existe un activo con ese serial" });
+      if (e.code === "P2002") return res.status(409).json({ error: "Ya existe un activo con ese serial o IMEI" });
       throw e;
     }
     return res.json({ estado });

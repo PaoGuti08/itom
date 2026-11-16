@@ -2,6 +2,7 @@ import { Router } from "express";
 import { prisma } from "../lib/prisma.js";
 import { requiereSesion } from "../lib/auth.js";
 import { filtroRegional } from "../lib/alcance.js";
+import { normalizar, leerFecha } from "../lib/despachos.js";
 import {
   TIPOS, ACTIVACIONES, CON_EQUIPO_ANTERIOR, DIAGNOSTICOS, MOTIVOS_DENEGACION,
   soportesDe, verificacionesDe, faltantes, nombreLote, hoyColombia, inicioSemana, enmascarar,
@@ -23,6 +24,9 @@ const INCLUIR = {
   creadoPor: { select: { id: true, nombre: true } },
   revisadaPor: { select: { nombre: true } },
   lote: { select: { id: true, nombre: true } },
+  despachoItem: {
+    select: { id: true, despachoId: true, serial: true, imei: true, finGarantia: true, estado: true, modelo: { select: { modelo: true } } },
+  },
 };
 
 // Cómo sale una solicitud hacia las pantallas
@@ -37,6 +41,9 @@ function presentar(s, u) {
     verificacionesLista: s.tipo ? verificacionesDe(s.tipo) : [],
     faltantes: faltantes(s),
     despuesDelCierre: s.fechaEnvio ? s.fechaEnvio >= inicioSemana() : false,
+    // Colaboración TI: sus checks completos y el celular nuevo alistado
+    revisadaTi: s.tipo ? verificacionesDe(s.tipo).every((v) => (s.verificacionTi || {})[v.clave]) : false,
+    alistado: Boolean(s.modeloNuevo && s.serialNuevo && s.imeiNuevo && s.finGarantiaNuevo),
   };
 }
 
@@ -176,7 +183,9 @@ router.get("/lotes", async (req, res) => {
     include: { creadoPor: { select: { nombre: true } }, solicitudes: { select: { estado: true } } },
   });
   res.json(lotes.map(({ solicitudes, ...l }) => ({
-    ...l, total: solicitudes.length, despachadas: solicitudes.filter((s) => s.estado === "despachada").length,
+    ...l,
+    total: solicitudes.filter((s) => s.estado !== "denegada").length, // las rechazadas por Colaboración TI no cuentan
+    despachadas: solicitudes.filter((s) => s.estado === "despachada").length,
   })));
 });
 
@@ -188,7 +197,12 @@ router.get("/lotes/:id", async (req, res) => {
     include: { creadoPor: { select: { nombre: true } }, solicitudes: { include: INCLUIR, orderBy: [{ regional: { abreviacion: "asc" } }, { id: "asc" }] } },
   });
   if (!lote) return res.status(404).json({ error: "Lote no encontrado" });
-  res.json({ ...lote, solicitudes: lote.solicitudes.map((s) => presentar(s, u)) });
+  // Modelos de celular que ya existen, para sugerirlos al despachar
+  const tipo = await tipoCelular(prisma);
+  const modelos = tipo
+    ? await prisma.modeloEquipo.findMany({ where: { tipoId: tipo.id }, select: { modelo: true }, orderBy: { modelo: "asc" } })
+    : [];
+  res.json({ ...lote, modelos: modelos.map((m) => m.modelo), solicitudes: lote.solicitudes.map((s) => presentar(s, u)) });
 });
 
 // Arma el lote de hoy con las aprobadas que llegaron antes del cierre (domingo 11:59 p. m.) y se lo envía a Colaboración TI.
@@ -261,7 +275,11 @@ router.post("/:id/enviar", async (req, res) => {
   if (f.length) return res.status(400).json({ error: `Falta: ${f.join(", ")}`, faltantes: f });
   const nueva = await prisma.solicitudCelular.update({
     where: { id: s.id },
-    data: { estado: "enviada", fechaEnvio: new Date(), motivoDenegacion: null, comentarioDenegacion: null, verificacion: {}, revisadaPorId: null, revisadaEn: null },
+    data: {
+      estado: "enviada", fechaEnvio: new Date(), motivoDenegacion: null, comentarioDenegacion: null, verificacion: {}, revisadaPorId: null, revisadaEn: null,
+      // Si la rechazó Colaboración TI, sale de ese lote y vuelve a empezar la revisión
+      loteId: null, verificacionTi: {}, modeloNuevo: null, serialNuevo: null, imeiNuevo: null, finGarantiaNuevo: null,
+    },
     include: INCLUIR,
   });
   res.json(presentar(nueva, u));
@@ -351,25 +369,179 @@ router.post("/:id/reabrir", async (req, res) => {
 });
 
 // ---------- Colaboración TI ----------
-// Marca un celular como despachado a su regional, con la guía
-router.post("/:id/despachar", async (req, res) => {
-  const u = req.usuario;
-  if (!esColaboracion(u) && !esGestor(u)) return res.status(403).json({ error: "Solo Colaboración TI despacha" });
-  const s = await buscar(u, Number(req.params.id));
-  if (!s) return res.status(404).json({ error: "Solicitud no encontrada" });
-  if (s.estado !== "en_lote") return res.status(400).json({ error: "Solo se despachan las solicitudes de un lote" });
-  const guia = texto(req.body?.guia, 40);
-  if (!guia) return res.status(400).json({ error: "Escribe la guía" });
-  const [nueva] = await prisma.$transaction([
-    prisma.solicitudCelular.update({ where: { id: s.id }, data: { estado: "despachada", guiaDespacho: guia, despachadaEn: new Date() }, include: INCLUIR }),
-    prisma.notificacion.create({
-      data: {
-        usuarioId: s.creadoPorId, titulo: "Celular despachado",
-        mensaje: `El celular de ${s.usuarioCorreo} va en camino con la guía ${guia}.`, enlace: `/celulares/${s.id}`,
-      },
+// Colaboración TI repite la revisión de soportes, alista cada celular con sus datos
+// y despacha por regional: todos los celulares listos de una regional salen con una sola guía.
+
+// El tipo de equipo de los celulares en el catálogo ("Celular", "Celulares", "Teléfono móvil"...)
+async function tipoCelular(db) {
+  const tipos = await db.tipoEquipo.findMany({ select: { id: true, nombre: true } });
+  return tipos.find((t) => /CELULAR|MOVIL|SMARTPHONE/.test(normalizar(t.nombre))) ?? null;
+}
+
+async function paraColaboracion(req, res) {
+  if (!esColaboracion(req.usuario)) { res.status(403).json({ error: "Solo Colaboración TI hace este paso" }); return null; }
+  const s = await buscar(req.usuario, Number(req.params.id));
+  if (!s) { res.status(404).json({ error: "Solicitud no encontrada" }); return null; }
+  return s;
+}
+
+// Sus checks de soportes: los mismos de la gestora
+router.put("/:id/verificacion-ti", async (req, res) => {
+  const s = await paraColaboracion(req, res);
+  if (!s) return;
+  if (s.estado !== "en_lote") return res.status(400).json({ error: "Solo se revisan las solicitudes por despachar" });
+  const { clave, valor } = req.body || {};
+  if (!verificacionesDe(s.tipo).some((v) => v.clave === clave)) return res.status(400).json({ error: "Revisión no válida para este tipo" });
+  const nueva = await prisma.solicitudCelular.update({
+    where: { id: s.id },
+    data: { verificacionTi: { ...(s.verificacionTi || {}), [clave]: valor === true } },
+    include: INCLUIR,
+  });
+  res.json(presentar(nueva, req.usuario));
+});
+
+// Alista el celular nuevo: modelo, serial, IMEI y fin de garantía (pasan al activo cuando la regional lo recibe).
+// También corrige esos datos después de despachar, mientras la regional no lo haya recibido.
+router.put("/:id/alistar", async (req, res) => {
+  const s = await paraColaboracion(req, res);
+  if (!s) return;
+  if (!["en_lote", "despachada"].includes(s.estado)) return res.status(400).json({ error: "Solo se alistan las solicitudes de un lote" });
+  if (s.despachoItem && s.despachoItem.estado !== "pendiente") {
+    return res.status(400).json({ error: "La regional ya recibió este celular; corrige los datos en el activo" });
+  }
+  const b = req.body || {};
+  const modelo = texto(b.modelo, 60)?.toUpperCase();
+  const serial = normalizar(b.serial).replace(/ /g, "");
+  const imei = String(b.imei ?? "").replace(/\s/g, "");
+  const finGarantia = leerFecha(b.finGarantia);
+  if (!modelo) return res.status(400).json({ error: "Escribe el modelo del celular" });
+  if (!serial) return res.status(400).json({ error: "Escribe el serial del celular" });
+  if (serial.length > 40) return res.status(400).json({ error: "El serial es demasiado largo" });
+  if (!/^\d{15}$/.test(imei)) return res.status(400).json({ error: "El IMEI debe tener 15 dígitos" });
+  if (!finGarantia) return res.status(400).json({ error: "Escribe la fecha de fin de garantía" });
+  if (finGarantia < hoyColombia()) return res.status(400).json({ error: "La garantía ya terminó: revisa la fecha" });
+
+  // El serial y el IMEI no pueden ser de un activo, de otro despacho en camino ni de otro celular alistado
+  const otroItem = s.despachoItemId ? { NOT: { id: s.despachoItemId } } : {};
+  const [activo, enCamino, alistado] = await Promise.all([
+    prisma.activo.findFirst({ where: { OR: [{ serial }, { imei }] }, select: { serial: true } }),
+    prisma.despachoItem.findFirst({ where: { estado: "pendiente", ...otroItem, OR: [{ serial }, { imei }] }, select: { serial: true } }),
+    prisma.solicitudCelular.findFirst({
+      where: { id: { not: s.id }, estado: "en_lote", OR: [{ serialNuevo: serial }, { imeiNuevo: imei }] },
+      select: { serialNuevo: true, usuarioCorreo: true },
     }),
   ]);
-  res.json(presentar(nueva, u));
+  if (activo) return res.status(400).json({ error: activo.serial === serial ? "Ya existe un activo con ese serial" : "Ya existe un activo con ese IMEI" });
+  if (enCamino) return res.status(400).json({ error: enCamino.serial === serial ? "Ese serial ya va en otro despacho" : "Ese IMEI ya va en otro despacho" });
+  if (alistado) return res.status(400).json({ error: `${alistado.serialNuevo === serial ? "Ese serial" : "Ese IMEI"} ya está alistado para ${alistado.usuarioCorreo}` });
+
+  const datos = { modeloNuevo: modelo, serialNuevo: serial, imeiNuevo: imei, finGarantiaNuevo: finGarantia };
+  const nueva = await prisma.$transaction(async (tx) => {
+    // Ya despachado: corrige también el equipo en Despachos
+    if (s.despachoItem) {
+      const modeloId = await modeloDeCelular(tx, modelo);
+      await tx.despachoItem.update({ where: { id: s.despachoItem.id }, data: { modeloId, serial, imei, finGarantia } });
+    }
+    return tx.solicitudCelular.update({ where: { id: s.id }, data: datos, include: INCLUIR });
+  });
+  res.json(presentar(nueva, req.usuario));
+});
+
+// Rechazar: si a Colaboración TI le falta un soporte, la solicitud vuelve al regional con el motivo
+// y les llega el aviso al regional y a la gestora
+router.post("/:id/rechazar", async (req, res) => {
+  const s = await paraColaboracion(req, res);
+  if (!s) return;
+  if (s.estado !== "en_lote") return res.status(400).json({ error: "Solo se rechazan las solicitudes por despachar" });
+  const motivo = MOTIVOS_DENEGACION.includes(req.body?.motivo) ? req.body.motivo : null;
+  const comentario = texto(req.body?.comentario, 300);
+  if (!motivo) return res.status(400).json({ error: "Elige el motivo" });
+  if (motivo === "Otro" && !comentario) return res.status(400).json({ error: "Escribe el motivo" });
+  const para = s.usuarioCorreo ?? `el área ${s.areaNombre}`;
+  const detalle = `${motivo}${comentario ? `. ${comentario}` : ""}`;
+  const gestoras = await prisma.usuario.findMany({ where: { rol: "gestor", activo: true }, select: { id: true } });
+  const [nueva] = await prisma.$transaction([
+    prisma.solicitudCelular.update({
+      where: { id: s.id },
+      data: { estado: "denegada", motivoDenegacion: motivo, comentarioDenegacion: comentario, revisadaPorId: req.usuario.sub, revisadaEn: new Date() },
+      include: INCLUIR,
+    }),
+    prisma.notificacion.create({
+      data: {
+        usuarioId: s.creadoPorId, titulo: "Colaboración TI rechazó una solicitud de celular",
+        mensaje: `${para} (ticket ${s.ticket}): ${detalle}. Corrígela y envíala de nuevo.`, enlace: `/celulares/${s.id}`,
+      },
+    }),
+    prisma.notificacion.createMany({
+      data: gestoras.filter((g) => g.id !== s.creadoPorId).map((g) => ({
+        usuarioId: g.id, titulo: "Colaboración TI rechazó una solicitud de celular",
+        mensaje: `${para} (ticket ${s.ticket}, ${s.lote?.nombre}): ${detalle}.`, enlace: `/celulares/${s.id}`,
+      })),
+    }),
+  ]);
+  res.json(presentar(nueva, req.usuario));
+});
+
+// El modelo del catálogo con ese nombre, o uno nuevo
+async function modeloDeCelular(tx, nombre) {
+  const tipo = (await tipoCelular(tx)) ?? (await tx.tipoEquipo.create({ data: { nombre: "Celular" } }));
+  const modelos = await tx.modeloEquipo.findMany({ where: { tipoId: tipo.id }, select: { id: true, modelo: true } });
+  return modelos.find((m) => normalizar(m.modelo) === normalizar(nombre))?.id
+    ?? (await tx.modeloEquipo.create({ data: { tipoId: tipo.id, modelo: nombre } })).id;
+}
+
+// Despacha una regional del lote con una guía: salen todos sus celulares revisados y alistados.
+// Quedan en Despachos y se vuelven activos cuando la regional confirma la recepción.
+router.post("/lotes/:id/despachar", async (req, res) => {
+  const u = req.usuario;
+  if (!esColaboracion(u)) return res.status(403).json({ error: "Solo Colaboración TI despacha" });
+  const loteId = Number(req.params.id);
+  const regionalId = Number(req.body?.regionalId);
+  const guia = texto(req.body?.guia, 40)?.toUpperCase();
+  if (!guia) return res.status(400).json({ error: "Escribe la guía" });
+
+  const enLote = await prisma.solicitudCelular.findMany({ where: { loteId, regionalId, estado: "en_lote" }, include: INCLUIR });
+  const listos = enLote.map((s) => presentar(s, u)).filter((s) => s.revisadaTi && s.alistado);
+  if (!listos.length) return res.status(400).json({ error: "No hay celulares listos: revisa los soportes y alista cada celular" });
+
+  const cedi = await prisma.sede.findFirst({ where: { regionalId, tipo: "cedi" }, select: { id: true } });
+  if (!cedi) return res.status(400).json({ error: "La regional no tiene CEDI registrado; pídele a la gestora que lo cree" });
+  const otro = await prisma.despacho.findUnique({ where: { regionalId_guia: { regionalId, guia } }, select: { origen: true } });
+  if (otro && otro.origen !== "colaboracion_ti") return res.status(400).json({ error: "Esa guía ya está registrada en otro despacho de la regional" });
+
+  const despacho = await prisma.$transaction(async (tx) => {
+    // Si ya salieron celulares con esta guía (por ejemplo, se completó el stock), van en el mismo despacho
+    const d = await tx.despacho.upsert({
+      where: { regionalId_guia: { regionalId, guia } },
+      update: {},
+      create: { guia, fechaDespacho: hoyColombia(), origen: "colaboracion_ti", regionalId, sedeId: cedi.id, creadoPorId: u.sub },
+      include: { regional: { select: { abreviacion: true } } },
+    });
+    for (const s of listos) {
+      const item = await tx.despachoItem.create({
+        data: {
+          despachoId: d.id, modeloId: await modeloDeCelular(tx, s.modeloNuevo),
+          serial: s.serialNuevo, imei: s.imeiNuevo, finGarantia: s.finGarantiaNuevo,
+        },
+      });
+      await tx.solicitudCelular.update({
+        where: { id: s.id },
+        data: { estado: "despachada", guiaDespacho: guia, despachadaEn: new Date(), despachoItemId: item.id },
+      });
+    }
+    // Un aviso por persona que pidió, con cuántos de sus celulares van en esta guía
+    const porCreador = new Map();
+    for (const s of listos) porCreador.set(s.creadoPorId, (porCreador.get(s.creadoPorId) ?? 0) + 1);
+    await tx.notificacion.createMany({
+      data: [...porCreador].map(([usuarioId, n]) => ({
+        usuarioId, titulo: "Celulares despachados",
+        mensaje: `${n === 1 ? "1 celular va" : `${n} celulares van`} en camino a ${d.regional.abreviacion} con la guía ${guia}. Cuando lleguen, confirma la recepción en Despachos.`,
+        enlace: `/despachos/${d.id}`,
+      })),
+    });
+    return d;
+  });
+  res.json({ despachados: listos.length, despachoId: despacho.id, guia });
 });
 
 export default router;

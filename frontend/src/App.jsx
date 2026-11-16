@@ -24,6 +24,8 @@ import Invitados from "./pages/Invitados.jsx";
 import Celulares from "./pages/Celulares.jsx";
 import SolicitudCelular from "./pages/SolicitudCelular.jsx";
 import RevisionCelulares from "./pages/RevisionCelulares.jsx";
+import LotesCelulares from "./pages/LotesCelulares.jsx";
+import LoteCelulares from "./pages/LoteCelulares.jsx";
 
 // Solo deja ver la pantalla si hay sesión.
 // Con contraseña temporal, solo deja ver la pantalla de cambio.
@@ -61,6 +63,8 @@ export default function App() {
       {/* Solicitudes de celulares */}
       <Route path="/celulares" element={<Protegida><Celulares /></Protegida>} />
       <Route path="/celulares/revision" element={<Protegida><RevisionCelulares /></Protegida>} />
+      <Route path="/celulares/lotes" element={<Protegida><LotesCelulares /></Protegida>} />
+      <Route path="/celulares/lotes/:id" element={<Protegida><LoteCelulares /></Protegida>} />
       <Route path="/celulares/nueva" element={<Protegida><SolicitudCelular /></Protegida>} />
       <Route path="/celulares/:id" element={<Protegida><SolicitudCelular /></Protegida>} />
 

@@ -122,6 +122,7 @@ export default function DetalleDespacho() {
                 <div className="item-cabeza">
                   <div>
                     <strong className="mono">{i.serial}</strong>
+                    {i.imei && <span className="mono suave imei-item">IMEI {i.imei}</span>}
                     <div className="suave">{i.modelo.tipo.nombre} · {i.modelo.modelo}</div>
                   </div>
                   <span className={`estado recepcion-${i.estado}`}>{RECEPCION[i.estado]}</span>

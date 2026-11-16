@@ -69,6 +69,7 @@ export default function ConsultarActivo() {
               <thead>
                 <tr>
                   <th>Serial</th>
+                  <th>IMEI</th>
                   <th>Tipo</th>
                   <th>Modelo</th>
                   <th>Estado</th>
@@ -80,6 +81,7 @@ export default function ConsultarActivo() {
                 {resultados.map((a) => (
                   <tr key={a.id} onClick={() => navigate(`/activos/${a.id}`)}>
                     <td className="mono">{a.serial}</td>
+                    <td className="mono">{a.imei || <span className="vacio-celda">—</span>}</td>
                     <td>{a.modelo.tipo.nombre}</td>
                     <td>{a.modelo.descripcion || a.modelo.modelo}</td>
                     <td><EstadoActivo estado={a.estado} /></td>
