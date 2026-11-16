@@ -957,3 +957,65 @@ button.cerrar-panel:hover { background: #eef1f7; color: var(--azul); }
 @media (prefers-reduced-motion: reduce) {
   .bienvenida img { animation: none; }
 }
+
+/* ---------- Paso 53: cargos en lista y gama del celular ---------- */
+/* Solicitud: el cargo se busca mientras se escribe (como el buscador de tiendas) */
+.cargo-celular { position: relative; align-self: start; margin-bottom: 14px; min-width: 0; }
+.cargo-celular > label { margin-bottom: 0; }
+.cargo-celular .etiqueta-campo { display: block; font-size: 0.9rem; font-weight: 600; }
+.cargo-celular .elegida {
+  align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0 0; padding: 8px 12px;
+  font-weight: 400; line-height: 1.3; border: 1px solid var(--borde); border-radius: 8px; background: #f7f8fb;
+}
+.cargo-celular .elegida button.enlace { font-size: 0.8rem; flex: none; }
+.cargo-celular .suave.bloque { font-size: 0.8rem; margin: 2px 0 0; }
+.cargo-celular .sugerencias {
+  position: absolute; z-index: 30; top: 100%; left: 0; min-width: 320px;
+  background: var(--tarjeta); box-shadow: 0 8px 24px rgba(20, 33, 61, 0.12);
+}
+.sugerencias button.pedir-nuevo { color: var(--azul); }
+
+/* Revisión: etiqueta del cargo nuevo y aviso */
+a.cargo-nuevo {
+  display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px;
+  font-size: 0.72rem; color: #8a5a00; background: #fdf3df; text-decoration: none;
+}
+a.cargo-nuevo:hover { background: #f9e7c2; }
+.aviso-cargos {
+  margin: 0 0 14px; padding: 10px 14px; border-radius: 8px;
+  background: #fdf8ec; border: 1px solid #f1e2bd; font-size: 0.88rem;
+}
+
+/* Cargos y gamas */
+.cargos-gamas .tarjeta h2 { font-size: 1rem; margin: 0 0 6px; }
+.cargos-gamas .por-crear { margin-bottom: 18px; padding: 16px 0 0; }
+.cargos-gamas .por-crear h2, .cargos-gamas .por-crear > .suave { padding: 0 16px; }
+.cargos-gamas .por-crear > .suave { font-size: 0.85rem; margin: 0 0 10px; }
+.cargos-gamas tr.fila-asignar td { background: #f7f8fb; }
+.asignar-cargo { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 10px; }
+.asignar-cargo label { margin: 0; min-width: 260px; }
+.form-cargo { margin-bottom: 18px; }
+.form-cargo .acciones-fila { margin-top: 2px; }
+.barra-cargos { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.barra-cargos .cuenta-filas { margin: 0; }
+.barra-cargos input.buscar-cargo { width: 240px; margin: 0; padding: 7px 10px; font-size: 0.88rem; }
+.tabla-cargos tr.grupo-area td { background: #f3f5f9; font-size: 0.85rem; font-weight: 600; padding: 7px 12px; }
+.tabla-cargos tr.grupo-area .suave { font-weight: 400; margin: 0; }
+.tabla-cargos tr.editando td { background: #f0f4fb; }
+.gama { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 0.78rem; background: #eef1f6; color: var(--texto); }
+.gama-premium { background: #1b2a4a; color: #fff; }
+.gama-alta { background: #dfe6f3; }
+.gama-media_alta { background: #e8edf6; }
+@media (max-width: 640px) {
+  .barra-cargos { flex-direction: column; align-items: stretch; }
+  .barra-cargos input.buscar-cargo { width: 100%; }
+}
+/* La segunda línea del usuario (regional · cargo) baja de renglón si no cabe, para que la tabla no se salga */
+.revision-celulares .tarjeta.tabla-contenedor > .tabla.una-linea { width: 100%; }
+.revision-celulares .tabla.una-linea td span.bloque { white-space: normal; }
+/* Cargos y gamas: todo en una columna de 760 px, como los formularios */
+.contenido.cargos-gamas, .contenido.cargos-gamas:not(.ancho):has(.tabla) { max-width: 792px; }
+.cargos-gamas .formulario.form-cargo { max-width: none; }
+.cargos-gamas .tarjeta.tabla-contenedor, .cargos-gamas .tarjeta.tabla-contenedor:has(> .tabla:only-child) { width: auto; }
+.cargos-gamas .tarjeta.tabla-contenedor > .tabla, .cargos-gamas .tarjeta.tabla-contenedor > .tabla:only-child { width: 100%; }
+.revision-celulares .tabla.una-linea th { white-space: nowrap; }

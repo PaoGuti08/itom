@@ -48,13 +48,14 @@ export function modulosPara(usuario) {
       ...(veMaestro ? [{ texto: "Maestro de tiendas", a: "/tiendas" }] : []),
     ],
   };
-  // Administración: las personas que entran a ITOM
+  // Administración: las personas que entran a ITOM y los cargos de la compañía
   const administracion = {
     titulo: "Administración",
-    texto: "Personas e invitados que entran a ITOM.",
+    texto: "Personas e invitados que entran a ITOM, y los cargos con su gama de celular.",
     opciones: [
       ...(veEquipo ? [{ texto: "Mi equipo", a: "/equipo" }] : []),
       ...(veInvitados ? [{ texto: "Invitados", a: "/invitados" }] : []),
+      ...(rol === "gestor" || usuario.esAdmin ? [{ texto: "Cargos y gamas", a: "/cargos" }] : []),
     ],
   };
 

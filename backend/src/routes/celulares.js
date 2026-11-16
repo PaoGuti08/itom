@@ -5,7 +5,7 @@ import { filtroRegional } from "../lib/alcance.js";
 import { normalizar, leerFecha } from "../lib/despachos.js";
 import {
   TIPOS, ACTIVACIONES, CON_EQUIPO_ANTERIOR, DIAGNOSTICOS, MOTIVOS_DENEGACION,
-  soportesDe, verificacionesDe, faltantes, nombreLote, hoyColombia, inicioSemana, enmascarar,
+  GAMAS, gamaSugerida, soportesDe, verificacionesDe, faltantes, nombreLote, hoyColombia, inicioSemana, enmascarar,
 } from "../lib/celulares.js";
 
 const router = Router();
@@ -24,6 +24,7 @@ const INCLUIR = {
   creadoPor: { select: { id: true, nombre: true } },
   revisadaPor: { select: { nombre: true } },
   lote: { select: { id: true, nombre: true } },
+  cargoEmpresa: { select: { id: true, nombre: true, area: true, gama: true } },
   despachoItem: {
     select: { id: true, despachoId: true, serial: true, imei: true, finGarantia: true, estado: true, modelo: { select: { modelo: true } } },
   },
@@ -44,6 +45,10 @@ function presentar(s, u) {
     // Colaboración TI: sus checks completos y el celular nuevo alistado
     revisadaTi: s.tipo ? verificacionesDe(s.tipo).every((v) => (s.verificacionTi || {})[v.clave]) : false,
     alistado: Boolean(s.modeloNuevo && s.serialNuevo && s.imeiNuevo && s.finGarantiaNuevo),
+    // Gama del celular según el cargo. Sin cargo de la lista no hay gama: la gestora crea el cargo antes de aprobar.
+    gama: s.cargoEmpresa?.gama ?? null,
+    gamaTexto: s.cargoEmpresa ? GAMAS[s.cargoEmpresa.gama] : null,
+    cargoPorCrear: Boolean(s.cargo) && !s.cargoId,
   };
 }
 
@@ -63,7 +68,10 @@ function datosDelFormulario(b) {
     usuarioCorreo: texto(b.usuarioCorreo, 120)?.toLowerCase() ?? null,
     esCelularArea: b.esCelularArea === true,
     areaNombre: b.esCelularArea === true ? texto(b.areaNombre, 80) : null,
-    cargo: texto(b.cargo, 80),
+    // El cargo sale de la lista (cargoId). Si es nuevo, el regional lo escribe y la gestora lo crea al revisar.
+    cargoNuevo: b.cargoNuevo === true,
+    cargoId: b.cargoNuevo !== true && Number.isInteger(b.cargoId) ? b.cargoId : null,
+    cargo: b.cargoNuevo === true ? texto(b.cargo, 80) : null,
     ticket: texto(b.ticket, 30),
     tipo,
     deuda: tipo === "ingreso" && b.deuda === true,
@@ -81,6 +89,23 @@ function datosDelFormulario(b) {
     observaciones: texto(b.observaciones, 500),
     soportes: Array.isArray(b.soportes) ? b.soportes.filter((x) => typeof x === "string").slice(0, 20) : [],
   };
+}
+
+// Completa el cargo: el nombre del de la lista, o el de la lista si el "nuevo" ya existe con ese nombre
+async function conCargo(datos) {
+  if (datos.cargoId) {
+    const c = await prisma.cargoEmpresa.findUnique({ where: { id: datos.cargoId }, select: { nombre: true } });
+    return c ? { ...datos, cargo: c.nombre } : { ...datos, cargoId: null };
+  }
+  if (datos.cargoNuevo && datos.cargo) {
+    const igual = await cargoConNombre(prisma, datos.cargo);
+    if (igual) return { ...datos, cargoNuevo: false, cargoId: igual.id, cargo: igual.nombre };
+  }
+  return datos;
+}
+async function cargoConNombre(db, nombre) {
+  const todos = await db.cargoEmpresa.findMany({ select: { id: true, nombre: true } });
+  return todos.find((c) => normalizar(c.nombre) === normalizar(nombre)) ?? null;
 }
 
 // La regional elegida debe ser una de las del usuario
@@ -123,7 +148,101 @@ router.get("/catalogo", async (req, res) => {
     motivos: MOTIVOS_DENEGACION,
     soportes,
     regionales: regionales.map(({ sedes, ...r }) => ({ ...r, direccion: sedes[0]?.direccion ?? null })),
+    cargos: await prisma.cargoEmpresa.findMany({ select: { id: true, nombre: true, area: true }, orderBy: [{ area: "asc" }, { nombre: "asc" }] }),
   });
+});
+
+// ---------- Cargos y gamas (la gestora) ----------
+const ESTADOS_ABIERTOS = ["borrador", "enviada", "denegada"];
+
+router.get("/cargos", async (req, res) => {
+  if (!esGestor(req.usuario)) return res.status(403).json({ error: "Solo la gestora administra los cargos" });
+  const [cargos, sinCargo] = await Promise.all([
+    prisma.cargoEmpresa.findMany({ orderBy: [{ area: "asc" }, { nombre: "asc" }], include: { _count: { select: { solicitudes: true } } } }),
+    // Cargos nuevos que escribieron los regionales en solicitudes enviadas
+    prisma.solicitudCelular.findMany({ where: { estado: "enviada", cargoId: null, cargo: { not: null } }, select: { cargo: true, regional: { select: { abreviacion: true } } } }),
+  ]);
+  const porCrear = new Map();
+  for (const s of sinCargo) {
+    const p = porCrear.get(s.cargo) ?? { texto: s.cargo, sugerida: gamaSugerida(s.cargo), solicitudes: 0, regionales: new Set() };
+    p.solicitudes += 1;
+    if (s.regional) p.regionales.add(s.regional.abreviacion);
+    porCrear.set(s.cargo, p);
+  }
+  res.json({
+    gamas: GAMAS,
+    cargos: cargos.map(({ _count, ...c }) => ({ ...c, solicitudes: _count.solicitudes })),
+    porCrear: [...porCrear.values()].map((p) => ({ ...p, regionales: [...p.regionales].sort() })),
+  });
+});
+
+function datosDelCargo(b) {
+  const nombre = texto(b.nombre, 80)?.replace(/\s+/g, " ") ?? null;
+  const area = texto(b.area, 60)?.replace(/\s+/g, " ") ?? null;
+  if (!nombre) return { error: "Escribe el nombre del cargo" };
+  if (!area) return { error: "Escribe el área del cargo" };
+  // Sin gama elegida, ITOM usa la de la matriz según cómo empieza el cargo
+  const gama = Object.hasOwn(GAMAS, b.gama) ? b.gama : gamaSugerida(nombre);
+  return { nombre, area, gama };
+}
+
+// Pasa las solicitudes que traían ese cargo escrito a mano al cargo de la lista
+const asignarPendientes = (tx, desde, cargo) =>
+  tx.solicitudCelular.updateMany({
+    where: { cargoId: null, cargo: desde, estado: { in: ESTADOS_ABIERTOS } },
+    data: { cargoId: cargo.id, cargo: cargo.nombre },
+  });
+
+// Crear: { nombre, area, gama, desde } — "desde" es el cargo nuevo que escribió el regional
+router.post("/cargos", async (req, res) => {
+  if (!esGestor(req.usuario)) return res.status(403).json({ error: "Solo la gestora administra los cargos" });
+  const d = datosDelCargo(req.body || {});
+  if (d.error) return res.status(400).json({ error: d.error });
+  if (await cargoConNombre(prisma, d.nombre)) return res.status(400).json({ error: "Ese cargo ya está en la lista" });
+  const desde = texto(req.body?.desde, 80);
+  const cargo = await prisma.$transaction(async (tx) => {
+    const c = await tx.cargoEmpresa.create({ data: d });
+    if (desde) await asignarPendientes(tx, desde, c);
+    return c;
+  });
+  res.status(201).json(cargo);
+});
+
+// El cargo nuevo ya estaba en la lista con otro nombre: { desde, cargoId }
+router.post("/cargos/asignar", async (req, res) => {
+  if (!esGestor(req.usuario)) return res.status(403).json({ error: "Solo la gestora administra los cargos" });
+  const desde = texto(req.body?.desde, 80);
+  const cargo = Number.isInteger(req.body?.cargoId) ? await prisma.cargoEmpresa.findUnique({ where: { id: req.body.cargoId } }) : null;
+  if (!desde || !cargo) return res.status(400).json({ error: "Elige el cargo de la lista" });
+  const r = await asignarPendientes(prisma, desde, cargo);
+  res.json({ asignadas: r.count });
+});
+
+router.put("/cargos/:id", async (req, res) => {
+  if (!esGestor(req.usuario)) return res.status(403).json({ error: "Solo la gestora administra los cargos" });
+  const id = Number(req.params.id);
+  const d = datosDelCargo(req.body || {});
+  if (d.error) return res.status(400).json({ error: d.error });
+  const igual = await cargoConNombre(prisma, d.nombre);
+  if (igual && igual.id !== id) return res.status(400).json({ error: "Ya hay otro cargo con ese nombre" });
+  const cargo = await prisma.$transaction(async (tx) => {
+    const c = await tx.cargoEmpresa.update({ where: { id }, data: d });
+    // Las solicitudes guardan el nombre del cargo: se actualiza en las que aún no salen
+    await tx.solicitudCelular.updateMany({ where: { cargoId: id, estado: { in: [...ESTADOS_ABIERTOS, "aprobada", "en_lote"] } }, data: { cargo: c.nombre } });
+    return c;
+  });
+  res.json(cargo);
+});
+
+// Borrar: solo si ninguna solicitud lo usa
+router.delete("/cargos/:id", async (req, res) => {
+  if (!esGestor(req.usuario)) return res.status(403).json({ error: "Solo la gestora administra los cargos" });
+  const id = Number(req.params.id);
+  if (await prisma.solicitudCelular.count({ where: { cargoId: id } })) {
+    return res.status(400).json({ error: "Hay solicitudes con este cargo: no se puede borrar" });
+  }
+  await prisma.cargoEmpresa.delete({ where: { id } });
+  res.json({ ok: true });
 });
 
 // ---------- Solicitudes del regional ----------
@@ -197,12 +316,12 @@ router.get("/lotes/:id", async (req, res) => {
     include: { creadoPor: { select: { nombre: true } }, solicitudes: { include: INCLUIR, orderBy: [{ regional: { abreviacion: "asc" } }, { id: "asc" }] } },
   });
   if (!lote) return res.status(404).json({ error: "Lote no encontrado" });
-  // Modelos de celular que ya existen, para sugerirlos al despachar
+  // Modelos de celular con gama: Colaboración TI elige entre los de la gama de cada cargo
   const tipo = await tipoCelular(prisma);
   const modelos = tipo
-    ? await prisma.modeloEquipo.findMany({ where: { tipoId: tipo.id }, select: { modelo: true }, orderBy: { modelo: "asc" } })
+    ? await prisma.modeloEquipo.findMany({ where: { tipoId: tipo.id, gama: { not: null } }, select: { modelo: true, gama: true }, orderBy: { modelo: "asc" } })
     : [];
-  res.json({ ...lote, modelos: modelos.map((m) => m.modelo), solicitudes: lote.solicitudes.map((s) => presentar(s, u)) });
+  res.json({ ...lote, gamas: GAMAS, modelos, solicitudes: lote.solicitudes.map((s) => presentar(s, u)) });
 });
 
 // Arma el lote de hoy con las aprobadas que llegaron antes del cierre (domingo 11:59 p. m.) y se lo envía a Colaboración TI.
@@ -247,7 +366,7 @@ router.get("/:id", async (req, res) => {
 router.post("/", async (req, res) => {
   const u = req.usuario;
   if (!puedeSolicitar(u)) return res.status(403).json({ error: "No tiene permiso para solicitar celulares" });
-  const datos = datosDelFormulario(req.body || {});
+  const datos = await conCargo(datosDelFormulario(req.body || {}));
   if (!(await regionalPermitida(u, datos.regionalId))) return res.status(403).json({ error: "Esa regional no es de las suyas" });
   const s = await prisma.solicitudCelular.create({ data: { ...datos, creadoPorId: u.sub }, include: INCLUIR });
   res.status(201).json(presentar(s, u));
@@ -259,7 +378,7 @@ router.put("/:id", async (req, res) => {
   const s = await buscar(u, Number(req.params.id));
   if (!s || s.creadoPorId !== u.sub) return res.status(404).json({ error: "Solicitud no encontrada" });
   if (!["borrador", "denegada"].includes(s.estado)) return res.status(400).json({ error: "La solicitud ya fue enviada y no se puede cambiar" });
-  const datos = datosDelFormulario(req.body || {});
+  const datos = await conCargo(datosDelFormulario(req.body || {}));
   if (!(await regionalPermitida(u, datos.regionalId))) return res.status(403).json({ error: "Esa regional no es de las suyas" });
   const nueva = await prisma.solicitudCelular.update({ where: { id: s.id }, data: datos, include: INCLUIR });
   res.json(presentar(nueva, u));
@@ -324,6 +443,7 @@ router.post("/:id/aprobar", async (req, res) => {
   if (s.estado !== "enviada") return res.status(400).json({ error: "Solo se aprueban las solicitudes enviadas" });
   const pendientes = verificacionesDe(s.tipo).filter((v) => !(s.verificacion || {})[v.clave]);
   if (pendientes.length) return res.status(400).json({ error: `Falta revisar: ${pendientes.map((v) => v.texto).join(", ")}` });
+  if (!s.cargoId) return res.status(400).json({ error: `El cargo "${s.cargo}" es nuevo: créalo en Cargos y gamas antes de aprobar` });
   const nueva = await prisma.solicitudCelular.update({
     where: { id: s.id }, data: { estado: "aprobada", revisadaPorId: req.usuario.sub, revisadaEn: new Date() }, include: INCLUIR,
   });
@@ -414,12 +534,20 @@ router.put("/:id/alistar", async (req, res) => {
   const serial = normalizar(b.serial).replace(/ /g, "");
   const imei = String(b.imei ?? "").replace(/\s/g, "");
   const finGarantia = leerFecha(b.finGarantia);
-  if (!modelo) return res.status(400).json({ error: "Escribe el modelo del celular" });
+  if (!modelo) return res.status(400).json({ error: "Elige el modelo del celular" });
   if (!serial) return res.status(400).json({ error: "Escribe el serial del celular" });
   if (serial.length > 40) return res.status(400).json({ error: "El serial es demasiado largo" });
   if (!/^\d{15}$/.test(imei)) return res.status(400).json({ error: "El IMEI debe tener 15 dígitos" });
   if (!finGarantia) return res.status(400).json({ error: "Escribe la fecha de fin de garantía" });
   if (finGarantia < hoyColombia()) return res.status(400).json({ error: "La garantía ya terminó: revisa la fecha" });
+
+  // El modelo debe ser de la gama del cargo
+  const tipo = await tipoCelular(prisma);
+  const delCatalogo = tipo ? await prisma.modeloEquipo.findFirst({ where: { tipoId: tipo.id, modelo, gama: { not: null } }, select: { gama: true } }) : null;
+  if (!delCatalogo) return res.status(400).json({ error: "Elige un modelo de la lista" });
+  if (s.cargoEmpresa && delCatalogo.gama !== s.cargoEmpresa.gama) {
+    return res.status(400).json({ error: `Ese modelo no es de gama ${GAMAS[s.cargoEmpresa.gama].toLowerCase()}, la del cargo ${s.cargo}` });
+  }
 
   // El serial y el IMEI no pueden ser de un activo, de otro despacho en camino ni de otro celular alistado
   const otroItem = s.despachoItemId ? { NOT: { id: s.despachoItemId } } : {};

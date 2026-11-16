@@ -21,6 +21,7 @@ import ConsultaTiendas from "./pages/ConsultaTiendas.jsx";
 import FichaTienda from "./pages/FichaTienda.jsx";
 import MiEquipo from "./pages/MiEquipo.jsx";
 import Invitados from "./pages/Invitados.jsx";
+import Cargos from "./pages/Cargos.jsx";
 import Celulares from "./pages/Celulares.jsx";
 import SolicitudCelular from "./pages/SolicitudCelular.jsx";
 import RevisionCelulares from "./pages/RevisionCelulares.jsx";
@@ -85,6 +86,7 @@ export default function App() {
       <Route path="/consulta-tiendas/:id" element={<Protegida><FichaTienda /></Protegida>} />
       <Route path="/equipo" element={<Protegida><MiEquipo /></Protegida>} />
       <Route path="/invitados" element={<Protegida><Invitados /></Protegida>} />
+      <Route path="/cargos" element={<Protegida><Cargos /></Protegida>} />
 
       {/* Cualquier otra dirección lleva al inicio */}
       <Route path="*" element={<Navigate to="/" replace />} />

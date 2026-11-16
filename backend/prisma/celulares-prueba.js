@@ -1,20 +1,21 @@
 // Crea solicitudes de celulares ficticias para probar la revisión, el lote y el despacho.
 // Uso (en backend):  node prisma/celulares-prueba.js
 //
-// - Usa el equipo de prueba del paso 37 (ejecuta antes npm run usuarios-prueba).
+// - Usa el equipo de prueba del paso 37 (ejecuta antes npm run usuarios-prueba)
+//   y los cargos y modelos del paso 53 (ejecuta antes node prisma/cargos-y-gamas.js).
 // - 7 solicitudes llegan "enviadas el viernes pasado", antes del cierre: entran al lote de hoy.
 // - 1 llega hoy, después del cierre: sale en "Próximo lunes".
 // - Todos los datos son inventados y aleatorios; los tickets empiezan por PRB-.
 // - Si lo ejecutas otra vez, primero borra las solicitudes PRB- anteriores (y sus lotes y despachos sin recibir).
+// - Una trae un cargo nuevo, que no está en la lista: para aprobarla, primero creas el cargo.
 // - Al final muestra los datos ficticios de cada celular nuevo para que Colaboración TI los aliste.
 import "dotenv/config";
 import { prisma } from "../src/lib/prisma.js";
-import { soportesDe, faltantes, inicioSemana } from "../src/lib/celulares.js";
+import { soportesDe, faltantes, inicioSemana, gamaSugerida } from "../src/lib/celulares.js";
 
 const DOMINIO = "superm.example";
 const NOMBRES = ["valentina", "santiago", "mariana", "sebastian", "camila", "andres", "daniela", "felipe", "laura", "mateo", "paula", "julian", "sara", "nicolas", "manuela", "tomas"];
 const APELLIDOS = ["rios", "gomez", "mejia", "castano", "osorio", "henao", "lopez", "zapata", "arango", "vargas", "restrepo", "cardona", "munoz", "salazar"];
-const MODELOS = ["GALAXY A16", "GALAXY A26", "MOTO G35", "REDMI NOTE 14"];
 
 const azar = (lista) => lista[Math.floor(Math.random() * lista.length)];
 const digitos = (n) => Array.from({ length: n }, (_, i) => (i === 0 ? 1 + Math.floor(Math.random() * 9) : Math.floor(Math.random() * 10))).join("");
@@ -29,11 +30,12 @@ const fechaIso = (d) => d.toISOString().slice(0, 10);
 const SOLICITUDES = [
   { quien: "coordinador2", regional: "VAL", tipo: "ingreso", cargo: "Analista de seguridad", sim: "nueva" },
   { quien: "analista1.val", regional: "VAL", tipo: "reemplazo", cargo: "Jefe de tienda", conserva: true, diagnostico: "Operativo o funcional" },
-  { quien: "coordinador2", regional: "VAL", tipo: "hurto_perdida", cargo: "Coordinadora de tienda", diagnostico: "Reporte de hurto" },
-  { quien: "analista1.eje", regional: "EJE", tipo: "renovacion", cargo: "Auxiliar administrativa", garantia: false, sim: "reposicion", diagnostico: "No carga" },
+  { quien: "coordinador2", regional: "VAL", tipo: "hurto_perdida", cargo: "Supervisor de seguridad", diagnostico: "Reporte de hurto" },
+  { quien: "analista1.eje", regional: "EJE", tipo: "renovacion", cargo: "Asistente de ventas", garantia: false, sim: "reposicion", diagnostico: "No carga" },
   { quien: "analista1.eje", regional: "EJE", tipo: "ingreso", cargo: "Jefe de despachos", area: "Despachos" },
-  { quien: "coordinador1", regional: "ATN", tipo: "encargo_ascenso", cargo: "Jefe de zona (E)" },
-  { quien: "analista1.atn", regional: "ATN", tipo: "cambio_jd", cargo: "Analista de inventarios" },
+  { quien: "coordinador1", regional: "ATN", tipo: "encargo_ascenso", cargo: "Gerente regional" },
+  // Cargo nuevo: el regional no lo encontró en la lista y lo escribió
+  { quien: "analista1.atn", regional: "ATN", tipo: "cambio_jd", cargo: "Analista de prevención de pérdidas", nuevo: true },
   // Esta llega hoy, después del cierre: va para el lote del próximo lunes
   { quien: "analista1.atn", regional: "ATN", tipo: "ingreso", cargo: "Auxiliar de bodega", hoy: true },
 ];
@@ -82,6 +84,15 @@ async function main() {
     process.exit(1);
   }
 
+  const cargos = await prisma.cargoEmpresa.findMany({ select: { id: true, nombre: true, gama: true } });
+  const cargo = new Map(cargos.map((c) => [c.nombre, c]));
+  const faltaCargo = SOLICITUDES.find((s) => !s.nuevo && !cargo.has(s.cargo));
+  if (faltaCargo) {
+    console.error(`No está el cargo "${faltaCargo.cargo}". Ejecuta primero: node prisma/cargos-y-gamas.js`);
+    process.exit(1);
+  }
+  const modelos = await prisma.modeloEquipo.findMany({ where: { gama: { not: null } }, select: { modelo: true, gama: true } });
+
   const borradas = await borrarAnteriores();
   if (borradas) console.log(`Borré ${borradas} solicitudes de prueba anteriores (PRB-).`);
 
@@ -99,6 +110,8 @@ async function main() {
       esCelularArea: Boolean(p.area),
       areaNombre: p.area ?? null,
       cargo: p.cargo,
+      cargoId: p.nuevo ? null : cargo.get(p.cargo).id,
+      cargoNuevo: Boolean(p.nuevo),
       ticket: ticket(),
       tipo: p.tipo,
       activaSim: Boolean(p.sim),
@@ -123,16 +136,22 @@ async function main() {
   console.log(`\nListo: ${creadas.length} solicitudes de prueba enviadas.`);
   console.log("  7 del viernes pasado (entran al lote de hoy) y 1 de hoy (sale en Próximo lunes).\n");
   console.log("Para probar:");
-  console.log("  1. Con tu usuario: Revisión de celulares → marca los checks, aprueba y arma el lote.");
+  console.log("  1. Con tu usuario: Administración → Cargos y gamas → crea \"Analista de prevención de pérdidas\" (está en Por crear).");
+  console.log("     Luego Revisión de celulares → marca los checks, aprueba y arma el lote.");
   console.log("  2. Con colaboracion1@superm.example: Lotes de celulares → abre el lote y usa estos datos:\n");
 
   // Datos ficticios del celular nuevo de cada una, y una guía por regional
   const hoy = new Date();
   const garantia = fechaIso(new Date(hoy.getFullYear() + 1, hoy.getMonth(), hoy.getDate()));
-  const filas = creadas.filter((c) => !c.p.hoy).map((c) => ({
-    Regional: c.p.regional, Ticket: c.ticket, Usuario: c.usuarioCorreo,
-    Modelo: azar(MODELOS), Serial: serial(), IMEI: `35${digitos(13)}`, "Fin de garantía": garantia,
-  }));
+  // El modelo es el de la gama del cargo (la del cargo nuevo es la que sugiere ITOM; puedes cambiarla al crearlo)
+  const filas = creadas.filter((c) => !c.p.hoy).map((c) => {
+    const gama = cargo.get(c.cargo)?.gama ?? gamaSugerida(c.cargo);
+    return {
+      Regional: c.p.regional, Ticket: c.ticket, Cargo: c.cargo,
+      Modelo: modelos.find((m) => m.gama === gama)?.modelo ?? "(sin modelo de esa gama)",
+      Serial: serial(), IMEI: `35${digitos(13)}`, "Fin de garantía": garantia,
+    };
+  });
   console.table(filas);
   const guias = Object.fromEntries([...new Set(filas.map((f) => f.Regional))].map((r) => [r, `GU-${digitos(7)}`]));
   console.log("Guías:", Object.entries(guias).map(([r, g]) => `${r} ${g}`).join(" · "));

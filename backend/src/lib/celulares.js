@@ -73,6 +73,28 @@ export function verificacionesDe(tipo) {
   return claves.map((clave) => ({ clave, texto: clave === "solicitud" && deUsuario ? "Solicitud de usuario" : V[clave] }));
 }
 
+// Gama del celular según el nivel del cargo (matriz de asignación de gamas por perfil)
+export const GAMAS = { premium: "Premium", alta: "Alta", media_alta: "Media alta", media: "Media", baja: "Baja" };
+
+// Gama que sugiere ITOM por cómo empieza el cargo. El orden importa: "Gerente de categoría" va antes que "Gerente".
+// Lo que no empieza por ninguno (Analista, Asistente, Auxiliar, Técnico, Conductor, tienda...) es gama baja.
+const GAMA_POR_CARGO = [
+  ["premium", ["PRESIDENTE", "VICEPRESIDENTE", "CHIEF", "COMEX"]],
+  ["alta", ["DIRECTOR", "GERENTE DE CATEGORIA", "GESTOR DE CONTENIDO"]],
+  ["media_alta", ["GERENTE", "SUBGERENTE"]],
+  ["media", [
+    "ARQUITECTO", "COORDINADOR", "AUDITOR", "BUSINESS PARTNER", "OFICIAL DE CUMPLIMIENTO", "COMMUNITY MANAGER",
+    "CONSEJERO", "DBA", "ESPECIALISTA", "GESTOR", "JEFE", "LIDER", "RADICADOR", "SUPERVISOR",
+  ]],
+];
+export function gamaSugerida(cargo) {
+  const t = String(cargo ?? "").normalize("NFD").replace(/\p{Diacritic}/gu, "").toUpperCase().replace(/\s+/g, " ").trim();
+  for (const [gama, inicios] of GAMA_POR_CARGO) {
+    if (inicios.some((i) => t === i || t.startsWith(`${i} `))) return gama;
+  }
+  return "baja";
+}
+
 export const MOTIVOS_DENEGACION = [
   "Correo no activo en DA",
   "Faltan soportes en el ticket",

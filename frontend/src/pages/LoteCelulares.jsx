@@ -74,6 +74,7 @@ export default function LoteCelulares() {
         { titulo: "Usuario", ancho: 32, valor: (s) => s.usuarioCorreo },
         { titulo: "Celular de área", ancho: 18, valor: (s) => (s.esCelularArea ? s.areaNombre : "") },
         { titulo: "Cargo", ancho: 26, valor: (s) => s.cargo },
+        { titulo: "Gama", ancho: 12, valor: (s) => s.gamaTexto },
         { titulo: "Tipo", ancho: 22, valor: (s) => s.tipoTexto },
         { titulo: "Ticket", ancho: 14, valor: (s) => s.ticket },
         { titulo: "Activación SIM", ancho: 14, valor: (s) => (s.activaSim ? s.activacionTexto : "No") },
@@ -214,7 +215,7 @@ export default function LoteCelulares() {
 
       {abierta && (
         <PanelSolicitud
-          key={abierta.id} s={abierta} editable={esColaboracion} motivos={motivos} modelos={lote.modelos ?? []}
+          key={abierta.id} s={abierta} editable={esColaboracion} motivos={motivos} modelos={lote.modelos ?? []} gamas={lote.gamas ?? {}}
           onCambio={reemplazar} onCerrar={() => setAbiertaId(null)}
           onSiguiente={siguiente ? () => setAbiertaId(siguiente.id) : null}
         />
@@ -239,8 +240,14 @@ function EstadoLote({ s }) {
 }
 
 // Panel de una solicitud: sus datos, los soportes y el celular nuevo
-function PanelSolicitud({ s, editable, motivos, modelos, onCambio, onCerrar, onSiguiente }) {
-  const [form, setForm] = useState(datosCelular(s));
+function PanelSolicitud({ s, editable, motivos, modelos, gamas, onCambio, onCerrar, onSiguiente }) {
+  // Los modelos de la gama del cargo. Si solo hay uno, ya queda elegido.
+  const deLaGama = s.gama ? modelos.filter((m) => m.gama === s.gama) : modelos;
+  const [form, setForm] = useState(() => {
+    const d = datosCelular(s);
+    if (!d.modelo && deLaGama.length === 1) d.modelo = deLaGama[0].modelo;
+    return d;
+  });
   const [rechazo, setRechazo] = useState(null); // { motivo, comentario }
   const [error, setError] = useState("");
   const [guardado, setGuardado] = useState(false);
@@ -304,6 +311,7 @@ function PanelSolicitud({ s, editable, motivos, modelos, onCambio, onCerrar, onS
             <h3>Solicitud</h3>
             <dl className="datos-panel">
               <dt>Tipo</dt><dd>{s.tipoTexto}{s.deuda ? " · Deuda" : ""}</dd>
+              <dt>Gama</dt><dd>{s.gamaTexto ?? "Sin gama: el cargo no está en la lista"}</dd>
               <dt>Ticket</dt><dd className="mono">{s.ticket}</dd>
               <dt>Enviada</dt><dd>{fecha(s.fechaEnvio)} por {s.creadoPor?.nombre}</dd>
               <dt>SIM</dt>
@@ -346,8 +354,12 @@ function PanelSolicitud({ s, editable, motivos, modelos, onCambio, onCerrar, onS
             {puedeAlistar ? (
               <form className="form-celular" onSubmit={alistar}>
                 <label>Modelo
-                  <input value={form.modelo} onChange={cambiar("modelo")} list="modelos-celular" maxLength={60} required />
-                  <datalist id="modelos-celular">{modelos.map((m) => <option key={m} value={m} />)}</datalist>
+                  <select value={form.modelo} onChange={cambiar("modelo")} required>
+                    <option value="">{deLaGama.length ? "Elige el modelo" : "No hay modelos de esta gama"}</option>
+                    {deLaGama.map((m) => (
+                      <option key={m.modelo} value={m.modelo}>{m.modelo}{s.gama ? "" : ` (${gamas[m.gama]})`}</option>
+                    ))}
+                  </select>
                 </label>
                 <label>Serial<input value={form.serial} onChange={cambiar("serial")} maxLength={40} required /></label>
                 <label>IMEI

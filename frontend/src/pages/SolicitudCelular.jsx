@@ -8,7 +8,7 @@ import BotonIcono from "../components/BotonIcono.jsx";
 import { EstadoCelular, PASOS, ESTADOS, fecha, fechaHora } from "../lib/celulares.jsx";
 
 const VACIO = {
-  regionalId: "", usuarioCorreo: "", esCelularArea: false, areaNombre: "", cargo: "", ticket: "",
+  regionalId: "", usuarioCorreo: "", esCelularArea: false, areaNombre: "", cargoId: "", cargoNuevo: false, cargo: "", ticket: "",
   tipo: "", deuda: false, activaSim: false, tipoActivacion: "", cedula: "", iccid: "",
   garantiaVigente: null, anteriorConservaEquipo: false, modeloAnterior: "", serialAnterior: "", imeiAnterior: "",
   responsableAnterior: "", diagnostico: "", observaciones: "", soportes: [],
@@ -74,6 +74,7 @@ export default function SolicitudCelular() {
   const datosParaEnviar = () => ({
     ...f,
     regionalId: f.regionalId ? Number(f.regionalId) : null,
+    cargoId: f.cargoId ? Number(f.cargoId) : null,
     tipo: f.tipo || null,
     tipoActivacion: f.tipoActivacion || null,
   });
@@ -186,9 +187,7 @@ export default function SolicitudCelular() {
                 <label>Usuario
                   <input type="email" placeholder="correo@empresa.com" {...texto("usuarioCorreo")} onBlur={() => revisarHistorial()} />
                 </label>
-                <label>Cargo
-                  <input {...texto("cargo")} />
-                </label>
+                <BuscadorCargo cargos={cat.cargos} f={f} setF={setF} editable={editable} />
                 <label>Ticket de Aranda
                   <input {...texto("ticket")} />
                 </label>
@@ -358,6 +357,73 @@ export default function SolicitudCelular() {
   );
 }
 
+// Cargo: se escribe y salen los de la lista que coinciden, como en los buscadores de ITOM.
+// Si no está, se pide como cargo nuevo y la gestora lo crea al revisar.
+const plano = (x) => String(x ?? "").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+function BuscadorCargo({ cargos, f, setF, editable }) {
+  const [texto, setTexto] = useState("");
+  const [abierto, setAbierto] = useState(false);
+  const elegir = (datos) => { setF((x) => ({ ...x, ...datos })); setTexto(""); setAbierto(false); };
+
+  // Ya elegido (de la lista o nuevo): se muestra con "Cambiar"
+  if (f.cargoId || f.cargoNuevo || !editable) {
+    const porCrear = f.cargoNuevo || (!f.cargoId && f.cargo);
+    return (
+      <div className="cargo-celular">
+        <span className="etiqueta-campo">Cargo</span>
+        <p className="elegida">
+          <span>{f.cargo || "—"}{porCrear && <span className="suave bloque">Cargo nuevo: la gestora lo crea al revisar</span>}</span>
+          {editable && (
+            <button type="button" className="enlace" onClick={() => elegir({ cargoId: "", cargoNuevo: false, cargo: "" })}>Cambiar</button>
+          )}
+        </p>
+      </div>
+    );
+  }
+
+  const palabras = plano(texto).split(/\s+/).filter(Boolean);
+  const coinciden = palabras.length
+    ? cargos.filter((c) => palabras.every((p) => plano(`${c.nombre} ${c.area}`).includes(p))).slice(0, 12)
+    : [];
+  const exacto = cargos.find((c) => plano(c.nombre) === plano(texto.trim()));
+  const limpio = texto.trim().replace(/\s+/g, " ");
+  const nuevo = limpio.charAt(0).toUpperCase() + limpio.slice(1); // "analista de riesgos" → "Analista de riesgos"
+
+  return (
+    <div className="cargo-celular">
+      <label>Cargo
+        <input value={texto} disabled={!editable} placeholder="Escribe el cargo" maxLength={80}
+          onChange={(e) => { setTexto(e.target.value); setAbierto(true); }}
+          onFocus={() => setAbierto(true)} onBlur={() => setAbierto(false)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && coinciden[0]) { e.preventDefault(); elegir({ cargoId: coinciden[0].id, cargoNuevo: false, cargo: coinciden[0].nombre }); }
+            if (e.key === "Escape") setAbierto(false);
+          }} />
+      </label>
+      {abierto && nuevo.length >= 2 && (
+        // onMouseDown evita que el campo pierda el foco antes del clic
+        <ul className="sugerencias" onMouseDown={(e) => e.preventDefault()}>
+          {coinciden.map((c) => (
+            <li key={c.id}>
+              <button type="button" onClick={() => elegir({ cargoId: c.id, cargoNuevo: false, cargo: c.nombre })}>
+                {c.nombre} <span className="suave">· {c.area}</span>
+              </button>
+            </li>
+          ))}
+          {coinciden.length === 0 && <li className="suave">No está en la lista</li>}
+          {!exacto && (
+            <li>
+              <button type="button" className="pedir-nuevo" onClick={() => elegir({ cargoId: "", cargoNuevo: true, cargo: nuevo })}>
+                Pedir "{nuevo}" como cargo nuevo
+              </button>
+            </li>
+          )}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 // Lo mismo que revisa el servidor, para avisar mientras se llena
 function faltantesLocales(f, soportes, conAnterior) {
   const correo = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -366,7 +432,7 @@ function faltantesLocales(f, soportes, conAnterior) {
   if (!f.regionalId) r.push("regional");
   if (!correo.test(f.usuarioCorreo || "")) r.push("usuario");
   if (f.esCelularArea && v(f.areaNombre)) r.push("área");
-  if (v(f.cargo)) r.push("cargo");
+  if (f.cargoNuevo ? v(f.cargo) : !f.cargoId) r.push("cargo");
   if (v(f.ticket)) r.push("ticket");
   if (!f.tipo) r.push("tipo de solicitud");
   if (f.activaSim) {

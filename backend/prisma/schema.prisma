@@ -194,6 +194,7 @@ model ModeloEquipo {
   modelo        String         @db.VarChar(60)
   descripcion   String?        @db.VarChar(120)
   inalambrico   Boolean        @default(false)
+  gama          GamaCelular? // solo celulares: a qué gama de cargos se le entrega
   tipo          TipoEquipo     @relation(fields: [tipoId], references: [id])
   activos       Activo[]
   itemsDespacho DespachoItem[]
@@ -561,6 +562,29 @@ model UbicacionPorConfirmar {
 }
 
 // ---------- Solicitud de celulares ----------
+// Gama del celular según el nivel del cargo (matriz de asignación de gamas)
+enum GamaCelular {
+  premium
+  alta
+  media_alta
+  media
+  baja
+}
+
+// Cargos de la compañía para la solicitud de celulares, agrupados por área.
+// La gama dice qué modelos de celular le corresponden.
+model CargoEmpresa {
+  id          Int                @id @default(autoincrement())
+  nombre      String             @unique @db.VarChar(80)
+  area        String             @db.VarChar(60)
+  gama        GamaCelular
+  creadoEn    DateTime           @default(now()) @map("creado_en")
+  solicitudes SolicitudCelular[]
+
+  @@index([area])
+  @@map("cargo_empresa")
+}
+
 enum TipoSolicitudCelular {
   ingreso
   reemplazo
@@ -592,7 +616,9 @@ model SolicitudCelular {
   usuarioCorreo          String?                @map("usuario_correo") @db.VarChar(120)
   esCelularArea          Boolean                @default(false) @map("es_celular_area") // segundo celular, del área
   areaNombre             String?                @map("area_nombre") @db.VarChar(80)
-  cargo                  String?                @db.VarChar(80)
+  cargo                  String?                @db.VarChar(80) // nombre del cargo (de la lista o escrito a mano si es nuevo)
+  cargoId                Int?                   @map("cargo_id") // el cargo de la lista; vacío mientras sea un cargo nuevo
+  cargoNuevo             Boolean                @default(false) @map("cargo_nuevo") // el regional no lo encontró en la lista
   ticket                 String?                @db.VarChar(30)
   tipo                   TipoSolicitudCelular?
   deuda                  Boolean                @default(false) // ingreso de hace más de 3 meses sin celular
@@ -632,6 +658,7 @@ model SolicitudCelular {
   revisadaPor            Usuario?               @relation("solicitudCelularRevisor", fields: [revisadaPorId], references: [id])
   lote                   LoteCelulares?         @relation(fields: [loteId], references: [id])
   despachoItem           DespachoItem?          @relation(fields: [despachoItemId], references: [id])
+  cargoEmpresa           CargoEmpresa?          @relation(fields: [cargoId], references: [id])
 
   @@index([usuarioCorreo])
   @@index([estado])

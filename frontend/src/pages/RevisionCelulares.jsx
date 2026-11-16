@@ -102,6 +102,7 @@ export default function RevisionCelulares() {
   const conEstado = ["denegada", "siguiente"].includes(pestana);
   const cuenta = (clave) => datos.solicitudes.filter(filtroDe(clave)).length;
   const aprobadas = cuenta("aprobada"); // solo las de este lunes entran al lote
+  const cargosNuevos = datos.solicitudes.filter((s) => s.estado === "enviada" && s.cargoPorCrear).length;
   // Solo se muestran las columnas de revisión que usa alguna solicitud de la vista
   const columnas = COLUMNAS.filter((c) => lista.some((s) => s.verificacionesLista.some((v) => v.clave === c.clave)));
 
@@ -132,6 +133,12 @@ export default function RevisionCelulares() {
         </div>
 
         {aviso && <p className="aviso-ok">{aviso}</p>}
+        {cargosNuevos > 0 && (
+          <p className="aviso-cargos">
+            {cargosNuevos === 1 ? "1 solicitud trae un cargo nuevo" : `${cargosNuevos} solicitudes traen un cargo nuevo`}. Créalo en{" "}
+            <Link to="/cargos">Cargos y gamas</Link> para poder aprobar.
+          </p>
+        )}
         {error && <p className="error">{error}</p>}
 
         <div className="pestanas">
@@ -173,7 +180,10 @@ export default function RevisionCelulares() {
                       <tr>
                         <td>
                           <Link to={`/celulares/${s.id}`} className="enlace-usuario">{s.usuarioCorreo}</Link>
-                          <span className="suave bloque">{s.regional?.abreviacion} · {s.esCelularArea ? `Área ${s.areaNombre}` : s.cargo}</span>
+                          <span className="suave bloque">
+                            {s.regional?.abreviacion} · {s.esCelularArea ? `Área ${s.areaNombre}` : s.cargo}
+                            {s.cargoPorCrear && <Link to="/cargos" className="cargo-nuevo" title={`Cargo nuevo: ${s.cargo}. Créalo para poder aprobar.`}>Cargo nuevo</Link>}
+                          </span>
                         </td>
                         <td>{s.tipoTexto}{s.deuda && <span className="suave bloque">Deuda</span>}</td>
                         <td className="mono">{s.ticket}</td>
@@ -203,8 +213,9 @@ export default function RevisionCelulares() {
                           <div className="acciones-fila">
                             {s.estado === "enviada" && (
                               <>
-                                <BotonIcono icono="aprobar" texto={completa ? "Aprobar" : "Aprobar: marca primero las revisiones"}
-                                  disabled={!completa || ocupado} onClick={() => aprobar(s)} />
+                                <BotonIcono icono="aprobar"
+                                  texto={s.cargoPorCrear ? "Aprobar: primero crea el cargo en Cargos y gamas" : completa ? "Aprobar" : "Aprobar: marca primero las revisiones"}
+                                  disabled={!completa || s.cargoPorCrear || ocupado} onClick={() => aprobar(s)} />
                                 <BotonIcono icono="denegar" texto="Denegar" peligro
                                   onClick={() => setDenegando({ id: s.id, motivo: "", comentario: "" })} />
                               </>
