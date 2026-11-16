@@ -1,7 +1,8 @@
 import { Link, useLocation } from "react-router-dom";
 import { useSesion } from "../sesion.jsx";
 import { modulosPara, listo } from "../menu.js";
-import cabeza from "../assets/tommy-encabezado.png";
+import tommyDerecha from "../assets/tommy-derecha.png";
+import tommyLadeada from "../assets/tommy-ladeada.png";
 import logo from "../assets/itom-logo.png";
 import Campana from "./Campana.jsx";
 
@@ -17,7 +18,11 @@ export default function Encabezado() {
   return (
     <header className="encabezado">
       <Link to="/" className="marca" title="Inicio">
-        <img src={cabeza} alt="" />
+        {/* Tommy: al pasar el mouse ladea la cabeza un momento y vuelve */}
+        <span className="tommy" aria-hidden="true">
+          <img src={tommyDerecha} alt="" className="tommy-derecha" />
+          <img src={tommyLadeada} alt="" className="tommy-ladeada" />
+        </span>
         <img src={logo} alt="ITOM" className="logo-itom" />
       </Link>
 

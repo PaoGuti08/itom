@@ -600,3 +600,20 @@ button.enlace.grupo-boton { display: flex; align-items: center; gap: 8px; width:
 button.enlace.grupo-boton:hover { background: #eaeef5; }
 .grupo-flecha { width: 12px; color: var(--suave); }
 .grupo-cuenta { font-weight: 400; color: var(--suave); }
+
+/* Paso 40: Tommy ladea la cabeza al pasar el mouse */
+.marca .tommy { position: relative; display: block; width: 36px; height: 28px; }
+.marca .tommy img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.marca .tommy-ladeada { opacity: 0; }
+.marca:hover .tommy-derecha { animation: tommy-sale 1.4s ease-in-out; }
+.marca:hover .tommy-ladeada { animation: tommy-ladea 1.4s ease-in-out; }
+@keyframes tommy-sale { 0%, 100% { opacity: 1; } 20%, 70% { opacity: 0; } }
+@keyframes tommy-ladea {
+  0% { opacity: 0; transform: rotate(-10deg); }
+  20% { opacity: 1; transform: rotate(4deg); }
+  35%, 70% { opacity: 1; transform: rotate(0); }
+  100% { opacity: 0; transform: rotate(-6deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .marca:hover .tommy-derecha, .marca:hover .tommy-ladeada { animation: none; }
+}
