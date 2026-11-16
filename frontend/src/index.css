@@ -687,3 +687,134 @@ form.novedad-fila .error { grid-column: 1 / -1; margin: 0; }
 /* El botón de la sección no deja un recuadro oscuro: con el teclado se marca la fila entera */
 .tabla.una-linea button.enlace.grupo-boton:focus-visible { outline: none; }
 .tabla.una-linea tr.grupo:has(.grupo-boton:focus-visible) td { background: #eaeef5; }
+
+/* ---------- Paso 46: solicitud de celulares ---------- */
+.estado-cel-borrador { background: #eef0f3; color: #4a5568; }
+.estado-cel-enviada { background: #e8edf5; color: #34465f; }
+.estado-cel-aprobada { background: #e6f0fa; color: #1f5a8f; }
+.estado-cel-denegada { background: #f7e3e3; color: #9b2c2c; }
+.estado-cel-en_lote { background: #efeaf7; color: #5b3f8c; }
+.estado-cel-despachada { background: #e3f1e8; color: #1d6b40; }
+
+.aviso-cierre { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: 0.88rem; color: var(--suave); }
+.aviso-cierre b { color: var(--texto); }
+
+.barra-celulares { align-items: center; }
+.barra-celulares .pestanas { margin: 0; }
+
+/* Formulario a la izquierda, Tommy a la derecha */
+.contenido.contenido-celular { max-width: 1240px; }
+.solicitud-celular { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }
+.solicitud-celular .formulario { max-width: none; padding: 24px 28px; }
+.solicitud-celular textarea {
+  display: block; width: 100%; margin-top: 6px; padding: 10px 12px; resize: vertical;
+  font: inherit; font-weight: 400; border: 1px solid var(--borde); border-radius: 8px;
+}
+.solicitud-celular textarea:focus { outline: none; border-color: var(--azul); box-shadow: 0 0 0 3px rgba(17, 43, 96, 0.15); }
+.solicitud-celular input:disabled, .solicitud-celular select:disabled, .solicitud-celular textarea:disabled {
+  background: #f7f8fa; color: var(--texto); cursor: default;
+}
+.campo-area { max-width: 320px; }
+.campo-diagnostico { max-width: 420px; }
+
+.etiqueta-grupo { font-size: 0.9rem; font-weight: 600; margin: 0 0 8px; }
+
+/* Opciones en "chips": una sola elegida */
+.chips-opcion { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+button.chip-opcion {
+  background: #fff; color: var(--texto); border: 1px solid var(--borde);
+  padding: 7px 14px; border-radius: 999px; font-weight: 500; font-size: 0.88rem;
+  transition: background 0.15s, border-color 0.15s;
+}
+button.chip-opcion:hover:not(:disabled) { background: #f0f3f8; border-color: #b8c2d3; }
+button.chip-opcion.elegido, button.chip-opcion.elegido:hover:not(:disabled) { background: #eef2fa; border-color: var(--azul); color: var(--azul); font-weight: 600; }
+button.chip-opcion:disabled { cursor: default; opacity: 1; }
+button.chip-opcion:disabled:not(.elegido) { color: var(--suave); }
+
+/* Interruptor (switch) */
+label.interruptor { display: flex; align-items: center; gap: 10px; font-weight: 500; cursor: pointer; }
+label.interruptor input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.interruptor .riel { position: relative; flex: none; width: 36px; height: 20px; border-radius: 999px; background: #cdd3dd; transition: background 0.15s; }
+.interruptor .riel::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); transition: transform 0.15s;
+}
+.interruptor input:checked + .riel { background: var(--azul); }
+.interruptor input:checked + .riel::after { transform: translateX(16px); }
+.interruptor input:focus-visible + .riel { box-shadow: 0 0 0 3px rgba(17, 43, 96, 0.2); }
+.interruptor input:disabled + .riel { opacity: 0.6; }
+
+.nota-sim { font-size: 0.85rem; color: #8a5a00; background: #fbf5e6; border-radius: 8px; padding: 8px 12px; margin: 0 0 14px; }
+
+/* Alerta de solicitud anterior para el mismo usuario o área */
+.aviso-historial { border: 1px solid #ecd9a8; background: #fdf8ec; border-radius: 10px; padding: 10px 14px; margin: 0 0 16px; font-size: 0.88rem; }
+.aviso-historial p { margin: 0; }
+.aviso-historial.visto { border-color: var(--borde); background: #f7f8fa; color: var(--suave); }
+.acciones-fila { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+a.boton-suave { color: var(--azul); font-weight: 600; text-decoration: none; padding: 6px 4px; }
+a.boton-suave:hover { text-decoration: underline; }
+
+.aviso-denegada { background: #fbeeee; color: #8b2a2a; padding: 10px 14px; border-radius: 8px; margin: 0 0 16px; }
+
+.solicitud-celular .acciones-formulario { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 4px; }
+.solicitud-celular .acciones-formulario .peligro { margin-left: auto; }
+button.enlace.peligro { color: var(--error); }
+.solicitud-celular .acciones-formulario .suave { margin: 0; font-size: 0.85rem; }
+.pie-solicitud { font-size: 0.85rem; color: var(--suave); margin: 16px 0 0; }
+.faltan { font-size: 0.82rem; color: var(--suave); margin: 10px 0 0; }
+
+/* Línea de tiempo */
+.linea-tiempo { display: flex; list-style: none; margin: 0 0 18px; padding: 0; counter-reset: paso; }
+.linea-tiempo li {
+  position: relative; flex: 1; padding-top: 22px; font-size: 0.8rem; color: var(--suave); text-align: center;
+}
+.linea-tiempo li::before {
+  content: ""; position: absolute; top: 4px; left: 50%; width: 12px; height: 12px; margin-left: -6px;
+  border-radius: 50%; background: #fff; border: 2px solid #cdd3dd; z-index: 1;
+}
+.linea-tiempo li + li::after { content: ""; position: absolute; top: 10px; right: 50%; width: 100%; height: 2px; background: #cdd3dd; }
+.linea-tiempo li.hecho::before { background: var(--azul); border-color: var(--azul); }
+.linea-tiempo li.hecho + li::after, .linea-tiempo li.hecho::after { background: var(--azul); }
+.linea-tiempo li.actual { color: var(--azul); font-weight: 600; }
+.linea-tiempo li.actual::before { border-color: var(--azul); box-shadow: 0 0 0 4px rgba(17, 43, 96, 0.12); }
+.linea-tiempo li.denegado { color: var(--error); font-weight: 600; }
+.linea-tiempo li.denegado::before { border-color: var(--error); background: #fbeeee; }
+
+/* Tommy con los soportes del ticket */
+.tommy-soportes {
+  position: sticky; top: 16px; background: var(--tarjeta); border: 1px solid var(--borde); border-radius: 14px;
+  padding: 18px; box-shadow: 0 2px 10px rgba(17, 43, 96, 0.06); transition: border-color 0.3s;
+}
+.tommy-soportes.completo { border-color: #a9d4b9; }
+.tommy-cabeza { display: flex; gap: 10px; align-items: flex-start; }
+.tommy-cabeza img { flex: none; }
+.tommy-globo {
+  position: relative; margin: 0; padding: 9px 12px; background: #f0f3f8; border-radius: 12px; font-size: 0.86rem; line-height: 1.4;
+}
+.tommy-globo::before {
+  content: ""; position: absolute; left: -6px; top: 16px; border: 6px solid transparent; border-left: 0; border-right-color: #f0f3f8;
+}
+.completo .tommy-globo { background: #e8f4ec; }
+.completo .tommy-globo::before { border-right-color: #e8f4ec; }
+.tommy-progreso { display: flex; align-items: center; gap: 10px; margin: 16px 0 10px; }
+.tommy-progreso circle { fill: none; stroke-width: 6; }
+.tommy-progreso .pista { stroke: #e6e9ee; }
+.tommy-progreso .avance { stroke: var(--azul); stroke-linecap: round; transition: stroke-dashoffset 0.4s ease, stroke 0.3s; }
+.completo .tommy-progreso .avance { stroke: var(--ok); }
+.tommy-cifra { font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tommy-progreso .suave { margin: 0; font-size: 0.85rem; }
+.tommy-lista { list-style: none; margin: 0; padding: 0; }
+.tommy-lista li + li { border-top: 1px solid #eef0f3; }
+.tommy-lista .casilla { align-items: flex-start; gap: 8px; padding: 8px 0; font-size: 0.86rem; line-height: 1.35; cursor: pointer; }
+.tommy-lista .casilla input { margin-top: 2px; accent-color: var(--azul); }
+.tommy-lista .casilla.hecho span { color: var(--suave); }
+.tommy-lista em { font-style: normal; }
+
+@media (max-width: 900px) {
+  .solicitud-celular { grid-template-columns: 1fr; }
+  .tommy-soportes { position: static; order: -1; }
+  .linea-tiempo li { font-size: 0.72rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tommy-progreso .avance, .interruptor .riel, .interruptor .riel::after { transition: none; }
+}

@@ -1,0 +1,379 @@
+import { useEffect, useRef, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { api } from "../api.js";
+import Encabezado from "../components/Encabezado.jsx";
+import Ayuda from "../components/Ayuda.jsx";
+import SoportesTommy from "../components/SoportesTommy.jsx";
+import { EstadoCelular, PASOS, ESTADOS, fecha, fechaHora } from "../lib/celulares.jsx";
+
+const VACIO = {
+  regionalId: "", usuarioCorreo: "", esCelularArea: false, areaNombre: "", cargo: "", ticket: "",
+  tipo: "", deuda: false, activaSim: false, tipoActivacion: "", cedula: "", iccid: "",
+  garantiaVigente: null, modeloAnterior: "", serialAnterior: "", imeiAnterior: "",
+  responsableAnterior: "", diagnostico: "", observaciones: "", soportes: [],
+};
+
+// De la solicitud guardada a los campos del formulario
+const aFormulario = (s) => {
+  const f = { ...VACIO };
+  for (const k of Object.keys(VACIO)) if (s[k] !== null && s[k] !== undefined) f[k] = s[k];
+  return f;
+};
+
+export default function SolicitudCelular() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const [cat, setCat] = useState(null);
+  const [sol, setSol] = useState(null); // la solicitud guardada (null si es nueva)
+  const [f, setF] = useState(VACIO);
+  const [error, setError] = useState("");
+  const [guardadoEn, setGuardadoEn] = useState(null);
+  const [ocupado, setOcupado] = useState(false);
+  const [previas, setPrevias] = useState([]);
+  const [continuar, setContinuar] = useState(false); // ya vio la alerta del historial y decidió seguir
+  const ultimoCorreo = useRef("");
+
+  useEffect(() => {
+    api("/celulares/catalogo").then((c) => {
+      setCat(c);
+      if (!id && c.regionales.length === 1) setF((x) => ({ ...x, regionalId: c.regionales[0].id }));
+    }).catch((e) => setError(e.message));
+  }, []);
+
+  useEffect(() => {
+    if (!id) { setSol(null); setF(VACIO); return; }
+    api(`/celulares/${id}`).then((s) => {
+      setSol(s);
+      setF(aFormulario(s));
+      // Un borrador o una denegada que se retoma: revisa de una vez si hay solicitudes anteriores
+      if (s.esMia && ["borrador", "denegada"].includes(s.estado)) revisarHistorial(s);
+    }).catch((e) => setError(e.message));
+  }, [id]);
+
+  const editable = !sol || (sol.esMia && ["borrador", "denegada"].includes(sol.estado));
+  const cambiar = (campo, valor) => setF((x) => ({ ...x, [campo]: valor }));
+  const texto = (campo) => ({ value: f[campo] ?? "", onChange: (e) => cambiar(campo, e.target.value), disabled: !editable });
+
+  // Historial: al salir del campo Usuario (o del nombre del área) y al abrir un borrador, busca solicitudes anteriores
+  async function revisarHistorial(datos = { ...f, id: sol?.id }) {
+    const correo = (datos.usuarioCorreo ?? "").trim().toLowerCase();
+    const area = datos.esCelularArea ? (datos.areaNombre ?? "").trim() : "";
+    const clave = `${correo}|${area}`;
+    if (!correo.includes("@") || clave === ultimoCorreo.current) return;
+    ultimoCorreo.current = clave;
+    const q = new URLSearchParams({ correo, excluir: datos.id ?? 0 });
+    if (area) q.set("area", area);
+    try {
+      const r = await api(`/celulares/historial?${q}`);
+      setPrevias(r);
+      setContinuar(false);
+    } catch { /* si falla, no se bloquea el formulario */ }
+  }
+
+  const datosParaEnviar = () => ({
+    ...f,
+    regionalId: f.regionalId ? Number(f.regionalId) : null,
+    tipo: f.tipo || null,
+    tipoActivacion: f.tipoActivacion || null,
+  });
+
+  async function guardar() {
+    setError("");
+    setOcupado(true);
+    try {
+      const s = sol
+        ? await api(`/celulares/${sol.id}`, { metodo: "PUT", datos: datosParaEnviar() })
+        : await api("/celulares", { metodo: "POST", datos: datosParaEnviar() });
+      setSol(s);
+      setGuardadoEn(new Date());
+      if (!sol) navigate(`/celulares/${s.id}`, { replace: true });
+      return s;
+    } catch (e) {
+      setError(e.message);
+      return null;
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  async function enviar() {
+    const s = await guardar();
+    if (!s) return;
+    setOcupado(true);
+    try {
+      await api(`/celulares/${s.id}/enviar`, { metodo: "POST" });
+      navigate("/celulares", { state: { aviso: `Solicitud de ${s.usuarioCorreo} enviada.` } });
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  async function borrar() {
+    setOcupado(true);
+    try {
+      await api(`/celulares/${sol.id}`, { metodo: "DELETE" });
+      navigate("/celulares", { replace: true });
+    } catch (e) {
+      setError(e.message);
+      setOcupado(false);
+    }
+  }
+
+  if (!cat) return (<><Encabezado /><main className="contenido"><p className="suave">{error || "Cargando…"}</p></main></>);
+
+  const regional = cat.regionales.find((r) => r.id === Number(f.regionalId)) ?? sol?.regional;
+  const conAnterior = cat.conEquipoAnterior.includes(f.tipo);
+  const soportes = !f.tipo ? []
+    : f.tipo === "renovacion"
+      ? (f.garantiaVigente === null ? [] : cat.soportes.renovacion[f.garantiaVigente ? "conGarantia" : "sinGarantia"])
+      : cat.soportes[f.tipo];
+  // Lo que falta para enviar: lo calcula el servidor con lo último guardado; aquí se avisa antes
+  const faltan = faltantesLocales(f, soportes);
+  const bloqueadaPorHistorial = previas.length > 0 && !continuar;
+  // Paso de la línea de tiempo: la denegada se marca en rojo en el lugar de "Aprobada"; la despachada completa todo
+  const pasoActual = sol?.estado === "denegada" ? 2 : sol?.estado === "despachada" ? PASOS.length : PASOS.indexOf(sol?.estado ?? "borrador");
+
+  return (
+    <>
+      <Encabezado />
+      <main className="contenido contenido-celular">
+        <Link to="/celulares" className="volver">← Solicitudes de celulares</Link>
+        <div className="titulo-pagina">
+          <h1>
+            {sol ? `Celular para ${sol.usuarioCorreo ?? "…"}` : "Nueva solicitud de celular"}
+            <Ayuda texto="Guarda cuando quieras, aunque falten datos. Enviar se habilita cuando todo está completo y los soportes del ticket están marcados." />
+          </h1>
+          {sol && <EstadoCelular estado={sol.estado} />}
+        </div>
+
+        {/* Línea de tiempo */}
+        {sol && sol.estado !== "borrador" && (
+          <ol className="linea-tiempo">
+            {PASOS.map((p, i) => (
+              <li key={p} className={i < pasoActual ? "hecho" : i === pasoActual ? (sol.estado === "denegada" ? "denegado" : "actual") : ""}>
+                {i === 2 && sol.estado === "denegada" ? "Denegada" : ESTADOS[p]}
+              </li>
+            ))}
+          </ol>
+        )}
+
+        {sol?.estado === "denegada" && (
+          <p className="aviso-denegada">
+            <b>Denegada:</b> {sol.motivoDenegacion}{sol.comentarioDenegacion ? `. ${sol.comentarioDenegacion}` : ""}.
+            {sol.esMia && " Corrígela y envíala de nuevo."}
+          </p>
+        )}
+        {sol?.estado === "despachada" && (
+          <p className="aviso-ok">Despachada el {fecha(sol.despachadaEn)} con la guía <b>{sol.guiaDespacho}</b>.</p>
+        )}
+
+        <div className="solicitud-celular">
+          <form className="tarjeta formulario formulario-ancho" onSubmit={(e) => e.preventDefault()}>
+            {/* Solicitud */}
+            <section>
+              <h2>Solicitud</h2>
+              <div className="fila">
+                <label>Regional
+                  <select value={f.regionalId} onChange={(e) => cambiar("regionalId", e.target.value)} disabled={!editable}>
+                    <option value="">Elige la regional</option>
+                    {cat.regionales.map((r) => <option key={r.id} value={r.id}>{r.abreviacion} · {r.nombre}</option>)}
+                  </select>
+                  {regional && <span className="suave bloque">Código {regional.codigo}{regional.direccion ? ` · ${regional.direccion}` : ""}</span>}
+                </label>
+                <label>Usuario
+                  <input type="email" placeholder="correo@empresa.com" {...texto("usuarioCorreo")} onBlur={() => revisarHistorial()} />
+                </label>
+                <label>Cargo
+                  <input {...texto("cargo")} />
+                </label>
+                <label>Ticket de Aranda
+                  <input {...texto("ticket")} />
+                </label>
+              </div>
+
+              <label className="interruptor">
+                <input type="checkbox" checked={f.esCelularArea} disabled={!editable}
+                  onChange={(e) => cambiar("esCelularArea", e.target.checked)} />
+                <span className="riel" aria-hidden="true" />
+                Es el celular de un área (segundo celular del usuario)
+              </label>
+              {f.esCelularArea && (
+                <label className="campo-area">Área
+                  <input placeholder="Ej.: Despachos" {...texto("areaNombre")} onBlur={() => revisarHistorial()} />
+                </label>
+              )}
+
+              {previas.length > 0 && (
+                <div className={`aviso-historial${continuar ? " visto" : ""}`}>
+                  <p>
+                    {f.esCelularArea ? "Ya se pidió un celular para esta área: " : "Este usuario ya tiene una solicitud: "}
+                    {previas.map((p, i) => (
+                      <span key={p.id}>{i > 0 && " · "}{fecha(p.fechaEnvio)} ({p.tipoTexto}, {ESTADOS[p.estado].toLowerCase()})</span>
+                    ))}
+                  </p>
+                  {!continuar && (
+                    <div className="acciones-fila">
+                      <a className="boton-suave" href={`/celulares/${previas[0].id}`} target="_blank" rel="noreferrer">Ver solicitud anterior</a>
+                      <button type="button" className="secundario pequeno" onClick={() => setContinuar(true)}>Continuar</button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <p className="etiqueta-grupo">Tipo de solicitud</p>
+              <div className="chips-opcion" role="radiogroup">
+                {Object.entries(cat.tipos).map(([valor, nombre]) => (
+                  <button key={valor} type="button" role="radio" aria-checked={f.tipo === valor} disabled={!editable}
+                    className={`chip-opcion${f.tipo === valor ? " elegido" : ""}`} onClick={() => cambiar("tipo", valor)}>
+                    {nombre}
+                  </button>
+                ))}
+              </div>
+              {f.tipo === "ingreso" && (
+                <label className="casilla">
+                  <input type="checkbox" checked={f.deuda} disabled={!editable} onChange={(e) => cambiar("deuda", e.target.checked)} />
+                  Deuda: ingresó hace más de 3 meses y no se le entregó celular
+                </label>
+              )}
+            </section>
+
+            {/* Activación de SIM */}
+            <section>
+              <h2>Activación de SIM Card</h2>
+              <label className="interruptor">
+                <input type="checkbox" checked={f.activaSim} disabled={!editable} onChange={(e) => cambiar("activaSim", e.target.checked)} />
+                <span className="riel" aria-hidden="true" />
+                Activar una SIM Card con este celular
+              </label>
+              {f.activaSim && (
+                <>
+                  {editable && <p className="nota-sim">Solo si ya tienes el plástico de la SIM. Si no lo tienes, pídelo primero a Colaboración TI.</p>}
+                  <div className="fila">
+                    <label>Tipo de activación
+                      <select {...texto("tipoActivacion")}>
+                        <option value="">Elige</option>
+                        {Object.entries(cat.activaciones).map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+                      </select>
+                    </label>
+                    <label>Cédula del usuario
+                      <input inputMode="numeric" {...texto("cedula")} />
+                    </label>
+                    <label>ICCID
+                      <input inputMode="numeric" className="mono" {...texto("iccid")} />
+                    </label>
+                  </div>
+                </>
+              )}
+            </section>
+
+            {/* Equipo anterior: solo renovación y hurto/pérdida */}
+            {conAnterior && (
+              <section>
+                <h2>Equipo que se reemplaza</h2>
+                {f.tipo === "renovacion" && (
+                  <>
+                    <p className="etiqueta-grupo">¿Tiene garantía vigente?</p>
+                    <div className="chips-opcion">
+                      {[[true, "Sí"], [false, "No"]].map(([v, t]) => (
+                        <button key={t} type="button" disabled={!editable}
+                          className={`chip-opcion${f.garantiaVigente === v ? " elegido" : ""}`} onClick={() => cambiar("garantiaVigente", v)}>
+                          {t}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+                <div className="fila">
+                  <label>Modelo<input {...texto("modeloAnterior")} /></label>
+                  <label>Serial<input className="mono" {...texto("serialAnterior")} /></label>
+                  <label>IMEI<input inputMode="numeric" className="mono" {...texto("imeiAnterior")} /></label>
+                  <label>Responsable anterior<input type="email" placeholder="correo corporativo" {...texto("responsableAnterior")} /></label>
+                </div>
+                <label className="campo-diagnostico">Diagnóstico
+                  <select {...texto("diagnostico")}>
+                    <option value="">Elige el diagnóstico</option>
+                    {cat.diagnosticos.map((g) => (
+                      <optgroup key={g.grupo} label={g.grupo}>
+                        {g.opciones.map((o) => <option key={o} value={o}>{o}</option>)}
+                      </optgroup>
+                    ))}
+                  </select>
+                </label>
+              </section>
+            )}
+
+            {(editable || f.observaciones) && (
+            <section>
+              <label>Observaciones <span className="suave">(opcional)</span>
+                <textarea rows="2" maxLength={500} {...texto("observaciones")} />
+              </label>
+            </section>
+            )}
+
+            {error && <p className="error">{error}</p>}
+
+            {editable && (
+              <div className="acciones-formulario">
+                <button type="button" className="secundario" onClick={guardar} disabled={ocupado}>Guardar</button>
+                <button type="button" onClick={enviar} disabled={ocupado || faltan.length > 0 || bloqueadaPorHistorial}
+                  title={faltan.length ? `Falta: ${faltan.join(", ")}` : bloqueadaPorHistorial ? "Revisa la solicitud anterior o dale Continuar" : ""}>
+                  {sol?.estado === "denegada" ? "Enviar de nuevo" : "Enviar"}
+                </button>
+                {guardadoEn && <span className="suave">Guardado {guardadoEn.toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit" })}</span>}
+                {sol?.estado === "borrador" && (
+                  <button type="button" className="enlace peligro" onClick={borrar} disabled={ocupado}>Borrar borrador</button>
+                )}
+              </div>
+            )}
+            {editable && faltan.length > 0 && <p className="faltan">Para enviar falta: {faltan.join(", ")}.</p>}
+            {sol && !editable && (
+              <p className="pie-solicitud">
+                Enviada el {fechaHora(sol.fechaEnvio)} por {sol.creadoPor?.nombre}
+                {sol.lote ? ` · ${sol.lote.nombre}` : ""}
+              </p>
+            )}
+          </form>
+
+          <SoportesTommy
+            soportes={soportes ?? []}
+            marcados={f.soportes}
+            ticket={f.ticket}
+            soloLectura={!editable}
+            onCambiar={(s) => cambiar("soportes", s)}
+          />
+        </div>
+      </main>
+    </>
+  );
+}
+
+// Lo mismo que revisa el servidor, para avisar mientras se llena
+function faltantesLocales(f, soportes) {
+  const correo = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  const v = (x) => !x || String(x).trim() === "";
+  const r = [];
+  if (!f.regionalId) r.push("regional");
+  if (!correo.test(f.usuarioCorreo || "")) r.push("usuario");
+  if (f.esCelularArea && v(f.areaNombre)) r.push("área");
+  if (v(f.cargo)) r.push("cargo");
+  if (v(f.ticket)) r.push("ticket");
+  if (!f.tipo) r.push("tipo de solicitud");
+  if (f.activaSim) {
+    if (!f.tipoActivacion) r.push("tipo de activación");
+    if (!/^\d{5,12}$/.test(f.cedula || "")) r.push("cédula");
+    if (!/^\d{18,20}F?$/i.test(f.iccid || "")) r.push("ICCID");
+  }
+  if (f.tipo === "renovacion" || f.tipo === "hurto_perdida") {
+    if (f.tipo === "renovacion" && f.garantiaVigente === null) r.push("garantía");
+    if (v(f.modeloAnterior)) r.push("modelo");
+    if (v(f.serialAnterior)) r.push("serial");
+    if (!/^\d{15}$/.test(f.imeiAnterior || "")) r.push("IMEI de 15 dígitos");
+    if (!correo.test(f.responsableAnterior || "")) r.push("responsable anterior");
+    if (!f.diagnostico) r.push("diagnóstico");
+  }
+  const sinMarcar = (soportes || []).filter((s) => !s.opcional && !f.soportes.includes(s.clave)).length;
+  if (sinMarcar) r.push(`${sinMarcar} soporte${sinMarcar === 1 ? "" : "s"}`);
+  return r;
+}

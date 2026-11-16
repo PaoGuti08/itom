@@ -21,6 +21,8 @@ import ConsultaTiendas from "./pages/ConsultaTiendas.jsx";
 import FichaTienda from "./pages/FichaTienda.jsx";
 import MiEquipo from "./pages/MiEquipo.jsx";
 import Invitados from "./pages/Invitados.jsx";
+import Celulares from "./pages/Celulares.jsx";
+import SolicitudCelular from "./pages/SolicitudCelular.jsx";
 
 // Solo deja ver la pantalla si hay sesión.
 // Con contraseña temporal, solo deja ver la pantalla de cambio.
@@ -54,6 +56,11 @@ export default function App() {
       <Route path="/despachos" element={<Protegida><Despachos /></Protegida>} />
       <Route path="/despachos/nuevo" element={<Protegida><ImportarDespachos /></Protegida>} />
       <Route path="/despachos/:id" element={<Protegida><DetalleDespacho /></Protegida>} />
+
+      {/* Solicitudes de celulares */}
+      <Route path="/celulares" element={<Protegida><Celulares /></Protegida>} />
+      <Route path="/celulares/nueva" element={<Protegida><SolicitudCelular /></Protegida>} />
+      <Route path="/celulares/:id" element={<Protegida><SolicitudCelular /></Protegida>} />
 
       {/* POS en falla */}
       <Route path="/pos" element={<Protegida><PosFalla /></Protegida>} />

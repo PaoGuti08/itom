@@ -9,6 +9,7 @@ export function modulosPara(usuario) {
   const veEquipo = ["gestor", "subgerencia", "coordinador"].includes(rol) || usuario.esAdmin;
   const veInvitados = rol === "subgerencia" || usuario.esAdmin;
   const veMaestro = rol === "gestor";
+  const veCelulares = ["gestor", "coordinador", "analista", "colaboracion_ti"].includes(rol) || usuario.esAdmin;
 
   const activos = {
     titulo: "Activos",
@@ -16,6 +17,7 @@ export function modulosPara(usuario) {
     opciones: [
       { texto: "Consultar activos", a: "/activos" },
       { texto: "Despachos", a: "/despachos" },
+      ...(veCelulares ? [{ texto: "Solicitudes de celulares", a: "/celulares" }] : []),
       { texto: "Solicitudes de compra" },
       { texto: "Renovación" },
     ],
