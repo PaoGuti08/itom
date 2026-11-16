@@ -680,3 +680,10 @@ form.novedad-fila .error { grid-column: 1 / -1; margin: 0; }
 /* Todo ITOM: una tarjeta que solo tiene una tabla mide lo que mide la tabla, y las columnas quedan juntas */
 .tarjeta.tabla-contenedor:has(> .tabla:only-child) { width: fit-content; max-width: 100%; }
 .tarjeta.tabla-contenedor > .tabla:only-child { width: max-content; }
+/* Mi equipo: el formulario y la tabla siempre del mismo ancho, aunque se cierren todas las secciones */
+.contenido.extra-ancho { display: grid; grid-template-columns: fit-content(100%); justify-content: center; }
+.contenido.extra-ancho > .tarjeta, .contenido.extra-ancho > .tarjeta.tabla-contenedor:has(.tabla.una-linea) { width: auto; }
+.contenido.extra-ancho .tabla.una-linea { min-width: 100%; }
+/* El botón de la sección no deja un recuadro oscuro: con el teclado se marca la fila entera */
+.tabla.una-linea button.enlace.grupo-boton:focus-visible { outline: none; }
+.tabla.una-linea tr.grupo:has(.grupo-boton:focus-visible) td { background: #eaeef5; }
