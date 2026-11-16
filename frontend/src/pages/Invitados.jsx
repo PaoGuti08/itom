@@ -4,6 +4,7 @@ import { api } from "../api.js";
 import { fecha } from "../formato.js";
 import Encabezado from "../components/Encabezado.jsx";
 import Ayuda from "../components/Ayuda.jsx";
+import BotonIcono from "../components/BotonIcono.jsx";
 
 const VACIO = { nombre: "", correo: "", cargo: "" };
 // "Gerente De Operaciones • Sistemas" → "Gerente De Operaciones"
@@ -79,7 +80,7 @@ export default function Invitados() {
   return (
     <>
       <Encabezado />
-      <main className="contenido">
+      <main className="contenido ancho">
         <Link to="/administracion" className="volver">← Administración</Link>
         <h1 className="con-ayuda">Invitados
           <Ayuda texto="Solo las personas de esta lista pueden entrar como invitados. Entran sin contraseña, con un código que les llega al correo." />
@@ -111,7 +112,7 @@ export default function Invitados() {
           ) : invitados.length === 0 ? (
             <p className="nota suave">Aún no hay invitados.</p>
           ) : (
-            <table className="tabla fija">
+            <table className="tabla fija una-linea">
               <thead>
                 <tr><th>Nombre</th><th>Correo</th><th>Cargo</th><th>Ingresos</th><th>Último ingreso</th><th>Estado</th><th></th></tr>
               </thead>
@@ -126,10 +127,10 @@ export default function Invitados() {
                     <td>{i.activo ? <span className="estado estado-asignado">Activo</span> : <span className="estado estado-retirado">Sin acceso</span>}</td>
                     <td className="celda-acciones">
                       <div className="acciones-fila">
-                      <button className="secundario pequeno" onClick={() => editar(i)}>Editar</button>
-                      <button className="secundario pequeno" onClick={() => cambiarActivo(i)}>
-                        {i.activo ? "Quitar acceso" : "Dar acceso"}
-                      </button>
+                      <BotonIcono icono="editar" texto="Editar" onClick={() => editar(i)} />
+                      {i.activo
+                        ? <BotonIcono icono="quitarAcceso" texto="Quitar acceso" peligro onClick={() => cambiarActivo(i)} />
+                        : <BotonIcono icono="darAcceso" texto="Dar acceso" onClick={() => cambiarActivo(i)} />}
                       </div>
                     </td>
                   </tr>

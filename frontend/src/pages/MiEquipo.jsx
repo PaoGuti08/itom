@@ -4,6 +4,7 @@ import { api } from "../api.js";
 import { fecha } from "../formato.js";
 import Encabezado from "../components/Encabezado.jsx";
 import Ayuda from "../components/Ayuda.jsx";
+import BotonIcono from "../components/BotonIcono.jsx";
 
 const VACIO = { nombre: "", correo: "", cargo: "", celular: "", rol: "analista", regionales: [], zonaId: "", inicioTemporal: "", finTemporal: "" };
 const ROL = { subgerencia: "Subgerencia", coordinador: "Coordinador", analista: "Analista", gestor: "Gestor", colaboracion_ti: "Colaboración TI" };
@@ -44,52 +45,6 @@ function manana() {
   const d = new Date();
   d.setDate(d.getDate() + 1);
   return d.toLocaleDateString("en-CA");
-}
-
-// Íconos de las acciones (trazo fino, como la campana y Salir)
-const ICONOS = {
-  pausar: (
-    <>
-      <circle cx="12" cy="12" r="9" />
-      <path d="M10 9v6M14 9v6" />
-    </>
-  ),
-  reactivar: (
-    <>
-      <path d="M3 12a9 9 0 1 0 3-6.7" />
-      <path d="M3 4v5h5" />
-    </>
-  ),
-  llave: (
-    <>
-      <circle cx="8" cy="15" r="4" />
-      <path d="M10.8 12.2 20 3M16 7l3 3M18 5l2 2" />
-    </>
-  ),
-  editar: (
-    <>
-      <path d="M4 20h4L19 9l-4-4L4 16v4z" />
-      <path d="M13.5 6.5l4 4" />
-    </>
-  ),
-  inactivar: (
-    <>
-      <circle cx="9" cy="8" r="4" />
-      <path d="M2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 3 .8" />
-      <path d="M17 15l5 5M22 15l-5 5" />
-    </>
-  ),
-};
-
-// Botón con solo ícono: el texto sale en una etiqueta al pasar el mouse (y lo leen los lectores de pantalla)
-function BotonIcono({ icono, texto, peligro, onClick }) {
-  return (
-    <button type="button" className={`boton-icono${peligro ? " peligro" : ""}`} onClick={onClick} aria-label={texto} data-texto={texto}>
-      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        {ICONOS[icono]}
-      </svg>
-    </button>
-  );
 }
 
 function Estado({ u }) {
@@ -256,9 +211,14 @@ export default function MiEquipo() {
         {terminado(u) && tipoTemporal(u.cargo) === "aprendiz" && (
           <span className="suave bloque">Contrato terminó el {dia(u.finTemporal)}</span>
         )}
-        {terminado(u) && tipoTemporal(u.cargo) === "encargo" && (
+      </td>
+      <td>{u.correo}</td>
+      <td>{u.celular || "—"}</td>
+      <td className="sin-corte">{ubicacionTexto(u)}</td>
+      <td>
+        {terminado(u) && tipoTemporal(u.cargo) === "encargo" && !suspendido(u) ? (
           <>
-            <span className="estado estado-en_reparacion bloque-estado">Período de prueba terminado</span>
+            <span className="estado estado-en_reparacion bloque-estado" title={`El período de prueba terminó el ${dia(u.finTemporal)}`}>Por decidir</span>
             {opciones.apruebaEncargos && noAprobado?.id !== u.id && (
               <span className="decidir-encargo">
                 <button type="button" className="pequeno" onClick={() => aprobarEncargo(u)}>Aprobar</button>
@@ -283,12 +243,8 @@ export default function MiEquipo() {
               </span>
             )}
           </>
-        )}
+        ) : <Estado u={u} />}
       </td>
-      <td>{u.correo}</td>
-      <td>{u.celular || "—"}</td>
-      <td className="sin-corte">{ubicacionTexto(u)}</td>
-      <td><Estado u={u} /></td>
       <td className="celda-acciones">
         <div className="acciones-fila">
         {suspendiendo === u.id ? (
@@ -320,7 +276,7 @@ export default function MiEquipo() {
   return (
     <>
       <Encabezado />
-      <main className="contenido ancho">
+      <main className="contenido ancho extra-ancho">
         <Link to="/administracion" className="volver">← Administración</Link>
         <h1 className="con-ayuda">Mi equipo
           <Ayuda texto={'Agrega personas y corrige sus datos. Usa "Inactivar temporalmente" en vacaciones o licencias (siguen recibiendo el informe diario de POS) e "Inactivar definitivamente" cuando ya no son parte de la compañía.'} />
@@ -392,7 +348,7 @@ export default function MiEquipo() {
           ) : equipo.length === 0 ? (
             <p className="nota suave">Aún no hay personas en tu equipo.</p>
           ) : (
-            <table className="tabla fija">
+            <table className="tabla fija una-linea">
               <thead>
                   <tr><th>Nombre</th><th>Cargo</th><th>Correo</th><th>Celular</th><th>Ubicación</th><th>Estado</th><th></th></tr>
               </thead>

@@ -617,3 +617,26 @@ button.enlace.grupo-boton:hover { background: #eaeef5; }
 @media (prefers-reduced-motion: reduce) {
   .marca:hover .tommy-derecha, .marca:hover .tommy-ladeada { animation: none; }
 }
+
+/* Paso 41: Mi equipo e Invitados, cada persona en una sola línea */
+.tabla.una-linea th, .tabla.una-linea td { padding: 7px 12px; font-size: 0.86rem; white-space: nowrap; vertical-align: middle; }
+.tabla.una-linea .estado { font-size: 0.76rem; padding: 2px 8px; }
+.tabla.una-linea button.boton-icono { width: 28px; height: 28px; border-radius: 6px; }
+.tabla.una-linea button.boton-icono svg { width: 16px; height: 16px; }
+.tabla.una-linea button.pequeno { padding: 3px 10px; font-size: 0.8rem; }
+.tabla.una-linea .acciones-fila { gap: 4px; }
+.tabla.una-linea .suave.bloque { display: inline; margin-left: 8px; font-size: 0.78rem; }
+.tabla.una-linea .bloque-estado { margin: 0; }
+.tabla.una-linea .decidir-encargo { display: inline-flex; margin: 0 0 0 6px; gap: 4px; }
+.tabla.una-linea .no-aprobado { display: inline-flex; align-items: center; gap: 6px; margin-left: 8px; }
+.tabla.una-linea .no-aprobado label { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
+.tabla.una-linea .no-aprobado select { padding: 3px 6px; font-size: 0.8rem; }
+.tabla.una-linea .regreso { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 0.8rem; }
+.tabla.una-linea .regreso input { padding: 3px 6px; font-size: 0.8rem; }
+.tabla.una-linea tr.grupo td { padding: 0; }
+.tabla.una-linea button.enlace.grupo-boton { padding: 6px 12px; font-size: 0.86rem; }
+/* Al hacer clic en una sección no queda el recuadro negro; con teclado sí se ve */
+button.enlace.grupo-boton:focus { outline: none; }
+button.enlace.grupo-boton:focus-visible { outline: 2px solid var(--azul); outline-offset: -2px; }
+/* Mi equipo tiene muchas columnas: en pantallas grandes usa más ancho */
+.contenido.extra-ancho { max-width: 1700px; }
