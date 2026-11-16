@@ -16,6 +16,8 @@ import posRouter from "./routes/pos.js";
 import tiendasRouter from "./routes/tiendas.js";
 import { programarRevisionTemporales } from "./lib/temporales.js";
 import consultaTiendasRouter from "./routes/consultaTiendas.js";
+import celularesRouter from "./routes/celulares.js";
+import { programarRecordatoriosCelulares } from "./lib/recordatoriosCelulares.js";
 
 if (!process.env.JWT_SECRET) {
   console.error("Falta JWT_SECRET en el archivo .env");
@@ -67,6 +69,7 @@ app.use("/api/equipo", equipoRouter);
 app.use("/api/pos", posRouter);
 app.use("/api/tiendas", tiendasRouter);
 app.use("/api/consulta-tiendas", consultaTiendasRouter);
+app.use("/api/celulares", celularesRouter);
 
 // Prueba rápida de que el servidor está vivo
 app.get("/api/salud", (req, res) => {
@@ -125,3 +128,6 @@ if (CERT && KEY) {
 
 // Encargos y contratos de aprendiz que terminaron: al arrancar y cada medianoche
 programarRevisionTemporales();
+
+// Recordatorio de las solicitudes de celulares: jueves y viernes a las 8:00 a. m.
+programarRecordatoriosCelulares();
