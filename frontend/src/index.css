@@ -950,3 +950,10 @@ button.cerrar-panel:hover { background: #eef1f7; color: var(--azul); }
 
 /* Despachos: el IMEI junto al serial de cada celular */
 .imei-item { margin-left: 10px; font-size: 0.85rem; }
+
+/* ---------- Paso 51: Tommy flota en el inicio ---------- */
+.bienvenida img { animation: tommy-flota-inicio 4.5s ease-in-out infinite; }
+@keyframes tommy-flota-inicio { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) {
+  .bienvenida img { animation: none; }
+}
