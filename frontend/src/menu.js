@@ -59,7 +59,8 @@ export function modulosPara(usuario) {
   };
 
   // Orden del menú y de las tarjetas del inicio. Administración va al final y solo para quien tiene alguna opción.
-  const modulos = [activos, conectividad, pos, backlog, informes, tiendas];
+  // Colaboración TI (Gestor de Activos y Analista de Colaboración IT) solo trabaja con Activos, Conectividad y Tiendas.
+  const modulos = rol === "colaboracion_ti" ? [activos, conectividad, tiendas] : [activos, conectividad, pos, backlog, informes, tiendas];
   if (administracion.opciones.length > 0) modulos.push(administracion);
   return modulos;
 }

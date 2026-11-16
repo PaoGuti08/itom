@@ -7,7 +7,8 @@ import { informeSemanal, lunesDe, clave, coordinadoresPorRegional } from "../lib
 import { datosCorreo, armarCorreo, saludoSugerido, destinatarios, enviarInforme } from "../lib/correoPos.js";
 
 const router = Router();
-router.use(requiereSesion, requiereRol("gestor", "analista", "coordinador", "subgerencia", "colaboracion_ti"));
+// Colaboración TI no trabaja con POS: no entra a este módulo
+router.use(requiereSesion, requiereRol("gestor", "analista", "coordinador", "subgerencia"));
 
 const limpio = (v, max) => String(v ?? "").trim().slice(0, max);
 
