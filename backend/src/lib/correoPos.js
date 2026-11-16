@@ -185,6 +185,8 @@ export async function datosCorreo(corteId) {
 export const ASUNTO = "Informe general POS defectuosas";
 export const SALUDO = "%%SALUDO%%"; // se cambia por el saludo que escribe el gestor
 export const CID_GRAFICA = "grafica-pos";
+// Ancho con que se ve la gráfica en el correo: crece con los días (la misma fórmula de frontend/src/lib/grafica.js)
+const anchoGrafica = (dias) => Math.min(900, Math.max(360, 110 + dias * 56));
 const ROLES_DESTINO = ["analista", "coordinador", "subgerencia"];
 
 export function saludoSugerido(datos) {
@@ -228,7 +230,7 @@ export function armarCorreo(datos) {
   const partes = [[`<p>${SALUDO}</p>`, SALUDO]];
 
   if (datos.tipo === "manana") {
-    partes.push([`<p><img src="cid:${CID_GRAFICA}" width="900" alt="POS defectuosas cada mañana"></p>`, "[Gráfica: POS defectuosas cada mañana]"]);
+    partes.push([`<p><img src="cid:${CID_GRAFICA}" width="${anchoGrafica(datos.grafica?.barras.length ?? 0)}" alt="POS defectuosas cada mañana"></p>`, "[Gráfica: POS defectuosas cada mañana]"]);
     partes.push(["<p>Comparto indicador de indisponibilidad</p>", "Comparto indicador de indisponibilidad"]);
     const coord = datos.porCoordinador.map((c) => [c.coordinador, c.puestos, c.inoperativos, pct(c.porcentaje)]);
     const reg = datos.porRegional.map((r) => [r.regional, r.puestos, r.inoperativos, pct(r.porcentaje)]);
