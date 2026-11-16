@@ -550,3 +550,11 @@ button.enlace.pestana.con-error.activa { background: #fbeeee; }
 .menu-titulo { padding: 6px 9px; } /* siete módulos en una sola línea */
 .encabezado { gap: 14px; }
 .encabezado .usuario small { display: block; max-width: 230px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-left: auto; } /* cargos largos */
+
+/* Paso 38: avisos de los formularios (en lugar del globo del navegador) */
+input.invalido, select.invalido, textarea.invalido { border-color: #c2410c; }
+label[data-aviso]::after {
+  content: "⚠ " attr(data-aviso);
+  display: block; margin-top: 3px;
+  font-size: 0.78rem; font-weight: 400; color: #c2410c;
+}

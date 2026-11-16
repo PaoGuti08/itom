@@ -1,7 +1,7 @@
 import { Link, useLocation } from "react-router-dom";
 import { useSesion } from "../sesion.jsx";
 import { modulosPara, listo } from "../menu.js";
-import cabeza from "../assets/robot-cabeza.png";
+import cabeza from "../assets/tommy-encabezado.png";
 import logo from "../assets/itom-logo.png";
 import Campana from "./Campana.jsx";
 
