@@ -829,3 +829,46 @@ button.enlace.peligro { color: var(--error); }
 @media (prefers-reduced-motion: reduce) {
   .tommy-soportes .tommy-cabeza img { animation: none; }
 }
+
+/* ---------- Paso 48: revisión de celulares ---------- */
+/* Corrige el paso 46: el aviso de historial cambiaba los botones de las tablas de Mi equipo, POS e Invitados */
+.acciones-fila { gap: 6px; margin-top: 0; }
+.aviso-historial .acciones-fila { gap: 10px; margin-top: 10px; }
+
+.acciones-titulo { display: flex; gap: 8px; }
+.lote-accion { display: flex; align-items: center; gap: 8px; font-size: 0.88rem; }
+.revision-celulares .tabla .col-check { text-align: center; }
+.revision-celulares .tabla .col-check input { width: 16px; height: 16px; margin: 0; accent-color: var(--azul); cursor: pointer; }
+.revision-celulares .tabla .col-check input:disabled { cursor: default; }
+.revision-celulares .tabla th.col-check[title] { cursor: help; }
+label.check-revision { display: inline-flex; align-items: center; gap: 5px; margin: 0; font-weight: 400; }
+label.check-revision .suave { margin: 0; font-size: 0.76rem; }
+.revision-celulares .tabla td { vertical-align: middle; }
+a.enlace-usuario { color: var(--texto); font-weight: 400; text-decoration: none; }
+a.enlace-usuario:hover { color: var(--azul); text-decoration: underline; }
+.nota-siguiente { font-size: 0.85rem; color: var(--suave); margin: 0 0 10px; }
+button.boton-peligro { background: var(--error); }
+button.boton-peligro:hover:not(:disabled) { background: #a21f25; }
+.revision-celulares tr.fila-denegar td { background: #fbf6f6; white-space: normal; }
+.denegar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.denegar label { margin: 0; font-size: 0.82rem; }
+.denegar select, .denegar input { margin-top: 4px; padding: 5px 8px; font-size: 0.85rem; }
+.denegar select { min-width: 230px; }
+.denegar .comentario { flex: 1; min-width: 240px; max-width: 480px; }
+.lotes-enviados { margin-top: 20px; }
+.lotes-enviados h2 { font-size: 1rem; padding: 14px 16px 4px; margin: 0; }
+.revision-celulares .tabla .suave.bloque { display: block; margin: 0; }
+.revision-celulares .tabla th.col-check { white-space: normal; line-height: 1.2; min-width: 56px; }
+button.boton-icono:disabled { opacity: 0.4; cursor: default; }
+button.boton-icono:disabled:hover { background: transparent; border-color: var(--borde); }
+.revision-celulares .tabla.una-linea th, .revision-celulares .tabla.una-linea td { padding: 7px 10px; }
+
+/* ---------- Paso 49: lista de celulares del mismo ancho que su tabla ---------- */
+/* El título, la hora límite y los filtros se ajustan al ancho de la tabla (como Mi equipo) */
+.lista-celulares > .titulo-pagina,
+.lista-celulares > .aviso-cierre,
+.lista-celulares > .aviso-ok,
+.lista-celulares > .error,
+.lista-celulares > .barra-filtros { width: 0; min-width: 100%; }
+.lista-celulares > .tabla-contenedor { min-width: min(860px, calc(100vw - 32px)); }
+.lista-celulares .barra-celulares input[type="search"] { min-width: 220px; }

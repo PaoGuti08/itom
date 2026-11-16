@@ -25,6 +25,7 @@ export default function Celulares() {
   const [buscar, setBuscar] = useState("");
 
   const puedeSolicitar = ["coordinador", "analista", "gestor"].includes(usuario.rol) || usuario.esAdmin;
+  const esGestora = usuario.rol === "gestor" || usuario.esAdmin;
 
   useEffect(() => {
     api("/celulares").then(setLista).catch((e) => setError(e.message));
@@ -40,14 +41,17 @@ export default function Celulares() {
   return (
     <>
       <Encabezado />
-      <main className="contenido">
+      <main className="contenido extra-ancho lista-celulares">
         <Link to="/" className="volver">← Inicio</Link>
         <div className="titulo-pagina">
           <h1>
             Solicitudes de celulares
             <Ayuda texto="Cada lunes se piden a Colaboración TI los celulares de las solicitudes enviadas y revisadas. Las denegadas vuelven aquí con el motivo para corregirlas." />
           </h1>
-          {puedeSolicitar && <Link to="/celulares/nueva" className="boton">Nueva solicitud</Link>}
+          <div className="acciones-titulo">
+            {esGestora && <Link to="/celulares/revision" className="boton secundario">Revisar</Link>}
+            {puedeSolicitar && <Link to="/celulares/nueva" className="boton">Nueva solicitud</Link>}
+          </div>
         </div>
 
         {state?.aviso && <p className="aviso-ok">{state.aviso}</p>}

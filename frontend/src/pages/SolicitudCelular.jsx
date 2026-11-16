@@ -4,12 +4,13 @@ import { api } from "../api.js";
 import Encabezado from "../components/Encabezado.jsx";
 import Ayuda from "../components/Ayuda.jsx";
 import SoportesTommy from "../components/SoportesTommy.jsx";
+import BotonIcono from "../components/BotonIcono.jsx";
 import { EstadoCelular, PASOS, ESTADOS, fecha, fechaHora } from "../lib/celulares.jsx";
 
 const VACIO = {
   regionalId: "", usuarioCorreo: "", esCelularArea: false, areaNombre: "", cargo: "", ticket: "",
   tipo: "", deuda: false, activaSim: false, tipoActivacion: "", cedula: "", iccid: "",
-  garantiaVigente: null, modeloAnterior: "", serialAnterior: "", imeiAnterior: "",
+  garantiaVigente: null, anteriorConservaEquipo: false, modeloAnterior: "", serialAnterior: "", imeiAnterior: "",
   responsableAnterior: "", diagnostico: "", observaciones: "", soportes: [],
 };
 
@@ -130,7 +131,7 @@ export default function SolicitudCelular() {
       ? (f.garantiaVigente === null ? [] : cat.soportes.renovacion[f.garantiaVigente ? "conGarantia" : "sinGarantia"])
       : cat.soportes[f.tipo];
   // Lo que falta para enviar: lo calcula el servidor con lo último guardado; aquí se avisa antes
-  const faltan = faltantesLocales(f, soportes);
+  const faltan = faltantesLocales(f, soportes, conAnterior);
   const bloqueadaPorHistorial = previas.length > 0 && !continuar;
   // Paso de la línea de tiempo: la denegada se marca en rojo en el lugar de "Aprobada"; la despachada completa todo
   const pasoActual = sol?.estado === "denegada" ? 2 : sol?.estado === "despachada" ? PASOS.length : PASOS.indexOf(sol?.estado ?? "borrador");
@@ -268,10 +269,18 @@ export default function SolicitudCelular() {
               )}
             </section>
 
-            {/* Equipo anterior: solo renovación y hurto/pérdida */}
+            {/* Equipo anterior: reemplazo, renovación y hurto/pérdida */}
             {conAnterior && (
               <section>
-                <h2>Equipo que se reemplaza</h2>
+                <h2>{f.tipo === "reemplazo" ? "Equipo del usuario anterior" : "Equipo que se reemplaza"}</h2>
+                {f.tipo === "reemplazo" && (
+                  <label className="interruptor">
+                    <input type="checkbox" checked={f.anteriorConservaEquipo} disabled={!editable}
+                      onChange={(e) => cambiar("anteriorConservaEquipo", e.target.checked)} />
+                    <span className="riel" aria-hidden="true" />
+                    El usuario anterior se quedó con el celular (por ejemplo, porque ascendió)
+                  </label>
+                )}
                 {f.tipo === "renovacion" && (
                   <>
                     <p className="etiqueta-grupo">¿Tiene garantía vigente?</p>
@@ -323,7 +332,7 @@ export default function SolicitudCelular() {
                 </button>
                 {guardadoEn && <span className="suave">Guardado {guardadoEn.toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit" })}</span>}
                 {sol?.estado === "borrador" && (
-                  <button type="button" className="enlace peligro" onClick={borrar} disabled={ocupado}>Borrar borrador</button>
+                  <BotonIcono icono="eliminar" texto="Eliminar" peligro onClick={borrar} />
                 )}
               </div>
             )}
@@ -350,7 +359,7 @@ export default function SolicitudCelular() {
 }
 
 // Lo mismo que revisa el servidor, para avisar mientras se llena
-function faltantesLocales(f, soportes) {
+function faltantesLocales(f, soportes, conAnterior) {
   const correo = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   const v = (x) => !x || String(x).trim() === "";
   const r = [];
@@ -365,7 +374,7 @@ function faltantesLocales(f, soportes) {
     if (!/^\d{5,12}$/.test(f.cedula || "")) r.push("cédula");
     if (!/^\d{18,20}F?$/i.test(f.iccid || "")) r.push("ICCID");
   }
-  if (f.tipo === "renovacion" || f.tipo === "hurto_perdida") {
+  if (conAnterior) {
     if (f.tipo === "renovacion" && f.garantiaVigente === null) r.push("garantía");
     if (v(f.modeloAnterior)) r.push("modelo");
     if (v(f.serialAnterior)) r.push("serial");

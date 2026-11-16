@@ -18,6 +18,7 @@ export function modulosPara(usuario) {
       { texto: "Consultar activos", a: "/activos" },
       { texto: "Despachos", a: "/despachos" },
       ...(veCelulares ? [{ texto: "Solicitudes de celulares", a: "/celulares" }] : []),
+      ...(rol === "gestor" || usuario.esAdmin ? [{ texto: "Revisión de celulares", a: "/celulares/revision" }] : []),
       { texto: "Solicitudes de compra" },
       { texto: "Renovación" },
     ],
