@@ -1,4 +1,4 @@
-import tommy from "../assets/tommy-ladeada.png";
+import tommy from "../assets/tommy-mascota.png";
 
 // Tommy al lado del formulario: la lista de lo que debe tener el ticket de Aranda,
 // con un círculo que se llena a medida que se marcan los soportes.
@@ -20,10 +20,10 @@ export default function SoportesTommy({ soportes, marcados, ticket, onCambiar, s
   return (
     <aside className={`tommy-soportes${completo ? " completo" : ""}`}>
       <div className="tommy-cabeza">
-        <img src={tommy} alt="" width="54" height="54" />
+        <img src={tommy} alt="Tommy" width="72" height="72" />
         <p className="tommy-globo">
           {!soportes.length
-            ? "Elige el tipo de solicitud y te digo qué debe tener el ticket."
+            ? <><b>¡Hola! Soy Tommy</b> y te ayudaré con tu solicitud. Elige el tipo y te diré qué debe tener el ticket.</>
             : completo
               ? "¡Listo! El ticket tiene todo lo necesario."
               : <>Antes de enviar, revisa que el ticket {ticket ? <b>{ticket}</b> : "de Aranda"} tenga:</>}

@@ -818,3 +818,14 @@ button.enlace.peligro { color: var(--error); }
 @media (prefers-reduced-motion: reduce) {
   .tommy-progreso .avance, .interruptor .riel, .interruptor .riel::after { transition: none; }
 }
+
+/* ---------- Paso 47: Tommy como mascota de la solicitud ---------- */
+/* Pequeño y sin deformarse: conserva su proporción */
+.tommy-soportes .tommy-cabeza { align-items: center; gap: 8px; }
+.tommy-soportes .tommy-cabeza img { width: 72px; height: 72px; object-fit: contain; animation: tommy-flota 4s ease-in-out infinite; }
+.tommy-soportes .tommy-globo b { color: var(--azul); font-weight: 600; }
+.tommy-soportes .tommy-globo::before { top: 50%; margin-top: -6px; }
+@keyframes tommy-flota { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) {
+  .tommy-soportes .tommy-cabeza img { animation: none; }
+}
