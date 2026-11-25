@@ -40,10 +40,11 @@ caso("I2-01", {
 
 caso("I2-02", {
   requisito: "CU04 / RF02", descripcion: "Rechazar un serial que ya existe",
-  datos: "Mismo serial escrito 'TC15PRUEBA01'", esperado: "409 con el mensaje de serial repetido",
+  datos: "Mismo serial escrito 'tc15prueba01'", esperado: "409 que dice dónde está registrado (CEDI ATN)",
 }, async () => {
-  const r = await api.post("analista", "/api/activos", { serial: "TC15PRUEBA01", modeloId: modelo.id, destino: { sedeId: cediAtn.id }, ticket: "REQ-1", fecha: isoDia(hace(5)) });
+  const r = await api.post("analista", "/api/activos", { serial: "tc15prueba01", modeloId: modelo.id, destino: { sedeId: cediAtn.id }, ticket: "REQ-1", fecha: isoDia(hace(5)) });
   assert.equal(r.status, 409);
+  assert.match(r.body.error, /CEDI ATN/);
   return resp(r);
 });
 

@@ -23,12 +23,30 @@ const REGLAS = {
 };
 const ESTADO = { bodega: "en bodega", asignado: "asignado", en_reparacion: "en reparación", retirado: "retirado" };
 
+// Dónde está registrado un activo, para decirlo en el mensaje de dato repetido (RF02)
+async function dondeEsta(where) {
+  const a = await prisma.activo.findFirst({
+    where,
+    select: {
+      serial: true, tipoUbicacion: true, responsable: true,
+      tienda: { select: { codigoTienda: true, nombre: true } },
+      sede: { select: { nombre: true } },
+      regional: { select: { abreviacion: true } },
+    },
+  });
+  if (!a) return "";
+  const lugar = a.tienda ? `la tienda ${a.tienda.codigoTienda} · ${a.tienda.nombre}`
+    : a.sede ? a.sede.nombre
+    : a.responsable ? `rodamiento con ${a.responsable}` : "sin ubicación";
+  return ` (serial ${a.serial}, en ${lugar}${a.regional ? `, regional ${a.regional.abreviacion}` : ""})`;
+}
+
 // Traduce los errores de dato repetido de la base a un mensaje claro
-function mensajeRepetido(e) {
+async function mensajeRepetido(e, datos) {
   const campo = String(e.meta?.target || "");
-  if (campo.includes("serial")) return "Ya existe un activo con ese serial";
-  if (campo.includes("imei")) return "Ya existe un activo con ese IMEI";
-  if (campo.includes("activo_fijo")) return "Ya existe un activo con ese activo fijo";
+  if (campo.includes("serial")) return `Ya existe un activo con ese serial${await dondeEsta({ serial: datos.serial })}`;
+  if (campo.includes("imei")) return `Ya existe un activo con ese IMEI${await dondeEsta({ imei: datos.imei })}`;
+  if (campo.includes("activo_fijo")) return `Ya existe un activo con ese activo fijo${await dondeEsta({ activoFijo: datos.activoFijo })}`;
   return "Dato repetido";
 }
 
@@ -69,7 +87,7 @@ router.get("/buscar", async (req, res) => {
 // POST /api/activos  (registrar entrada)
 router.post("/", puedeRegistrar, async (req, res) => {
   const b = req.body;
-  const serial = texto(b.serial)?.toUpperCase();
+  const serial = texto(b.serial)?.toUpperCase().replace(/\s/g, "");
   const imei = texto(b.imei);
   const activoFijo = texto(b.activoFijo);
   const modeloId = Number(b.modeloId);
@@ -122,7 +140,7 @@ router.post("/", puedeRegistrar, async (req, res) => {
     });
     res.status(201).json(activo);
   } catch (e) {
-    if (e.code === "P2002") return res.status(409).json({ error: mensajeRepetido(e) });
+    if (e.code === "P2002") return res.status(409).json({ error: await mensajeRepetido(e, { serial, imei, activoFijo }) });
     throw e;
   }
 });
@@ -210,7 +228,7 @@ router.patch("/:id/placa", puedeRegistrar, async (req, res) => {
     await prisma.activo.update({ where: { id }, data: { activoFijo } });
     res.json({ mensaje: "Placa registrada" });
   } catch (e) {
-    if (e.code === "P2002") return res.status(409).json({ error: mensajeRepetido(e) });
+    if (e.code === "P2002") return res.status(409).json({ error: await mensajeRepetido(e, { activoFijo }) });
     throw e;
   }
 });
