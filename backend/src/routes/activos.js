@@ -75,6 +75,7 @@ router.post("/", puedeRegistrar, async (req, res) => {
   const modeloId = Number(b.modeloId);
 
   if (!serial) return res.status(400).json({ error: "El serial es obligatorio" });
+  if (!texto(b.ticket)) return res.status(400).json({ error: "El ticket es obligatorio (RN03)" });
   if (imei && !/^\d{15}$/.test(imei)) return res.status(400).json({ error: "El IMEI debe tener 15 dígitos" });
   const modelo = Number.isInteger(modeloId) && (await prisma.modeloEquipo.findUnique({ where: { id: modeloId } }));
   if (!modelo) return res.status(400).json({ error: "Seleccione un modelo válido" });
@@ -132,6 +133,7 @@ router.post("/:id/movimientos", puedeRegistrar, async (req, res) => {
   const { tipo } = req.body;
   const regla = REGLAS[tipo];
   if (!regla) return res.status(400).json({ error: `Tipo de movimiento no válido. Use: ${Object.keys(REGLAS).join(", ")}` });
+  if (!texto(req.body.ticket)) return res.status(400).json({ error: "El ticket es obligatorio (RN03)" });
 
   const fecha = fechaMovimiento(req.body.fecha);
   if (!fecha) return res.status(400).json({ error: "La fecha no es válida o es futura" });
