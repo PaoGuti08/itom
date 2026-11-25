@@ -27,6 +27,8 @@ import SolicitudCelular from "./pages/SolicitudCelular.jsx";
 import RevisionCelulares from "./pages/RevisionCelulares.jsx";
 import LotesCelulares from "./pages/LotesCelulares.jsx";
 import LoteCelulares from "./pages/LoteCelulares.jsx";
+import Renovacion from "./pages/Renovacion.jsx";
+import Indicadores from "./pages/Indicadores.jsx";
 
 // Solo deja ver la pantalla si hay sesión.
 // Con contraseña temporal, solo deja ver la pantalla de cambio.
@@ -77,6 +79,8 @@ export default function App() {
 
       {/* Portal de Informes */}
       <Route path="/informes/pos-semanal" element={<Protegida><InformeSemanal /></Protegida>} />
+      <Route path="/informes/indicadores" element={<Protegida><Indicadores /></Protegida>} />
+      <Route path="/renovacion" element={<Protegida><Renovacion /></Protegida>} />
 
       {/* Administración */}
       <Route path="/administracion" element={<Protegida><Administracion /></Protegida>} />

@@ -1,0 +1,135 @@
+// Quinto incremento (entrega final): candidatos a renovación (CU06) y tablero básico de indicadores (CU11).
+import { before, after } from "node:test";
+import assert from "node:assert/strict";
+import { prepararBase, cerrar, prisma, api } from "./helpers.js";
+import { matriz, resp } from "./caso.js";
+
+const caso = matriz(5);
+before(prepararBase);
+after(cerrar);
+
+// ---------- CU06 Renovación ----------
+caso("I5-01", {
+  requisito: "CU06 / RF12 / RN06", descripcion: "Lista de candidatos a renovación con el criterio que cumple cada uno",
+  datos: "Gestor; 50 activos ficticios (garantía de 3 años y leasing de 4 en portátiles, compras 2019-2025)", esperado: "Solo activos no retirados con garantía o leasing vencidos o más de 5 años; el total coincide con un cálculo manual en SQL",
+}, async () => {
+  const r = await api.get("gestor", "/api/renovacion");
+  assert.equal(r.status, 200);
+  const [{ n }] = await prisma.$queryRaw`SELECT count(*)::int AS n FROM activo WHERE estado <> 'retirado'
+    AND (fin_garantia <= CURRENT_DATE OR fin_leasing <= CURRENT_DATE OR fecha_compra < CURRENT_DATE - INTERVAL '5 years')`;
+  assert.equal(r.body.resumen.total, n);
+  assert.ok(r.body.candidatos.every((c) => c.estado !== "retirado" && (c.garantiaVencida || c.leasingVencido || c.mayor5Anios)));
+  const s = r.body.resumen;
+  return `${s.total} candidatos (cálculo manual: ${n}) · garantía ${s.garantiaVencida} · leasing ${s.leasingVencido} · +5 años ${s.mayor5Anios}`;
+});
+
+caso("I5-02", {
+  requisito: "CU06 / RF12", descripcion: "Filtrar por criterio",
+  datos: "criterio=leasing", esperado: "Solo activos con leasing vencido",
+}, async () => {
+  const r = await api.get("gestor", "/api/renovacion?criterio=leasing");
+  assert.equal(r.status, 200);
+  assert.ok(r.body.candidatos.every((c) => c.leasingVencido));
+  return `${r.body.candidatos.length} con leasing vencido`;
+});
+
+caso("I5-03", {
+  requisito: "CU06 / RF18", descripcion: "El analista ve solo los candidatos de su regional",
+  datos: "Analista ATN", esperado: "Todos los candidatos son de ATN",
+}, async () => {
+  const r = await api.get("analista", "/api/renovacion");
+  assert.equal(r.status, 200);
+  assert.ok(r.body.candidatos.every((c) => c.regional === "ATN"));
+  return `${r.body.candidatos.length} candidatos, todos ATN`;
+});
+
+caso("I5-04", {
+  requisito: "CU06", descripcion: "Criterio no válido",
+  datos: "criterio=color", esperado: "400",
+}, async () => {
+  const r = await api.get("gestor", "/api/renovacion?criterio=color");
+  assert.equal(r.status, 400);
+  return resp(r);
+});
+
+caso("I5-05", {
+  requisito: "CU06 / RF18", descripcion: "Colaboración TI no consulta renovación",
+  datos: "Usuario de Colaboración TI", esperado: "403",
+}, async () => {
+  const r = await api.get("colaboracion", "/api/renovacion");
+  assert.equal(r.status, 403);
+  return resp(r);
+});
+
+// ---------- CU11 Tablero de indicadores ----------
+let tablero;
+caso("I5-06", {
+  requisito: "CU11 / RF15 / RNF01", descripcion: "Los indicadores coinciden con un cálculo manual de control",
+  datos: "Gestor; base de prueba con 50 activos y 100 movimientos", esperado: "I4 = 0 % de seriales duplicados; I8 = 100 % de salidas con entrada previa; total de activos igual al conteo en SQL",
+}, async () => {
+  const r = await api.get("gestor", "/api/indicadores");
+  assert.equal(r.status, 200);
+  tablero = r.body;
+  const ind = Object.fromEntries(r.body.indicadores.map((i) => [i.id, i]));
+  assert.equal(ind.I4.valor, 0);
+  assert.equal(ind.I8.valor, 100);
+  const total = await prisma.activo.count({ where: { regionalId: { not: null } } });
+  assert.equal(r.body.activos.total, total);
+  return `I4 ${ind.I4.valor} % (${ind.I4.detalle}) · I8 ${ind.I8.valor} % (${ind.I8.detalle}) · activos ${r.body.activos.total} = ${total}`;
+});
+
+caso("I5-07", {
+  requisito: "CU11 / RF15", descripcion: "I7 refleja las recepciones de los despachos",
+  datos: "Despacho de 2 equipos a ATN; se recibe 1", esperado: "I7 = 50 %",
+}, async () => {
+  const hoy = new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10);
+  const filas = ["IND0001", "IND0002"].map((serial, i) => ({ fila: i + 2, regional: "ATN", guia: "GUIA-IND", fecha: hoy, tipo: "PDA", modelo: "TC15", serial }));
+  assert.equal((await api.post("gestor", "/api/despachos/importar", { origen: "mayorista", filas })).status, 201);
+  const item = await prisma.despachoItem.findFirst({ where: { serial: "IND0001" } });
+  await api.post("analista", `/api/despachos/items/${item.id}/recepcion`, { llego: true, sinDanos: true, funciona: true, accesoriosCompletos: true });
+  const r = await api.get("gestor", "/api/indicadores");
+  const i7 = r.body.indicadores.find((i) => i.id === "I7");
+  assert.equal(i7.valor, 50);
+  return `I7 ${i7.valor} % (${i7.detalle})`;
+});
+
+caso("I5-08", {
+  requisito: "CU11 / RF15", descripcion: "POS en falla del último corte por coordinador",
+  datos: "Corte con 2 POS en falla de una tienda de ATN", esperado: "En falla 2; el coordinador de ATN tiene 2",
+}, async () => {
+  const t = await prisma.tienda.findFirst({ where: { centro: { regional: { abreviacion: "ATN" } } } });
+  const host = (n) => `${n}-${t.codigoTienda}-10.0.0.${n}-T`;
+  await api.post("gestor", "/api/pos/cortes", { fechaHora: new Date(Date.now() - 3600000).toISOString(), filas: [
+    { fila: 2, host: host(1), pos: 1, estado: "Defective" }, { fila: 3, host: host(2), pos: 2, estado: "Offline" },
+  ] });
+  const r = await api.get("gestor", "/api/indicadores");
+  assert.equal(r.body.pos.enFalla, 2);
+  const c = r.body.pos.porCoordinador.find((x) => /Coordinador Pruebas/.test(x.coordinador));
+  assert.equal(c.total, 2);
+  return `En falla ${r.body.pos.enFalla} · ${c.coordinador}: ${c.total}`;
+});
+
+caso("I5-09", {
+  requisito: "CU11 / RF18", descripcion: "El invitado consulta el tablero; el analista no",
+  datos: "Invitado (código de ingreso) y analista ATN", esperado: "Invitado 200; analista 403",
+}, async () => {
+  const { firmarToken } = await import("../src/lib/auth.js");
+  const { request, app } = await import("./helpers.js");
+  const u = await prisma.usuario.findFirst({ where: { rol: "invitado" } });
+  const inv = await request(app).get("/api/indicadores").set("Authorization", `Bearer ${firmarToken(u)}`);
+  const ana = await api.get("analista", "/api/indicadores");
+  assert.equal(inv.status, 200);
+  assert.equal(ana.status, 403);
+  return `Invitado ${inv.status} · analista ${resp(ana)}`;
+});
+
+caso("I5-10", {
+  requisito: "CU11 / RF18", descripcion: "El coordinador ve los indicadores de sus regionales",
+  datos: "Coordinador de ATN y ATS", esperado: "Total de activos igual a los de ATN y ATS",
+}, async () => {
+  const r = await api.get("coordinador", "/api/indicadores");
+  const n = await prisma.activo.count({ where: { regional: { abreviacion: { in: ["ATN", "ATS"] } } } });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.activos.total, n);
+  return `${r.body.alcance} · ${r.body.activos.total} activos (SQL: ${n})`;
+});

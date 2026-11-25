@@ -2,7 +2,14 @@
 // Lo usan el menú de arriba (Encabezado) y las tarjetas del inicio.
 // Una opción sin "a" (dirección) es de un módulo que aún no está construido.
 export function modulosPara(usuario) {
-  if (usuario.rol === "invitado") return [];
+  // El invitado solo consulta los indicadores del Portal de Informes
+  if (usuario.rol === "invitado") {
+    return [{
+      titulo: "Portal de Informes",
+      texto: "Indicadores de Operaciones de TI, calculados por ITOM.",
+      opciones: [{ texto: "Tablero de indicadores", a: "/informes/indicadores" }],
+    }];
+  }
 
   const rol = usuario.rol;
   const veInforme = ["gestor", "subgerencia"].includes(rol);
@@ -21,7 +28,7 @@ export function modulosPara(usuario) {
       ...(rol === "gestor" || usuario.esAdmin ? [{ texto: "Revisión de celulares", a: "/celulares/revision" }] : []),
       ...(rol === "colaboracion_ti" ? [{ texto: "Lotes de celulares", a: "/celulares/lotes" }] : []),
       { texto: "Solicitudes de compra" },
-      { texto: "Renovación" },
+      ...(rol !== "colaboracion_ti" ? [{ texto: "Renovación", a: "/renovacion" }] : []),
     ],
   };
   const conectividad = { titulo: "Conectividad", texto: "Servicios de conectividad por sede y sus casos con el operador.", opciones: [] };
@@ -38,7 +45,9 @@ export function modulosPara(usuario) {
   const informes = {
     titulo: "Portal de Informes",
     texto: "Informes calculados por ITOM, listos para exportar a Excel.",
-    opciones: veInforme ? [{ texto: "Informe semanal de POS", a: "/informes/pos-semanal" }] : [],
+    opciones: veInforme
+      ? [{ texto: "Tablero de indicadores", a: "/informes/indicadores" }, { texto: "Informe semanal de POS", a: "/informes/pos-semanal" }]
+      : [],
   };
   const tiendas = {
     titulo: "Tiendas",
