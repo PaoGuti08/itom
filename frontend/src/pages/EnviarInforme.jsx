@@ -10,6 +10,13 @@ const cuando = (v) => new Date(v).toLocaleString("es-CO", { dateStyle: "medium",
 const fechaCorta = (v) => new Date(v).toLocaleDateString("es-CO", { day: "2-digit", month: "short" });
 const pct = (v) => (v == null ? "Sin dato" : `${v.toLocaleString("es-CO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} %`);
 const DIAS_CRITICOS = 9;
+// Texto con mayúscula inicial; "sin observación", "ticket no reportado" y "sin responsable" van en gris
+const SIN_DATO = ["sin observación", "ticket no reportado", "sin responsable"];
+const Dato = ({ v }) => {
+  const texto = String(v ?? "");
+  const bonito = texto.charAt(0).toUpperCase() + texto.slice(1);
+  return SIN_DATO.includes(texto) ? <span className="suave">{bonito}</span> : bonito;
+};
 
 // Semáforo del % inoperativo: verde si cumple la meta de disponibilidad (≥ 98 %), amarillo hasta 5 %, rojo más
 const semaforo = (p) => (p == null ? "gris" : p <= 2 ? "verde" : p <= 5 ? "amarillo" : "rojo");
@@ -188,7 +195,7 @@ export default function EnviarInforme() {
                         <td><span className={`estado ${d.estado === "Offline" ? "estado-retirado" : "estado-en_reparacion"}`}>{d.estado}</span></td>
                         <td>{fechaCorta(d.desde)}</td>
                         <td><Capsula color={d.dias >= DIAS_CRITICOS ? "rojo" : d.dias >= 3 ? "amarillo" : "verde"}>{d.dias}</Capsula></td>
-                        <td>{d.coordinador}</td><td className="envolver">{d.observaciones}</td><td>{d.ticket}</td><td>{d.responsable}</td>
+                        <td>{d.coordinador}</td><td className="envolver"><Dato v={d.observaciones} /></td><td><Dato v={d.ticket} /></td><td><Dato v={d.responsable} /></td>
                       </tr>
                     ))}
                   </tbody>
