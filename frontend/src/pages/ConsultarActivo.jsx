@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api.js";
-import { ROLES_REGISTRO, ubicacion } from "../formato.js";
+import { ROLES_REGISTRO, ubicacion, tipoEquipo, modeloEquipo } from "../formato.js";
 import { useSesion } from "../sesion.jsx";
 import Encabezado from "../components/Encabezado.jsx";
 import EstadoActivo from "../components/EstadoActivo.jsx";
@@ -21,8 +21,8 @@ function TablaActivos({ activos }) {
           <tr key={a.id} onClick={() => navigate(`/activos/${a.id}`)}>
             <td className="mono">{a.serial}</td>
             <td className="mono">{a.imei || <span className="vacio-celda">—</span>}</td>
-            <td>{a.modelo.tipo.nombre}</td>
-            <td>{a.modelo.descripcion || a.modelo.modelo}</td>
+            <td>{tipoEquipo(a.modelo.tipo.nombre)}</td>
+            <td>{modeloEquipo(a.modelo)}</td>
             <td><EstadoActivo estado={a.estado} /></td>
             <td>{ubicacion(a)}</td>
             <td>{a.regional?.abreviacion || "Nacional"}</td>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api.js";
-import { MOVIMIENTOS, MOVIMIENTOS_POR_ESTADO, ROLES_REGISTRO, fecha, lugar, ubicacion } from "../formato.js";
+import { MOVIMIENTOS, MOVIMIENTOS_POR_ESTADO, ROLES_REGISTRO, fecha, lugar, ubicacion, tipoEquipo, modeloEquipo } from "../formato.js";
 import { useSesion } from "../sesion.jsx";
 import Encabezado from "../components/Encabezado.jsx";
 import EstadoActivo from "../components/EstadoActivo.jsx";
@@ -79,7 +79,7 @@ export default function DetalleActivo() {
           <div>
             <h1 className="mono">{activo.serial}</h1>
             <p className="suave">
-              {activo.modelo.tipo.nombre} · {activo.modelo.descripcion || activo.modelo.modelo}
+              {tipoEquipo(activo.modelo.tipo.nombre)} · {modeloEquipo(activo.modelo)}
             </p>
           </div>
           <EstadoActivo estado={activo.estado} />
