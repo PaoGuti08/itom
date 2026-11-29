@@ -29,7 +29,6 @@ export function modulosPara(usuario, opciones = false) {
       ...(rol !== "colaboracion_ti"
         ? [
             { texto: "POS Defective y Offline", a: "/pos" },
-            { texto: "POS recuperadas", a: "/pos?vista=recuperados" },
             ...(rol === "gestor" ? [{ texto: "Informe diario de POS", a: "/pos/enviar" }] : []),
           ]
         : []),
