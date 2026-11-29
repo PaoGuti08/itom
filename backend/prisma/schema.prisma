@@ -88,6 +88,8 @@ model Tienda {
   novedadesPos       NovedadPos[]
   cambios            CambioTienda[]
   porConfirmar       UbicacionPorConfirmar[]
+  servicios          ServicioConectividad[]
+  casos              Caso[]
 
   @@map("tienda")
 }
@@ -148,6 +150,7 @@ model Usuario {
   solicitudesCelular   SolicitudCelular[]      @relation("solicitudCelularCreador")
   celularesRevisados   SolicitudCelular[]      @relation("solicitudCelularRevisor")
   lotesCelulares       LoteCelulares[]
+  casosCreados         Caso[]                  @relation("casoCreador")
 
   @@map("usuario")
 }
@@ -677,4 +680,106 @@ model LoteCelulares {
   solicitudes SolicitudCelular[]
 
   @@map("lote_celulares")
+}
+
+// ---------- Conectividad (CU07, RF13, RF14) ----------
+
+// Operadores de internet: Tigo Coltel, ETB, Media Commerce, Claro, Starlink...
+model Operador {
+  id        Int                    @id @default(autoincrement())
+  nombre    String                 @unique @db.VarChar(60)
+  servicios ServicioConectividad[]
+
+  @@map("operador")
+}
+
+enum TipoEnlace {
+  principal
+  respaldo
+  satelital
+}
+
+enum EstadoServicio {
+  en_instalacion
+  activo
+  suspendido
+  cancelado
+}
+
+// Por qué se pidió el servicio (el "agrupador" del consolidado de conectividad)
+enum MotivoServicio {
+  apertura
+  migracion
+  traslado
+  remodelacion
+}
+
+// Cada canal de internet de una tienda (RF13)
+model ServicioConectividad {
+  id               Int             @id @default(autoincrement())
+  operadorId       Int             @map("operador_id")
+  idOperador       String          @map("id_operador") @db.VarChar(40) // DS-03082886, ID21859...
+  tiendaId         Int             @map("tienda_id")
+  tipoEnlace       TipoEnlace      @default(principal) @map("tipo_enlace")
+  estado           EstadoServicio  @default(en_instalacion)
+  motivo           MotivoServicio?
+  contrato         String?         @db.VarChar(40)
+  fechaSolicitud   DateTime?       @map("fecha_solicitud") @db.Date
+  fechaInstalacion DateTime?       @map("fecha_instalacion") @db.Date
+  finPermanencia   DateTime?       @map("fin_permanencia") @db.Date
+  fechaCancelacion DateTime?       @map("fecha_cancelacion") @db.Date
+  observaciones    String?         @db.VarChar(500)
+  creadoEn         DateTime        @default(now()) @map("creado_en")
+  actualizadoEn    DateTime        @updatedAt @map("actualizado_en")
+  operador         Operador        @relation(fields: [operadorId], references: [id], onDelete: Restrict)
+  tienda           Tienda          @relation(fields: [tiendaId], references: [id], onDelete: Restrict)
+  casos            Caso[]
+
+  @@unique([operadorId, idOperador])
+  @@index([tiendaId])
+  @@map("servicio_conectividad")
+}
+
+enum TipoCaso {
+  conectividad
+  mantenimiento
+}
+
+enum EstadoCaso {
+  abierto
+  en_validacion_operador
+  escalado
+  visita_programada
+  pendiente_d1
+  solucionado_por_validar
+  cerrado
+}
+
+// Casos de conectividad o mantenimiento de una tienda, siempre con ticket (RF14, RN03)
+model Caso {
+  id                Int                   @id @default(autoincrement())
+  ticket            String                @unique @db.VarChar(20)
+  tipo              TipoCaso              @default(conectividad)
+  tiendaId          Int                   @map("tienda_id")
+  servicioId        Int?                  @map("servicio_id")
+  tipoFalla         String?               @map("tipo_falla") @db.VarChar(60)
+  fechaApertura     DateTime              @map("fecha_apertura") // inicio de la caída
+  fechaReporte      DateTime?             @map("fecha_reporte") // reporte al operador
+  fechaCierre       DateTime?             @map("fecha_cierre") // restablecimiento
+  conmutacion       Boolean?
+  idCasoOperador    String?               @map("id_caso_operador") @db.VarChar(30)
+  estado            EstadoCaso            @default(abierto)
+  causaRaiz         String?               @map("causa_raiz") @db.VarChar(60)
+  validadoD1        Boolean               @default(false) @map("validado_d1")
+  ultimoAvance      String?               @map("ultimo_avance") @db.VarChar(500)
+  fechaUltimoAvance DateTime?             @map("fecha_ultimo_avance")
+  creadoPorId       Int                   @map("creado_por_id")
+  creadoEn          DateTime              @default(now()) @map("creado_en")
+  tienda            Tienda                @relation(fields: [tiendaId], references: [id], onDelete: Restrict)
+  servicio          ServicioConectividad? @relation(fields: [servicioId], references: [id], onDelete: Restrict)
+  creadoPor         Usuario               @relation("casoCreador", fields: [creadoPorId], references: [id], onDelete: Restrict)
+
+  @@index([tiendaId])
+  @@index([estado])
+  @@map("caso")
 }
