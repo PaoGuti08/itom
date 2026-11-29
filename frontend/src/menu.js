@@ -25,13 +25,8 @@ export function modulosPara(usuario, opciones = false) {
       { texto: "Consultar activos", a: "/activos" },
       // Colaboración TI no ve Compras: sus despachos siguen en Activos
       ...(rol === "colaboracion_ti" ? [{ texto: "Despachos", a: "/despachos" }] : []),
-      // Las POS son activos: su monitoreo e informe diario van aquí
-      ...(rol !== "colaboracion_ti"
-        ? [
-            { texto: "POS Defective y Offline", a: "/pos" },
-            ...(rol === "gestor" ? [{ texto: "Informe diario de POS", a: "/pos/enviar" }] : []),
-          ]
-        : []),
+      // Las POS son activos: desde POS Defective y Offline se abren las recuperadas y el informe diario
+      ...(rol !== "colaboracion_ti" ? [{ texto: "POS Defective y Offline", a: "/pos" }] : []),
       ...(veCelulares ? [{ texto: "Solicitudes de celulares", a: "/celulares" }] : []),
       ...(rol === "gestor" || usuario.esAdmin ? [{ texto: "Revisión de celulares", a: "/celulares/revision" }] : []),
       ...(rol === "colaboracion_ti" ? [{ texto: "Lotes de celulares", a: "/celulares/lotes" }] : []),
