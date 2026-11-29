@@ -1216,3 +1216,7 @@ textarea { font-size: 0.88rem; }
 .tabla-tarde tr.fila-total td.grupo-manana { background: #f7efd9; }
 .indicador-gris { background: #fff; }
 .indicador-gris .punto { background: #9aa3b2; box-shadow: 0 0 0 4px #eceff3; }
+
+/* Fondo suave del inicio en todo ITOM (queda fijo al bajar) */
+body { background: radial-gradient(circle at 15% 10%, #e3ebf8 0, transparent 45%), radial-gradient(circle at 85% 80%, #e6eefb 0, transparent 50%), var(--fondo); background-attachment: fixed; min-height: 100vh; }
+.pagina-inicio { background: none; }
