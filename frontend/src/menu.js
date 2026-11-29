@@ -1,7 +1,7 @@
 // Módulos de ITOM y sus opciones, según el rol.
 // Lo usan el menú de arriba (Encabezado) y las tarjetas del inicio.
 // Una opción sin "a" (dirección) es de un módulo que aún no está construido.
-export function modulosPara(usuario) {
+export function modulosPara(usuario, opciones = false) {
   // El invitado solo consulta los indicadores del Portal de Informes
   if (usuario.rol === "invitado") {
     return [{
@@ -92,15 +92,18 @@ export function modulosPara(usuario) {
     ],
   };
 
-  // Orden del menú y de las tarjetas del inicio. Administración va al final y solo para quien tiene alguna opción.
+  // Orden del menú y de las tarjetas del inicio.
+  // Administración no es un módulo: es soporte de la plataforma y va como ícono arriba (administracionPara).
   // Colaboración TI (Gestor de Activos y Analista de Colaboración IT) solo trabaja con Activos, Conectividad y Tiendas.
   // El Portal de Informes es solo para la gestora y la subgerencia: los regionales no lo ven.
   const modulos = rol === "colaboracion_ti"
-    ? [activos, conectividad, tiendas]
-    : [activos, compras, conectividad, tiendas, backlog, ...(veInforme || usuario.esAdmin ? [informes] : [])];
-  if (administracion.opciones.length > 0) modulos.push(administracion);
-  return modulos;
+    ? [activos, tiendas, conectividad]
+    : [activos, compras, tiendas, conectividad, backlog, ...(veInforme || usuario.esAdmin ? [informes] : [])];
+  return opciones ? administracion : modulos;
 }
+
+// Opciones de Administración (ícono de arriba); vacío si la persona no administra nada
+export const administracionPara = (usuario) => (usuario.rol === "invitado" ? [] : modulosPara(usuario, true).opciones);
 
 // Un módulo está "listo" si tiene al menos una opción con dirección
 export const listo = (m) => m.opciones.some((o) => o.a);

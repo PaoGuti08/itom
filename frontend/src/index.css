@@ -1096,3 +1096,14 @@ a.cargo-nuevo:hover { background: #f9e7c2; }
   .inicio-modulos.con-panel { grid-template-columns: 1fr; }
   .panel-modulo { position: static; }
 }
+
+/* Ícono de Administración, junto a la campana */
+.icono-admin {
+  display: grid; place-items: center; width: 36px; height: 36px; padding: 0;
+  background: transparent; color: #d7deec; border: 0; border-radius: 8px; cursor: pointer;
+}
+.encabezado .icono-admin:hover:not(:disabled),
+.menu-modulo.admin:focus-within .icono-admin { background: rgba(255, 255, 255, 0.12); color: #fff; }
+.menu-modulo.admin.actual .icono-admin { color: #fff; box-shadow: inset 0 -2px 0 #fff; }
+.menu-modulo.admin .submenu { left: auto; right: 0; min-width: 200px; }
+.submenu .titulo-submenu { padding: 6px 16px 4px; font-size: 0.75rem; color: var(--suave); text-transform: uppercase; letter-spacing: 0.04em; }

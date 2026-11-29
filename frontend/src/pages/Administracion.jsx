@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import Encabezado from "../components/Encabezado.jsx";
 import { useSesion } from "../sesion.jsx";
-import { modulosPara } from "../menu.js";
+import { administracionPara } from "../menu.js";
 
 // Descripción de cada opción de Administración
 const DESCRIPCION = {
@@ -11,8 +11,7 @@ const DESCRIPCION = {
 
 export default function Administracion() {
   const { usuario } = useSesion();
-  const modulo = modulosPara(usuario).find((m) => m.titulo === "Administración");
-  const opciones = modulo?.opciones ?? [];
+  const opciones = administracionPara(usuario);
 
   return (
     <>
