@@ -383,3 +383,24 @@ caso("I2-30", {
   assert.equal(dos.status, 401);
   return `Primera ${uno.status} (rol ${uno.body.usuario.rol}) · segunda ${resp(dos)}`;
 });
+
+caso("I2-31", {
+  requisito: "RF04 / RF18", descripcion: "Lista de activos bajo el buscador, según el alcance del usuario",
+  datos: "Gestor (nacional) y coordinador ATN/ATS piden la lista; filtros por estado y página 2",
+  esperado: "Gestor ve todos los no retirados; coordinador solo activos de ATN y ATS; el filtro de estado y la paginación de 25 responden igual que la base",
+}, async () => {
+  const g = await api.get("gestor", "/api/activos");
+  const c = await api.get("coordinador", "/api/activos?pagina=1");
+  const b = await api.get("gestor", "/api/activos?estado=bodega&pagina=2");
+  const x = await api.get("gestor", "/api/activos?estado=perdido");
+  assert.deepEqual([g.status, c.status, b.status, x.status], [200, 200, 200, 400]);
+  assert.equal(g.body.total, await prisma.activo.count({ where: { estado: { not: "retirado" } } }));
+  assert.ok(g.body.activos.length <= 25);
+  const ids = (await prisma.regional.findMany({ where: { abreviacion: { in: ["ATN", "ATS"] } } })).map((r) => r.id);
+  assert.equal(c.body.total, await prisma.activo.count({ where: { estado: { not: "retirado" }, regionalId: { in: ids } } }));
+  assert.ok(c.body.activos.every((a) => ["ATN", "ATS"].includes(a.regional?.abreviacion)));
+  const enBodega = await prisma.activo.count({ where: { estado: "bodega" } });
+  assert.equal(b.body.total, enBodega);
+  assert.equal(b.body.activos.length, Math.max(0, Math.min(25, enBodega - 25)));
+  return `gestor ${g.body.total} activos · coordinador ${c.body.total} (ATN y ATS) · en bodega ${b.body.total}, página 2 con ${b.body.activos.length} · estado no válido ${resp(x)}`;
+});

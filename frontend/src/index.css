@@ -1145,3 +1145,10 @@ a.cargo-nuevo:hover { background: #f9e7c2; }
   text-transform: none; letter-spacing: 0; border-bottom: 1px solid var(--borde);
 }
 .menu-modulo.admin .submenu { padding-top: 0; }
+
+/* Lista de activos bajo el buscador */
+.lista-activos-titulo { margin: 28px 0 10px; align-items: baseline; }
+.lista-activos-titulo h2 { margin: 0; }
+.lista-activos-titulo .suave { margin: 0; }
+.paginacion { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; }
+.paginacion .suave { margin: 0; }

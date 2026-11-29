@@ -58,6 +58,30 @@ const resumen = {
   regional: { select: { abreviacion: true } },
 };
 
+// GET /api/activos?tipo=&estado=&regional=&pagina=  (los activos que el usuario puede ver, por páginas)
+// Es la segunda forma de buscar: recorrer la lista con filtros en vez de escribir un serial
+const POR_PAGINA = 25;
+const ESTADOS = ["bodega", "asignado", "en_reparacion", "retirado"];
+router.get("/", async (req, res) => {
+  const pagina = Math.max(1, Number.parseInt(req.query.pagina, 10) || 1);
+  const tipo = Number.parseInt(req.query.tipo, 10);
+  const regional = Number.parseInt(req.query.regional, 10);
+  const estado = String(req.query.estado || "");
+  if (estado && !ESTADOS.includes(estado)) return res.status(400).json({ error: "Estado no válido" });
+  const alcance = await filtroRegional(req.usuario.sub);
+  const where = {
+    ...alcance,
+    ...(Number.isInteger(regional) && { AND: [{ regionalId: regional }] }),
+    ...(Number.isInteger(tipo) && { modelo: { tipoId: tipo } }),
+    ...(estado ? { estado } : { estado: { not: "retirado" } }),
+  };
+  const [total, activos] = await Promise.all([
+    prisma.activo.count({ where }),
+    prisma.activo.findMany({ where, select: resumen, orderBy: [{ actualizadoEn: "desc" }, { id: "desc" }], skip: (pagina - 1) * POR_PAGINA, take: POR_PAGINA }),
+  ]);
+  res.json({ total, pagina, porPagina: POR_PAGINA, activos });
+});
+
 // GET /api/activos/buscar?q=texto
 router.get("/buscar", async (req, res) => {
   const q = String(req.query.q || "").trim();
