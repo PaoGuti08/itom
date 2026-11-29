@@ -27,8 +27,16 @@ export function modulosPara(usuario) {
       ...(veCelulares ? [{ texto: "Solicitudes de celulares", a: "/celulares" }] : []),
       ...(rol === "gestor" || usuario.esAdmin ? [{ texto: "Revisión de celulares", a: "/celulares/revision" }] : []),
       ...(rol === "colaboracion_ti" ? [{ texto: "Lotes de celulares", a: "/celulares/lotes" }] : []),
-      { texto: "Solicitudes de compra" },
-      ...(rol !== "colaboracion_ti" ? [{ texto: "Renovación", a: "/renovacion" }] : []),
+    ],
+  };
+  // Compras: solicitudes con ticket, órdenes de compra y la renovación por obsolescencia
+  const compras = {
+    titulo: "Compras",
+    texto: "Solicitudes de equipos con ticket, órdenes de compra, recepción y entrega, y la renovación por obsolescencia.",
+    opciones: [
+      { texto: "Solicitudes de compra", a: "/compras" },
+      { texto: "Órdenes de compra", a: "/compras?vista=ordenes" },
+      { texto: "Renovación por obsolescencia", a: "/renovacion" },
     ],
   };
   const conectividad = {
@@ -80,7 +88,7 @@ export function modulosPara(usuario) {
   // El Portal de Informes es solo para la gestora y la subgerencia: los regionales no lo ven.
   const modulos = rol === "colaboracion_ti"
     ? [activos, conectividad, tiendas]
-    : [activos, conectividad, pos, backlog, ...(veInforme || usuario.esAdmin ? [informes] : []), tiendas];
+    : [activos, compras, conectividad, pos, backlog, ...(veInforme || usuario.esAdmin ? [informes] : []), tiendas];
   if (administracion.opciones.length > 0) modulos.push(administracion);
   return modulos;
 }

@@ -39,7 +39,7 @@ export default function Indicadores() {
                 <tbody>
                   {datos.indicadores.map((i) => (
                     <tr key={i.id}>
-                      <td><strong>{i.id}</strong> {i.nombre}</td>
+                      <td><strong>{i.id.slice(0, 2)}</strong> {i.nombre}</td>
                       <td><strong>{i.valor === null ? "Sin datos" : `${i.valor.toLocaleString("es-CO")} %`}</strong></td>
                       <td>{i.meta}</td>
                       <td className="suave">{i.lineaBase}</td>
@@ -63,6 +63,27 @@ export default function Indicadores() {
                 </div>
               </div>
             </section>
+
+            <div className="ficha-dos">
+              <section className="tarjeta">
+                <h2>Compras</h2>
+                <div className="cifras">
+                  <div><strong>{datos.compras.abiertas}</strong><span>solicitudes en curso</span></div>
+                  <div><strong>{datos.compras.renovacion}</strong><span>de renovación por obsolescencia</span></div>
+                  <div><strong>{datos.compras.unidadesRecibidas} / {datos.compras.unidadesEnCompra}</strong><span>unidades recibidas de las compradas</span></div>
+                  <div><strong>{datos.compras.unidadesEntregadas}</strong><span>entregadas</span></div>
+                </div>
+              </section>
+              <section className="tarjeta">
+                <h2>Conectividad</h2>
+                <div className="cifras">
+                  <div><strong>{datos.conectividad.casosAbiertos}</strong><span>casos abiertos</span></div>
+                  <div><strong>{datos.conectividad.sinAvance}</strong><span>con más de 4 h sin avance</span></div>
+                  <div><strong>{datos.conectividad.cerradosMes}</strong><span>cerrados este mes</span></div>
+                  <div><strong>{datos.conectividad.minutosPromedio}</strong><span>minutos promedio de caída</span></div>
+                </div>
+              </section>
+            </div>
 
             <section className="tarjeta tabla-contenedor">
               <h2 className="nota">POS en falla</h2>

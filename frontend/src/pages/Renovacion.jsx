@@ -4,6 +4,7 @@ import { api } from "../api.js";
 import { ESTADOS, fecha } from "../formato.js";
 import { descargarExcel } from "../lib/excel.js";
 import Encabezado from "../components/Encabezado.jsx";
+import { useSesion } from "../sesion.jsx";
 
 // CU06 Consultar candidatos a renovación (RF12): garantía o leasing vencidos, o más de 5 años desde la compra
 const CRITERIOS = [
@@ -21,6 +22,8 @@ export default function Renovacion() {
   const [datos, setDatos] = useState(null);
   const [error, setError] = useState("");
   const navigate = useNavigate();
+  const { usuario } = useSesion();
+  const puedeSolicitar = ["gestor", "coordinador", "analista"].includes(usuario.rol);
 
   function elegir(valor) {
     setCriterio(valor);
@@ -50,6 +53,7 @@ export default function Renovacion() {
           { titulo: "Fin de garantía", ancho: 14, valor: (c) => fecha(c.finGarantia) },
           { titulo: "Fin de leasing", ancho: 14, valor: (c) => fecha(c.finLeasing) },
           { titulo: "Motivo", ancho: 26, valor: motivos },
+          { titulo: "Solicitud de compra", ancho: 14, valor: (c) => c.solicitud ?? "" },
         ],
         filas: datos.candidatos,
       }]);
@@ -62,10 +66,10 @@ export default function Renovacion() {
   return (
     <>
       <Encabezado />
-      <main className="contenido">
-        <Link to="/" className="volver">← Inicio</Link>
+      <main className="contenido ancho">
+        <Link to="/compras" className="volver">← Compras</Link>
         <div className="titulo-con-accion">
-          <h1>Candidatos a renovación</h1>
+          <h1>Renovación por obsolescencia</h1>
           <button type="button" className="secundario" onClick={exportar} disabled={!datos?.candidatos.length}>Exportar a Excel</button>
         </div>
         <p className="suave">Equipos no retirados con la garantía o el leasing vencidos, o con más de 5 años desde la compra.</p>
@@ -86,6 +90,7 @@ export default function Renovacion() {
               <div><strong>{r.garantiaVencida}</strong><span>con garantía vencida</span></div>
               <div><strong>{r.leasingVencido}</strong><span>con leasing vencido</span></div>
               <div><strong>{r.mayor5Anios}</strong><span>con más de 5 años</span></div>
+              <div><strong>{r.conSolicitud}</strong><span>ya con solicitud de compra</span></div>
             </div>
           )}
           {!datos ? (
@@ -95,7 +100,7 @@ export default function Renovacion() {
           ) : (
             <table className="tabla">
               <thead>
-                <tr><th>Serial</th><th>Tipo y modelo</th><th>Estado</th><th>Regional</th><th>Ubicación</th><th>Fin de garantía</th><th>Fin de leasing</th><th>Motivo</th></tr>
+                <tr><th>Serial</th><th>Tipo y modelo</th><th>Estado</th><th>Regional</th><th>Ubicación</th><th>Fin de garantía / leasing</th><th>Motivo</th><th>Compra</th></tr>
               </thead>
               <tbody>
                 {datos.candidatos.map((c) => (
@@ -105,9 +110,15 @@ export default function Renovacion() {
                     <td>{ESTADOS[c.estado]}</td>
                     <td>{c.regional ?? "—"}</td>
                     <td>{c.tienda ?? c.responsable ?? "—"}</td>
-                    <td>{fecha(c.finGarantia)}</td>
-                    <td>{fecha(c.finLeasing)}</td>
+                    <td className="sin-corte">{fecha(c.finGarantia)}{c.finLeasing && <><br /><span className="suave">Leasing {fecha(c.finLeasing)}</span></>}</td>
                     <td>{motivos(c)}</td>
+                    <td onClick={(e) => e.stopPropagation()}>
+                      {c.solicitud ? (
+                        <Link to="/compras" className="mono">{c.solicitud}</Link>
+                      ) : puedeSolicitar ? (
+                        <Link to={`/compras?nueva=renovacion&serial=${encodeURIComponent(c.serial)}&tipo=${encodeURIComponent(c.tipo)}`}>Solicitar</Link>
+                      ) : "—"}
+                    </td>
                   </tr>
                 ))}
               </tbody>
