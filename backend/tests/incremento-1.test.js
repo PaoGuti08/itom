@@ -18,11 +18,11 @@ after(cerrar);
 // ---------- Base de datos ----------
 caso("I1-01", {
   requisito: "Modelo de datos", descripcion: "Las migraciones crean todas las tablas del modelo vigente",
-  datos: "Base vacía + 21 migraciones de Prisma", esperado: "28 tablas en el esquema public (sin contar _prisma_migrations)",
+  datos: "Base vacía + todas las migraciones de Prisma", esperado: "31 tablas en el esquema public (sin contar _prisma_migrations)",
 }, async () => {
   const [{ n }] = await prisma.$queryRaw`SELECT count(*)::int AS n FROM information_schema.tables
     WHERE table_schema = 'public' AND table_type = 'BASE TABLE' AND table_name <> '_prisma_migrations'`;
-  assert.equal(n, 28);
+  assert.equal(n, 31);
   return `${n} tablas`;
 });
 
