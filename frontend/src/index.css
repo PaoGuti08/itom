@@ -1220,3 +1220,5 @@ textarea { font-size: 0.88rem; }
 /* Fondo suave del inicio en todo ITOM (queda fijo al bajar) */
 body { background: radial-gradient(circle at 15% 10%, #e3ebf8 0, transparent 45%), radial-gradient(circle at 85% 80%, #e6eefb 0, transparent 50%), var(--fondo); background-attachment: fixed; min-height: 100vh; }
 .pagina-inicio { background: none; }
+.selector-corte { color: var(--azul); }
+.selector-corte select { color: var(--texto); }
