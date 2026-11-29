@@ -22,6 +22,7 @@ export default function Inicio() {
   return (
     <>
       <Encabezado />
+      <div className="pagina-inicio">
       <main className="contenido">
         <section className="bienvenida">
           <img src={robot} alt="Robot de ITOM" />
@@ -79,6 +80,7 @@ export default function Inicio() {
           )}
         </div>
       </main>
+      </div>
     </>
   );
 }

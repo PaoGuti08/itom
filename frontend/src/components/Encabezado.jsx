@@ -1,6 +1,6 @@
 import { Link, useLocation } from "react-router-dom";
 import { useSesion } from "../sesion.jsx";
-import { modulosPara, administracionPara, listo } from "../menu.js";
+import { administracionPara } from "../menu.js";
 import tommyDerecha from "../assets/tommy-derecha.png";
 import tommyLadeada from "../assets/tommy-ladeada.png";
 import logo from "../assets/itom-logo.png";
@@ -10,12 +10,9 @@ import Campana from "./Campana.jsx";
 export default function Encabezado() {
   const { usuario, cerrar } = useSesion();
   const { pathname } = useLocation();
-  const modulos = modulosPara(usuario);
   const admin = administracionPara(usuario);
 
-  // El módulo en el que estás queda resaltado
-  const actual = (m) => m.opciones.some((o) => o.a && pathname.startsWith(o.a.split("?")[0]));
-
+  // Sin menú de módulos: se entra a cada módulo desde las tarjetas del inicio (el logo lleva al inicio)
   return (
     <header className="encabezado">
       <Link to="/" className="marca" title="Inicio">
@@ -26,29 +23,6 @@ export default function Encabezado() {
         </span>
         <img src={logo} alt="ITOM" className="logo-itom" />
       </Link>
-
-      {modulos.length > 0 && (
-        <nav className="menu">
-          {modulos.map((m) =>
-            listo(m) ? (
-              <div key={m.titulo} className={`menu-modulo${actual(m) ? " actual" : ""}`}>
-                <button type="button" className="menu-titulo" aria-haspopup="true">
-                  {m.titulo} <span aria-hidden="true">▾</span>
-                </button>
-                <ul className="submenu">
-                  {m.opciones.map((o) => (
-                    <li key={o.texto}>
-                      {o.a ? <Link to={o.a}>{o.texto}</Link> : <span className="pronto">{o.texto} <small>Próximamente</small></span>}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : (
-              <span key={m.titulo} className="menu-titulo pronto" title="Próximamente">{m.titulo}</span>
-            ),
-          )}
-        </nav>
-      )}
 
       <div className="usuario">
         {/* El cargo se ve completo; las regionales o la zona salen al pasar el mouse */}
