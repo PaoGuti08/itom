@@ -4,10 +4,10 @@ import { requiereSesion, requiereRol } from "../lib/auth.js";
 import { regionalesPermitidas } from "../lib/alcance.js";
 
 // CU07 Gestionar conectividad y casos (RF13, RF14, RN03).
-// Consultan: gestor, subgerencia, coordinador y analista (cada uno con su alcance de regionales).
+// Consultan: gestor, subgerencia, coordinador, analista y Colaboración TI (cada uno con su alcance de regionales).
 // Registran y actualizan: el gestor.
 const router = Router();
-router.use(requiereSesion, requiereRol("gestor", "subgerencia", "coordinador", "analista"));
+router.use(requiereSesion, requiereRol("gestor", "subgerencia", "coordinador", "analista", "colaboracion_ti"));
 const soloGestor = requiereRol("gestor");
 
 const TIPOS_ENLACE = ["principal", "respaldo", "satelital"];

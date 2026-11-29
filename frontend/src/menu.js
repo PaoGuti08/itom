@@ -31,7 +31,14 @@ export function modulosPara(usuario) {
       ...(rol !== "colaboracion_ti" ? [{ texto: "Renovación", a: "/renovacion" }] : []),
     ],
   };
-  const conectividad = { titulo: "Conectividad", texto: "Servicios de conectividad por sede y sus casos con el operador.", opciones: [] };
+  const conectividad = {
+    titulo: "Conectividad",
+    texto: "Servicios de conectividad por sede y sus casos con el operador.",
+    opciones: [
+      { texto: "Servicios por tienda", a: "/conectividad" },
+      { texto: "Casos", a: "/conectividad?vista=casos" },
+    ],
+  };
   const pos = {
     titulo: "POS",
     texto: "Corte de monitoreo, novedades de POS por coordinador e informe diario.",

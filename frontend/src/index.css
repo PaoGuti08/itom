@@ -1061,3 +1061,10 @@ a.cargo-nuevo:hover { background: #f9e7c2; }
   font-size: 0.9rem; border: 1px solid var(--borde); border-radius: 8px; background: #f7f8fb; white-space: nowrap;
 }
 .regional-fija .suave.bloque { margin-top: 4px; }
+/* Conectividad: filtros en una línea y formularios a lo ancho */
+.filtros-conectividad { align-items: center; }
+.filtros-conectividad .buscador { margin-bottom: 0; }
+.filtros-conectividad select { width: auto; margin-top: 0; }
+.formulario.form-conectividad { width: auto; max-width: 980px; }
+.form-conectividad .fila { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.form-conectividad .opcion { align-self: center; }

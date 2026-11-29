@@ -28,6 +28,7 @@ import RevisionCelulares from "./pages/RevisionCelulares.jsx";
 import LotesCelulares from "./pages/LotesCelulares.jsx";
 import LoteCelulares from "./pages/LoteCelulares.jsx";
 import Renovacion from "./pages/Renovacion.jsx";
+import Conectividad from "./pages/Conectividad.jsx";
 import Indicadores from "./pages/Indicadores.jsx";
 
 // Solo deja ver la pantalla si hay sesión.
@@ -81,6 +82,7 @@ export default function App() {
       <Route path="/informes/pos-semanal" element={<Protegida><InformeSemanal /></Protegida>} />
       <Route path="/informes/indicadores" element={<Protegida><Indicadores /></Protegida>} />
       <Route path="/renovacion" element={<Protegida><Renovacion /></Protegida>} />
+      <Route path="/conectividad" element={<Protegida><Conectividad /></Protegida>} />
 
       {/* Administración */}
       <Route path="/administracion" element={<Protegida><Administracion /></Protegida>} />

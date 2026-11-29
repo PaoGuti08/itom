@@ -80,12 +80,19 @@ caso("I6-05", {
 });
 
 caso("I6-06", {
-  requisito: "CU07 / RF18", descripcion: "Colaboración TI no entra a Conectividad",
-  datos: "Usuario de Colaboración TI", esperado: "403",
+  requisito: "CU07 / RF18", descripcion: "Colaboración TI consulta Conectividad pero no registra; el invitado no entra",
+  datos: "Usuario de Colaboración TI (nacional) e invitado", esperado: "Colaboración: 200 al consultar y 403 al registrar; invitado: 403",
 }, async () => {
   const r = await api.get("colaboracion", "/api/conectividad/servicios");
-  assert.equal(r.status, 403);
-  return resp(r);
+  assert.equal(r.status, 200);
+  const p = await api.post("colaboracion", "/api/conectividad/casos", { ticket: "TK-4999", tienda: atn, fechaApertura: haceHoras(1) });
+  assert.equal(p.status, 403);
+  const { firmarToken } = await import("../src/lib/auth.js");
+  const { request, app } = await import("./helpers.js");
+  const u = await prisma.usuario.findFirst({ where: { rol: "invitado" } });
+  const i = await request(app).get("/api/conectividad/servicios").set("Authorization", `Bearer ${firmarToken(u)}`);
+  assert.equal(i.status, 403);
+  return `colaboración consulta ${r.body.length} servicios · registrar: ${resp(p)} · invitado: ${resp(i)}`;
 });
 
 // ---------- Casos (RF14, RN03) ----------
