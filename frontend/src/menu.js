@@ -20,26 +20,30 @@ export function modulosPara(usuario, opciones = false) {
 
   const activos = {
     titulo: "Activos",
-    texto: "Consulta equipos por serial, IMEI o responsable, las POS en falla y las solicitudes de celulares.",
+    texto: "Consulta los equipos ya comprados por serial, IMEI o responsable, y las POS en falla.",
     opciones: [
+      // Los celulares (y todo equipo) aparecen aquí cuando ya se compraron y entraron al inventario
       { texto: "Consultar activos", a: "/activos" },
-      // Colaboración TI no ve Compras: sus despachos siguen en Activos
-      ...(rol === "colaboracion_ti" ? [{ texto: "Despachos", a: "/despachos" }] : []),
       // Las POS son activos: desde POS Defective y Offline se abren las recuperadas y el informe diario
       ...(rol !== "colaboracion_ti" ? [{ texto: "POS Defective y Offline", a: "/pos" }] : []),
+    ],
+  };
+  // Compras: solicitudes con ticket, órdenes de compra, renovación por obsolescencia, celulares y despachos.
+  // Colaboración TI solo ve aquí sus lotes de celulares y los despachos.
+  const compras = {
+    titulo: "Compras",
+    texto: "Solicitudes de equipos y de celulares, órdenes de compra, renovación por obsolescencia y despachos a las regionales.",
+    opciones: [
+      ...(rol !== "colaboracion_ti"
+        ? [
+            { texto: "Solicitudes de compra", a: "/compras" },
+            { texto: "Órdenes de compra", a: "/compras?vista=ordenes" },
+            { texto: "Renovación por obsolescencia", a: "/renovacion" },
+          ]
+        : []),
       ...(veCelulares ? [{ texto: "Solicitudes de celulares", a: "/celulares" }] : []),
       ...(rol === "gestor" || usuario.esAdmin ? [{ texto: "Revisión de celulares", a: "/celulares/revision" }] : []),
       ...(rol === "colaboracion_ti" ? [{ texto: "Lotes de celulares", a: "/celulares/lotes" }] : []),
-    ],
-  };
-  // Compras: solicitudes con ticket, órdenes de compra y la renovación por obsolescencia
-  const compras = {
-    titulo: "Compras",
-    texto: "Solicitudes de equipos con ticket, órdenes de compra, renovación por obsolescencia y despachos a las regionales.",
-    opciones: [
-      { texto: "Solicitudes de compra", a: "/compras" },
-      { texto: "Órdenes de compra", a: "/compras?vista=ordenes" },
-      { texto: "Renovación por obsolescencia", a: "/renovacion" },
       { texto: "Despachos", a: "/despachos" },
     ],
   };
@@ -88,10 +92,11 @@ export function modulosPara(usuario, opciones = false) {
 
   // Orden del menú y de las tarjetas del inicio.
   // Administración no es un módulo: es soporte de la plataforma y va como ícono arriba (administracionPara).
-  // Colaboración TI (Gestor de Activos y Analista de Colaboración IT) solo trabaja con Activos, Conectividad y Tiendas.
+  // Colaboración TI (Gestor de Activos y Analista de Colaboración IT) trabaja con Activos, Compras (lotes de celulares
+  // y despachos), Tiendas y Conectividad.
   // El Portal de Informes es solo para la gestora y la subgerencia: los regionales no lo ven.
   const modulos = rol === "colaboracion_ti"
-    ? [activos, tiendas, conectividad]
+    ? [activos, compras, tiendas, conectividad]
     : [activos, compras, tiendas, conectividad, backlog, ...(veInforme || usuario.esAdmin ? [informes] : [])];
   return opciones ? administracion : modulos;
 }

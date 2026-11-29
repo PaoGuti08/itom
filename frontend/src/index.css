@@ -1231,3 +1231,4 @@ body { background: radial-gradient(circle at 15% 10%, #e3ebf8 0, transparent 45%
 .nota-semaforo { display: grid; gap: 6px; margin-top: 14px; font-size: 0.82rem; }
 .nota-semaforo > div { display: flex; align-items: center; gap: 6px; }
 .etiqueta-semaforo { display: inline-block; min-width: 130px; font-weight: 600; }
+.inicio-modulos .modulos > button.modulo { justify-content: flex-start; }
