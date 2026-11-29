@@ -1124,7 +1124,9 @@ a.cargo-nuevo:hover { background: #f9e7c2; }
 /* Barra superior: el azul oscuro queda como contorno y el fondo es un azul más suave y translúcido */
 .encabezado {
   top: 8px; margin: 8px 16px 0; border-radius: 14px;
-  background: rgba(36, 70, 135, 0.82); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  background: rgba(92, 128, 190, 0.72); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
   border: 2px solid var(--azul-osc); box-shadow: 0 4px 16px rgba(11, 26, 58, 0.12);
 }
 .pagina-inicio { min-height: calc(100vh - 64px); }
+.encabezado .usuario small { color: #eef2fa; }
+.encabezado button.salir, .encabezado .icono-admin, .encabezado .campana button.icono { color: #fff; }
