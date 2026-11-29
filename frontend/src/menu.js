@@ -20,10 +20,18 @@ export function modulosPara(usuario) {
 
   const activos = {
     titulo: "Activos",
-    texto: "Consulta equipos por serial, IMEI o responsable, y sigue los despachos.",
+    texto: "Consulta equipos por serial, IMEI o responsable, sigue los despachos y las POS en falla.",
     opciones: [
       { texto: "Consultar activos", a: "/activos" },
       { texto: "Despachos", a: "/despachos" },
+      // Las POS son activos: su monitoreo e informe diario van aquí
+      ...(rol !== "colaboracion_ti"
+        ? [
+            { texto: "POS Defective y Offline", a: "/pos" },
+            { texto: "POS recuperadas", a: "/pos?vista=recuperados" },
+            ...(rol === "gestor" ? [{ texto: "Enviar informe de POS", a: "/pos/enviar" }] : []),
+          ]
+        : []),
       ...(veCelulares ? [{ texto: "Solicitudes de celulares", a: "/celulares" }] : []),
       ...(rol === "gestor" || usuario.esAdmin ? [{ texto: "Revisión de celulares", a: "/celulares/revision" }] : []),
       ...(rol === "colaboracion_ti" ? [{ texto: "Lotes de celulares", a: "/celulares/lotes" }] : []),
@@ -45,15 +53,6 @@ export function modulosPara(usuario) {
     opciones: [
       { texto: "Servicios por tienda", a: "/conectividad" },
       { texto: "Casos", a: "/conectividad?vista=casos" },
-    ],
-  };
-  const pos = {
-    titulo: "POS",
-    texto: "Corte de monitoreo, novedades de POS por coordinador e informe diario.",
-    opciones: [
-      { texto: "Defective y Offline", a: "/pos" },
-      { texto: "Recuperados", a: "/pos?vista=recuperados" },
-      ...(rol === "gestor" ? [{ texto: "Enviar informe", a: "/pos/enviar" }] : []),
     ],
   };
   const backlog = {
@@ -96,7 +95,7 @@ export function modulosPara(usuario) {
   // El Portal de Informes es solo para la gestora y la subgerencia: los regionales no lo ven.
   const modulos = rol === "colaboracion_ti"
     ? [activos, conectividad, tiendas]
-    : [activos, compras, conectividad, pos, backlog, ...(veInforme || usuario.esAdmin ? [informes] : []), tiendas];
+    : [activos, compras, conectividad, tiendas, backlog, ...(veInforme || usuario.esAdmin ? [informes] : [])];
   if (administracion.opciones.length > 0) modulos.push(administracion);
   return modulos;
 }
