@@ -30,7 +30,7 @@ export function modulosPara(usuario, opciones = false) {
         ? [
             { texto: "POS Defective y Offline", a: "/pos" },
             { texto: "POS recuperadas", a: "/pos?vista=recuperados" },
-            ...(rol === "gestor" ? [{ texto: "Enviar informe de POS", a: "/pos/enviar" }] : []),
+            ...(rol === "gestor" ? [{ texto: "Informe diario de POS", a: "/pos/enviar" }] : []),
           ]
         : []),
       ...(veCelulares ? [{ texto: "Solicitudes de celulares", a: "/celulares" }] : []),

@@ -78,6 +78,7 @@ export default function App() {
       <Route path="/pos" element={<Protegida><PosFalla /></Protegida>} />
       <Route path="/pos/cargar" element={<Protegida><CargarCorte /></Protegida>} />
       <Route path="/pos/enviar" element={<Protegida><EnviarInforme /></Protegida>} />
+      <Route path="/pos/informe-diario" element={<Protegida><EnviarInforme /></Protegida>} />
       <Route path="/pos/bct" element={<Navigate to="/tiendas" replace />} />
 
       {/* Portal de Informes */}

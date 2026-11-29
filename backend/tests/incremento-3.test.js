@@ -250,3 +250,23 @@ caso("I3-16", {
   assert.equal(despues.status, 403);
   return `Antes ${antes.status} · después ${despues.status}`;
 });
+
+caso("I3-17", {
+  requisito: "CU12 / RF06", descripcion: "Informe diario de la tarde: solucionadas, ya en la mañana, nuevas y tasa de solución",
+  datos: "Miércoles 4:00 p. m.: se recupera A1, sigue C1 y entra B2 (la mañana tenía A1 y C1)",
+  esperado: "Tipo tarde; mañana 2, solucionadas 1, ya en la mañana 1, nuevas 1, tarde 2, tasa de solución 50 %; hay serie de mañanas y de tardes",
+}, async () => {
+  const c = await api.post("gestor", "/api/pos/cortes", { fechaHora: `${masDias(semana, 2)}T21:00:00Z`, archivo: "miercoles-tarde.xlsx", filas: [
+    { fila: 2, host: host(tC, 4), pos: 1, estado: "Offline" },
+    { fila: 3, host: host(tB, 5), pos: 2, estado: "Defective" },
+  ] });
+  assert.equal(c.status, 201, resp(c));
+  const r = await api.get("gestor", `/api/pos/correo/${c.body.corteId}`);
+  const t = r.body.total;
+  assert.equal(r.body.tipo, "tarde");
+  assert.deepEqual([t.manana, t.solucionadas, t.yaEnManana, t.nuevas, t.inoperativos, t.tasaSolucion], [2, 1, 1, 1, 2, 50]);
+  const suma = (k) => r.body.porCoordinador.reduce((s, g) => s + g[k], 0);
+  assert.deepEqual([suma("solucionadas"), suma("yaEnManana"), suma("nuevas")], [1, 1, 1]);
+  assert.ok(r.body.graficaManana.barras.length >= 1 && r.body.graficaTarde.barras.length >= 1);
+  return `mañana ${t.manana} → tarde ${t.inoperativos}: ${t.solucionadas} solucionada, ${t.yaEnManana} ya en la mañana, ${t.nuevas} nueva · tasa ${t.tasaSolucion} % · barras mañana ${r.body.graficaManana.barras.length}, tarde ${r.body.graficaTarde.barras.length}`;
+});

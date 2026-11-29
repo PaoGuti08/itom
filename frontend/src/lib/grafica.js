@@ -38,7 +38,7 @@ function barra(g, x, y, ancho, alto, radio) {
   g.fill();
 }
 
-export function dibujarGrafica(canvas, { barras, promedio }) {
+export function dibujarGrafica(canvas, { barras, promedio }, titulo = "POS defectuosas cada mañana") {
   const W = anchoGrafica(barras.length), H = 260;
   const E = 2; // se dibuja al doble para que se vea nítida
   canvas.width = W * E;
@@ -65,7 +65,7 @@ export function dibujarGrafica(canvas, { barras, promedio }) {
   g.fillStyle = COLOR.titulo;
   g.font = `600 15px ${FUENTE}`;
   g.textAlign = "left";
-  g.fillText("POS defectuosas cada mañana", izq - 24, 24);
+  g.fillText(titulo, izq - 24, 24);
   g.fillStyle = COLOR.texto;
   g.font = `12px ${FUENTE}`;
   g.fillText(`Promedio: ${promedio}`, izq + 4, 43);

@@ -1170,3 +1170,49 @@ textarea { font-size: 0.88rem; }
 .paginacion .numero-pagina:hover:not(:disabled) { background: #eef1f7; color: var(--azul); }
 .paginacion .numero-pagina.actual { background: var(--azul); color: #fff; border-color: var(--azul); cursor: default; }
 .paginacion button.secundario { height: 30px; }
+
+/* Informe diario de POS: indicadores en cápsulas tipo semáforo, gráfica y tablas */
+.capsula { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; white-space: nowrap; }
+.capsula-verde { background: #e3f4ea; color: #1d6b40; }
+.capsula-amarillo { background: #fdf1d6; color: #8a5a00; }
+.capsula-rojo { background: #fbe4e4; color: #a12a2a; }
+.capsula-gris { background: #eef0f4; color: var(--suave); }
+.indicadores { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin: 12px 0 18px; }
+.indicador {
+  position: relative; display: flex; flex-direction: column; gap: 2px; padding: 16px 18px 14px 34px;
+  background: #fff; border: 1px solid var(--borde); border-radius: 16px;
+}
+.indicador .punto { position: absolute; left: 14px; top: 22px; width: 11px; height: 11px; border-radius: 50%; }
+.indicador strong { font-size: 1.55rem; line-height: 1.1; color: var(--texto); }
+.indicador > span:not(.punto) { font-size: 0.86rem; color: var(--texto); }
+.indicador small { font-size: 0.78rem; color: var(--suave); }
+.indicador-verde { border-color: #9fd6b4; background: linear-gradient(135deg, #f3fbf6, #fff); }
+.indicador-verde .punto { background: #2f9e5b; box-shadow: 0 0 0 4px #d6efe0; }
+.indicador-amarillo { border-color: #f0cf85; background: linear-gradient(135deg, #fffaf0, #fff); }
+.indicador-amarillo .punto { background: #e0a019; box-shadow: 0 0 0 4px #fbeccb; }
+.indicador-rojo { border-color: #eba5a5; background: linear-gradient(135deg, #fdf4f4, #fff); }
+.indicador-rojo .punto { background: #d04545; box-shadow: 0 0 0 4px #f8dada; }
+.indicador-azul { border-color: #b9c8ea; background: linear-gradient(135deg, #f3f6fd, #fff); }
+.indicador-azul .punto { background: #3b5bdb; box-shadow: 0 0 0 4px #dde5fa; }
+.informe-columnas { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; align-items: start; }
+.informe-columnas > .tarjeta { margin: 0; }
+.informe-diario > .tarjeta + .tarjeta, .informe-diario .informe-columnas + .tarjeta { margin-top: 16px; }
+.grafica-informe { display: flex; justify-content: center; padding: 16px; overflow-x: auto; }
+.grafica-informe canvas { max-width: 100%; height: auto; }
+.grafica-informe { align-items: center; }
+.tabla .num { text-align: right; }
+.tabla tfoot td { font-weight: 700; background: #f3f5f9; border-bottom: 0; }
+.informe-diario .titulo-con-accion { align-items: flex-end; }
+.informe-diario .titulo-con-accion .suave { margin: 0; }
+.nota-semaforo { margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 0.82rem; }
+.informe-diario .indicadores { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.informe-diario .informe-columnas { grid-template-columns: 1fr; }
+.informe-diario .grafica-informe { min-height: 120px; }
+.tabla-tarde thead tr.grupo th { text-align: center; border-bottom: 1px solid var(--borde); }
+.tabla-tarde thead tr.grupo th[rowspan] { text-align: left; vertical-align: bottom; }
+.tabla-tarde .grupo-manana { background: #fff8e8; }
+.tabla-tarde thead .grupo-tarde { background: #eef2fb; }
+.tabla-tarde tr.fila-total td { font-weight: 700; background: #f3f5f9; }
+.tabla-tarde tr.fila-total td.grupo-manana { background: #f7efd9; }
+.indicador-gris { background: #fff; }
+.indicador-gris .punto { background: #9aa3b2; box-shadow: 0 0 0 4px #eceff3; }

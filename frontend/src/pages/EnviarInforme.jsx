@@ -1,22 +1,60 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api.js";
-import { dibujarGrafica } from "../lib/grafica.js";
+import { dibujarGrafica, anchoGrafica } from "../lib/grafica.js";
 import Encabezado from "../components/Encabezado.jsx";
 
-const cuando = (v) => new Date(v).toLocaleString("es-CO", { dateStyle: "short", timeStyle: "short" });
-const escapar = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+// Informe diario de POS: el indicador de indisponibilidad del corte elegido en gráficas, tablas y semáforos.
+// El primer corte del día es el informe de la mañana; los siguientes, el de la tarde (comparado con la mañana).
+const cuando = (v) => new Date(v).toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short" });
+const fechaCorta = (v) => new Date(v).toLocaleDateString("es-CO", { day: "2-digit", month: "short" });
+const pct = (v) => (v == null ? "Sin dato" : `${v.toLocaleString("es-CO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} %`);
+const DIAS_CRITICOS = 9;
+
+// Semáforo del % inoperativo: verde si cumple la meta de disponibilidad (≥ 98 %), amarillo hasta 5 %, rojo más
+const semaforo = (p) => (p == null ? "gris" : p <= 2 ? "verde" : p <= 5 ? "amarillo" : "rojo");
+const Capsula = ({ color, children }) => <span className={`capsula capsula-${color}`}>{children}</span>;
+
+// Indicador grande en cápsula: valor, nombre y una línea de apoyo
+const Indicador = ({ color, valor, nombre, apoyo }) => (
+  <div className={`indicador indicador-${color}`}>
+    <span className="punto" aria-hidden="true" />
+    <strong>{valor}</strong>
+    <span>{nombre}</span>
+    {apoyo && <small>{apoyo}</small>}
+  </div>
+);
+
+// Tabla de puestos, inoperativos y % con su semáforo
+function TablaIndicador({ titulo, filas, total, campo }) {
+  return (
+    <section className="tarjeta tabla-contenedor">
+      <h2 className="titulo-tabla">{titulo}</h2>
+      <table className="tabla">
+        <thead><tr><th>{campo === "coordinador" ? "Coordinador" : "Regional"}</th><th className="num">Puestos POS</th><th className="num">Inoperativos</th><th>% inoperativo</th></tr></thead>
+        <tbody>
+          {filas.map((f) => (
+            <tr key={f[campo]}>
+              <td>{f[campo]}</td><td className="num">{f.puestos}</td><td className="num">{f.inoperativos}</td>
+              <td><Capsula color={semaforo(f.porcentaje)}>{pct(f.porcentaje)}</Capsula></td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr><td>Total</td><td className="num">{total.puestos}</td><td className="num">{total.inoperativos}</td><td><Capsula color={semaforo(total.porcentaje)}>{pct(total.porcentaje)}</Capsula></td></tr>
+        </tfoot>
+      </table>
+    </section>
+  );
+}
 
 export default function EnviarInforme() {
   const [cortes, setCortes] = useState([]);
   const [corteId, setCorteId] = useState("");
   const [datos, setDatos] = useState(null);
-  const [saludo, setSaludo] = useState("");
-  const [imagen, setImagen] = useState(null);
-  const [aviso, setAviso] = useState("");
   const [error, setError] = useState("");
-  const [enviando, setEnviando] = useState(false);
-  const lienzo = useRef(null);
+  const lienzoManana = useRef(null);
+  const lienzoTarde = useRef(null);
 
   // Lista de cortes; se elige el último
   useEffect(() => {
@@ -28,121 +66,135 @@ export default function EnviarInforme() {
       .catch((err) => setError(err.message));
   }, []);
 
-  function cargar(id) {
-    setDatos(null);
-    setError("");
-    api(`/pos/correo/${id}`)
-      .then((d) => {
-        setDatos(d);
-        setSaludo(d.envio ? d.envio.saludo : d.saludo); // si ya se envió, se ve tal como salió
-      })
-      .catch((err) => setError(err.message));
-  }
   useEffect(() => {
     if (!corteId) return;
-    setAviso("");
-    cargar(corteId);
+    setDatos(null);
+    setError("");
+    api(`/pos/correo/${corteId}`).then(setDatos).catch((err) => setError(err.message));
   }, [corteId]);
 
-  // La gráfica se dibuja en el canvas y se pasa a imagen (se ve en la vista previa y se envía)
+  // Gráficas de las mañanas y de las tardes
   useEffect(() => {
-    if (datos?.grafica && lienzo.current) {
-      dibujarGrafica(lienzo.current, datos.grafica);
-      setImagen(lienzo.current.toDataURL("image/png"));
-    } else {
-      setImagen(null);
-    }
+    if (datos?.graficaManana?.barras.length && lienzoManana.current) dibujarGrafica(lienzoManana.current, datos.graficaManana, "POS defectuosas cada mañana");
+    if (datos?.graficaTarde?.barras.length && lienzoTarde.current) dibujarGrafica(lienzoTarde.current, datos.graficaTarde, "POS defectuosas cada tarde");
   }, [datos]);
 
-  async function enviar() {
-    const d = datos.destinatarios;
-    const ok = window.confirm(
-      `Se enviará "${datos.asunto}" a ${d.total} persona(s): ${d.analistas} analista(s), ${d.coordinadores} coordinador(es) y ${d.subgerencia} de subgerencia.\n\n¿Enviar ahora?`,
-    );
-    if (!ok) return;
-    setEnviando(true);
-    setError("");
-    try {
-      const r = await api(`/pos/correo/${corteId}/enviar`, { metodo: "POST", datos: { saludo, imagen } });
-      setAviso(r.mensaje);
-      cargar(corteId); // para mostrar que ya se envió
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setEnviando(false);
-    }
-  }
-
-  // Vista previa: el mismo correo que se envía, con el saludo y la gráfica en su lugar
-  const vista = datos
-    ? datos.html.replace("%%SALUDO%%", escapar(saludo)).replace("cid:grafica-pos", imagen ?? "")
-    : "";
-  const enviado = datos?.envio;
+  const t = datos?.total;
+  const criticos = datos ? datos.detalle.filter((d) => d.dias >= DIAS_CRITICOS).length : 0;
+  const esTarde = datos?.tipo === "tarde";
 
   return (
     <>
       <Encabezado />
-      <main className="contenido">
+      <main className="contenido ancho informe-diario">
         <Link to="/pos" className="volver">← POS en falla</Link>
-        <h1>Enviar informe</h1>
-        <p className="suave">
-          El primer corte del día envía el informe de la mañana; los siguientes, el de la tarde, como respuesta al de la mañana.
-          Le llega a todos los analistas, coordinadores y subgerencia, también a los inactivos temporalmente; no a los inactivos definitivamente.
-        </p>
-
-        {cortes.length === 0 && !error && <p className="suave">Aún no se ha cargado ningún corte.</p>}
-        {cortes.length > 0 && (
-          <div className="formulario tarjeta correo-opciones">
-            <label>
-              Corte
+        <div className="titulo-con-accion">
+          <div>
+            <h1>Informe diario de POS</h1>
+            {datos && <p className="suave">{esTarde ? "Informe de la tarde, comparado con el corte de la mañana" : "Informe de la mañana"} · corte del {cuando(datos.corte.fechaHora)}</p>}
+          </div>
+          {cortes.length > 0 && (
+            <label className="opcion">Corte
               <select value={corteId} onChange={(e) => setCorteId(e.target.value)}>
-                {cortes.map((c) => (
-                  <option key={c.id} value={c.id}>{cuando(c.fechaHora)} · {c.enFalla} en falla</option>
-                ))}
+                {cortes.map((c) => <option key={c.id} value={c.id}>{cuando(c.fechaHora)} · {c.enFalla} en falla</option>)}
               </select>
             </label>
-            {datos && !enviado && (
-              <label>
-                Saludo
-                <textarea rows={2} maxLength={300} value={saludo} onChange={(e) => setSaludo(e.target.value)} />
-              </label>
-            )}
-          </div>
-        )}
+          )}
+        </div>
 
+        {cortes.length === 0 && !error && <p className="suave">Aún no se ha cargado ningún corte.</p>}
         {error && <p className="error">{error}</p>}
-        {aviso && <p className="aviso-ok">{aviso}</p>}
+        {cortes.length > 0 && !datos && !error && <p className="suave">Calculando…</p>}
 
         {datos && (
           <>
             {datos.tiendasSinPuestos > 0 && (
               <p className="aviso-incompleto">
-                {datos.tiendasSinPuestos} tienda(s) activas no tienen puestos POS, así que el % inoperativo puede quedar alto.{" "}
-                <Link to="/pos/bct">Carga el maestro de BCT</Link>.
+                {datos.tiendasSinPuestos} tienda(s) activas no tienen puestos POS, así que el % inoperativo puede quedar alto. <Link to="/pos/bct">Carga el maestro de BCT</Link>.
               </p>
             )}
-            <div className="acciones-correo">
-              <span>
-                <strong>{datos.tipo === "manana" ? "Informe de la mañana" : "Informe de la tarde"}</strong>
-                <small className="suave"> · Asunto: {datos.asunto} · Para: {datos.destinatarios.total} persona(s)</small>
-              </span>
-              {enviado ? (
-                <span className="estado estado-asignado">
-                  Enviado el {cuando(enviado.enviadoEn)} por {enviado.enviadoPor.nombre} a {enviado.destinatarios} persona(s)
-                </span>
-              ) : (
-                <button type="button" onClick={enviar} disabled={enviando || datos.destinatarios.total === 0 || (datos.grafica && !imagen)}>
-                  {enviando ? "Enviando…" : "Enviar informe"}
-                </button>
-              )}
+
+            <div className="indicadores">
+              <Indicador color={semaforo(t.porcentaje)} valor={pct(t.porcentaje)} nombre="inoperativo" apoyo="Meta: ≤ 2 % (disponibilidad ≥ 98 %)" />
+              <Indicador color={t.inoperativos === 0 ? "verde" : "azul"} valor={t.inoperativos} nombre={`POS en falla de ${t.puestos} puestos`}
+                apoyo={esTarde ? `En la mañana: ${t.manana} (${t.diferencia > 0 ? `${t.diferencia} menos` : t.diferencia < 0 ? `${-t.diferencia} más` : "igual"})` : null} />
+              <Indicador color={criticos ? "rojo" : "verde"} valor={criticos} nombre={`con ${DIAS_CRITICOS} días o más`} apoyo={criticos ? "Requieren seguimiento" : "Ninguna vencida"} />
+              {esTarde && <Indicador color={t.tasaSolucion == null ? "gris" : t.tasaSolucion >= 50 ? "verde" : t.tasaSolucion >= 30 ? "amarillo" : "rojo"} valor={t.tasaSolucion == null ? "Sin dato" : `${t.tasaSolucion.toLocaleString("es-CO")} %`} nombre="tasa de solución" apoyo={`${t.solucionadas} solucionadas de ${t.manana} de la mañana`} />}
+              <Indicador color="azul" valor={datos.porCoordinador.filter((c) => semaforo(c.porcentaje) === "verde").length + " de " + datos.porCoordinador.length} nombre="coordinadores en meta" />
             </div>
+
+            <div className="informe-columnas">
+              {[["Mañanas (9 a. m.)", datos.graficaManana, lienzoManana], ["Tardes (4 p. m.)", datos.graficaTarde, lienzoTarde]].map(([nombre, g, ref]) => (
+                <section key={nombre} className="tarjeta grafica-informe">
+                  {g?.barras.length ? <canvas ref={ref} style={{ width: anchoGrafica(g.barras.length) }} /> : <p className="nota suave">Aún no hay cortes de {nombre.toLowerCase()} para la gráfica.</p>}
+                </section>
+              ))}
+            </div>
+
+            {esTarde ? (
+              <section className="tarjeta tabla-contenedor">
+                <h2 className="titulo-tabla">Por coordinador: mañana frente a tarde</h2>
+                <table className="tabla tabla-tarde">
+                  <thead>
+                    <tr className="grupo">
+                      <th rowSpan={2}>Coordinador</th><th rowSpan={2} className="num">Puestos POS</th>
+                      <th className="grupo-manana">☀ Mañana (9 a. m.)</th>
+                      <th colSpan={5} className="grupo-tarde">☾ Tarde (4 p. m.)</th>
+                      <th rowSpan={2}>Diferencia</th><th rowSpan={2}>Tasa de solución</th>
+                    </tr>
+                    <tr>
+                      <th className="num grupo-manana">Inoperativas</th>
+                      <th className="num">Solucionadas</th><th className="num">Ya en la mañana</th><th className="num">Nuevas</th><th className="num">Inoperativas</th><th>% inoperativo</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[...datos.porCoordinador, { ...t, coordinador: "Total", total: true }].map((c) => {
+                      const fila = (
+                        <>
+                          <td>{c.coordinador}</td><td className="num">{c.puestos}</td><td className="num grupo-manana">{c.manana}</td>
+                          <td className="num">{c.solucionadas}</td><td className="num">{c.yaEnManana}</td><td className="num">{c.nuevas}</td><td className="num">{c.inoperativos}</td>
+                          <td><Capsula color={semaforo(c.porcentaje)}>{pct(c.porcentaje)}</Capsula></td>
+                          <td><Capsula color={c.diferencia > 0 ? "verde" : c.diferencia < 0 ? "rojo" : "gris"}>{c.diferencia > 0 ? `▼ ${c.diferencia}` : c.diferencia < 0 ? `▲ ${-c.diferencia}` : "Igual"}</Capsula></td>
+                          <td><Capsula color={c.tasaSolucion == null ? "gris" : c.tasaSolucion >= 50 ? "verde" : c.tasaSolucion >= 30 ? "amarillo" : "rojo"}>{c.tasaSolucion == null ? "Sin dato" : `${c.tasaSolucion.toLocaleString("es-CO")} %`}</Capsula></td>
+                        </>
+                      );
+                      return <tr key={c.coordinador} className={c.total ? "fila-total" : ""}>{fila}</tr>;
+                    })}
+                  </tbody>
+                </table>
+              </section>
+            ) : (
+              <TablaIndicador titulo="Por coordinador" filas={datos.porCoordinador} total={t} campo="coordinador" />
+            )}
+
+            <TablaIndicador titulo="Por regional" filas={datos.porRegional} total={t} campo="regional" />
+
+            <section className="tarjeta tabla-contenedor">
+              <h2 className="titulo-tabla">Detalle de POS en falla</h2>
+              {datos.detalle.length === 0 ? <p className="nota suave">No hay POS defectuosas ni offline en este corte.</p> : (
+                <table className="tabla">
+                  <thead><tr><th>Tienda</th><th className="num">POS</th><th>Estado</th><th>Desde</th><th>Días</th><th>Coordinador</th><th>Observaciones</th><th>Ticket</th><th>Responsable</th></tr></thead>
+                  <tbody>
+                    {datos.detalle.map((d) => (
+                      <tr key={`${d.host}-${d.pos}`}>
+                        <td>{d.host}</td><td className="num">{d.pos}</td>
+                        <td><span className={`estado ${d.estado === "Offline" ? "estado-retirado" : "estado-en_reparacion"}`}>{d.estado}</span></td>
+                        <td>{fechaCorta(d.desde)}</td>
+                        <td><Capsula color={d.dias >= DIAS_CRITICOS ? "rojo" : d.dias >= 3 ? "amarillo" : "verde"}>{d.dias}</Capsula></td>
+                        <td>{d.coordinador}</td><td className="envolver">{d.observaciones}</td><td>{d.ticket}</td><td>{d.responsable}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </section>
+            <p className="suave nota-semaforo">
+              Semáforo del % inoperativo: <Capsula color="verde">≤ 2 %</Capsula> <Capsula color="amarillo">2 a 5 %</Capsula> <Capsula color="rojo">más de 5 %</Capsula> ·
+              {esTarde && <> tasa de solución: <Capsula color="verde">50 % o más</Capsula> <Capsula color="amarillo">30 a 49 %</Capsula> <Capsula color="rojo">menos de 30 %</Capsula> ·</>}
+              días en falla: <Capsula color="verde">0 a 2</Capsula> <Capsula color="amarillo">3 a 8</Capsula> <Capsula color="rojo">{DIAS_CRITICOS} o más</Capsula>
+            </p>
           </>
         )}
-
-        {/* La gráfica se dibuja aquí; en pantalla se ve dentro de la vista previa */}
-        <canvas ref={lienzo} hidden />
-
-        {datos && <section className="tarjeta vista-correo" dangerouslySetInnerHTML={{ __html: vista }} />}
       </main>
     </>
   );
