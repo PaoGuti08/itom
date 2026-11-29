@@ -23,8 +23,6 @@ export default function Compras() {
   const pedida = params.get("vista");
   const vista = pedida === "aprobadas" || (pedida === "revision" && esGestor) ? pedida : "solicitudes";
   const registra = ["gestor", "coordinador", "analista"].includes(usuario.rol);
-  // Desde Renovación: /compras?nueva=renovacion&serial=...
-  const prellenado = params.get("nueva") === "renovacion" ? { motivo: "renovacion_obsolescencia", serialActual: params.get("serial") ?? "", tipoEquipo: params.get("tipo") ?? "" } : null;
 
   return (
     <>
@@ -37,7 +35,7 @@ export default function Compras() {
           {esGestor && <button type="button" className={`enlace pestana${vista === "revision" ? " activa" : ""}`} onClick={() => setParams({ vista: "revision" })}>Revisión de solicitud regional</button>}
           <button type="button" className={`enlace pestana${vista === "aprobadas" ? " activa" : ""}`} onClick={() => setParams({ vista: "aprobadas" })}>Solicitud regional aprobada</button>
         </div>
-        {vista === "solicitudes" && <Solicitudes registra={registra} esGestor={esGestor} prellenado={prellenado} inicial={Number(params.get("solicitud")) || null} />}
+        {vista === "solicitudes" && <Solicitudes ambito="compras" registra={registra} esGestor={esGestor} inicial={Number(params.get("solicitud")) || null} />}
         {vista === "revision" && <Revision />}
         {vista === "aprobadas" && <Aprobadas registra={registra} esGestor={esGestor} />}
       </main>
@@ -46,8 +44,11 @@ export default function Compras() {
 }
 
 // ---------- Solicitudes ----------
-function Solicitudes({ registra, esGestor, prellenado, inicial }) {
-  const [filtro, setFiltro] = useState({ estado: "", motivo: "", q: "" });
+// ámbito "compras" (otros activos, con revisión) o "renovacion" (renovación por obsolescencia: aparte, sin revisión).
+// La página de Renovación usa este mismo listado con ámbito "renovacion".
+export function Solicitudes({ ambito, registra, esGestor, prellenado, inicial }) {
+  const renov = ambito === "renovacion";
+  const [filtro, setFiltro] = useState({ ambito, estado: "", motivo: "", q: "" });
   const [lista, setLista] = useState(null);
   const [error, setError] = useState("");
   const [nueva, setNueva] = useState(Boolean(prellenado));
@@ -68,7 +69,7 @@ function Solicitudes({ registra, esGestor, prellenado, inicial }) {
 
   async function exportar() {
     try {
-      await descargarExcel(`solicitudes-compra-${hoy()}.xlsx`, [{
+      await descargarExcel(`solicitudes-${renov ? "renovacion" : "compra"}-${hoy()}.xlsx`, [{
         nombre: "Solicitudes",
         columnas: [
           { titulo: "Ticket", ancho: 12, valor: (s) => s.ticket },
@@ -82,7 +83,7 @@ function Solicitudes({ registra, esGestor, prellenado, inicial }) {
           { titulo: "Cargo", ancho: 24, valor: (s) => s.cargo },
           { titulo: "Equipo actual", ancho: 16, valor: (s) => s.equipoActual?.serial ?? "" },
           { titulo: "Diagnóstico", ancho: 26, valor: (s) => s.diagnostico },
-          { titulo: "Corte", ancho: 24, valor: (s) => s.corte },
+          ...(renov ? [] : [{ titulo: "Corte", ancho: 24, valor: (s) => s.corte }]),
           { titulo: "Recibidas", ancho: 9, valor: (s) => s.recibidas },
           { titulo: "Entregadas", ancho: 9, valor: (s) => s.entregadas },
           { titulo: "Seriales", ancho: 30, valor: (s) => s.entregas.map((e) => e.serial).join(", ") },
@@ -105,17 +106,19 @@ function Solicitudes({ registra, esGestor, prellenado, inicial }) {
         </form>
         <select value={filtro.estado} onChange={(e) => cambiar("estado", e.target.value)} aria-label="Estado">
           <option value="">Todos los estados</option>
-          {Object.entries(ESTADOS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          {Object.entries(ESTADOS).filter(([k]) => !renov || !["abierta", "denegada"].includes(k)).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
-        <select value={filtro.motivo} onChange={(e) => cambiar("motivo", e.target.value)} aria-label="Motivo">
-          <option value="">Todos los motivos</option>
-          {Object.entries(MOTIVOS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-        </select>
+        {!renov && (
+          <select value={filtro.motivo} onChange={(e) => cambiar("motivo", e.target.value)} aria-label="Motivo">
+            <option value="">Todos los motivos</option>
+            {Object.entries(MOTIVOS).filter(([k]) => k !== "renovacion_obsolescencia").map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+        )}
         <button type="button" className="secundario" onClick={exportar} disabled={!lista?.length}>Exportar a Excel</button>
         {registra && <button type="button" onClick={() => { setNueva(true); setAbierta(null); }}>Nueva solicitud</button>}
       </div>
 
-      {nueva && <FormSolicitud inicial={prellenado} onListo={() => { setNueva(false); cargar(); }} onCancelar={() => setNueva(false)} />}
+      {nueva && <FormSolicitud ambito={ambito} inicial={prellenado} onListo={() => { setNueva(false); cargar(); }} onCancelar={() => setNueva(false)} />}
       {abierta && (
         <DetalleSolicitud id={abierta} registra={registra} esGestor={esGestor}
           onCambio={() => cargar()} onCerrar={() => setAbierta(null)} />
@@ -125,16 +128,16 @@ function Solicitudes({ registra, esGestor, prellenado, inicial }) {
       <section className="tarjeta tabla-contenedor">
         {lista && (
           <div className="cifras">
-            <div><strong>{cuenta("abierta")}</strong><span>abiertas</span></div>
-            <div><strong>{cuenta("aprobada")}</strong><span>aprobadas</span></div>
-            <div><strong>{cuenta("denegada")}</strong><span>denegadas</span></div>
+            {!renov && <div><strong>{cuenta("abierta")}</strong><span>abiertas</span></div>}
+            <div><strong>{cuenta("aprobada")}</strong><span>{renov ? "por recibir" : "aprobadas"}</span></div>
+            {!renov && <div><strong>{cuenta("denegada")}</strong><span>denegadas</span></div>}
             <div><strong>{cuenta("recibida")}</strong><span>recibidas por entregar</span></div>
             <div><strong>{cuenta("cerrada")}</strong><span>cerradas</span></div>
           </div>
         )}
         {!lista ? <p className="nota suave">Cargando…</p> : lista.length === 0 ? <p className="nota suave">No hay solicitudes con este filtro.</p> : (
           <table className="tabla">
-            <thead><tr><th>Ticket</th><th>Fecha</th><th>Regional</th><th>Equipo</th><th>Motivo</th><th>Para</th><th>Corte</th><th>Estado</th></tr></thead>
+            <thead><tr><th>Ticket</th><th>Fecha</th><th>Regional</th><th>Equipo</th><th>{renov ? "Equipo actual" : "Motivo"}</th><th>Para</th>{!renov && <th>Corte</th>}<th>Estado</th></tr></thead>
             <tbody>
               {lista.map((s) => (
                 <tr key={s.id} onClick={() => { setAbierta(s.id); setNueva(false); }}>
@@ -142,9 +145,9 @@ function Solicitudes({ registra, esGestor, prellenado, inicial }) {
                   <td className="sin-corte">{fecha(s.fecha)}</td>
                   <td>{s.regional}</td>
                   <td>{s.tipoEquipo}{s.cantidad > 1 && <> × {s.cantidad}</>}</td>
-                  <td>{MOTIVOS[s.motivo]}{s.equipoActual && <><br /><span className="suave mono">{s.equipoActual.serial}</span></>}</td>
+                  <td>{renov ? <span className="mono">{s.equipoActual?.serial}</span> : MOTIVOS[s.motivo]}{!renov && s.equipoActual && <><br /><span className="suave mono">{s.equipoActual.serial}</span></>}</td>
                   <td>{s.usuarioDestino ?? s.tienda}{s.cargo && <><br /><span className="suave">{s.cargo}</span></>}</td>
-                  <td className="sin-corte">{s.corte.replace("Compra de ", "")}</td>
+                  {!renov && <td className="sin-corte">{s.corte.replace("Compra de ", "")}</td>}
                   <td className="sin-corte">{ESTADOS[s.estado]}{["aprobada", "recibida"].includes(s.estado) && <><br /><span className="suave">{s.recibidas}/{s.cantidad} recibidas · {s.entregadas} entregadas</span></>}</td>
                 </tr>
               ))}
@@ -156,11 +159,11 @@ function Solicitudes({ registra, esGestor, prellenado, inicial }) {
   );
 }
 
-function FormSolicitud({ inicial, onListo, onCancelar }) {
+function FormSolicitud({ ambito, inicial, onListo, onCancelar }) {
   const [tipos, setTipos] = useState([]);
   const [regionales, setRegionales] = useState([]);
   const [f, setF] = useState({
-    ticket: "", motivo: inicial?.motivo ?? "ingreso", tipoEquipo: inicial?.tipoEquipo ?? "", cantidad: 1, regional: "", tienda: "",
+    ticket: "", motivo: ambito === "renovacion" ? "renovacion_obsolescencia" : "ingreso", tipoEquipo: inicial?.tipoEquipo ?? "", cantidad: 1, regional: "", tienda: "",
     usuarioDestino: "", cargo: "", serialActual: inicial?.serialActual ?? "", diagnostico: "", fecha: hoy(), observaciones: "",
   });
   const [error, setError] = useState("");
@@ -186,10 +189,11 @@ function FormSolicitud({ inicial, onListo, onCancelar }) {
 
   return (
     <form className="tarjeta formulario form-conectividad" onSubmit={guardar}>
-      <h2>Nueva solicitud</h2>
+      <h2>{renovacion ? "Nueva solicitud de renovación" : "Nueva solicitud"}</h2>
+      {renovacion && <p className="suave">Solo el ticket y la información general: no pasa por revisión.</p>}
       <div className="fila">
         <label>Ticket<input {...campo("ticket")} required placeholder="Ticket de la mesa de ayuda" /></label>
-        <label>Motivo<select {...campo("motivo")}>{Object.entries(MOTIVOS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+        {!renovacion && <label>Motivo<select {...campo("motivo")}>{Object.entries(MOTIVOS).filter(([k]) => k !== "renovacion_obsolescencia").map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>}
         <label>Fecha<input type="date" {...campo("fecha")} max={hoy()} /></label>
       </div>
       <div className="fila">
@@ -255,7 +259,7 @@ function DetalleSolicitud({ id, registra, esGestor, onCambio, onCerrar }) {
       <p className="suave">
         {MOTIVOS[s.motivo]} · {ESTADOS[s.estado]} · {s.regional}{s.tienda ? ` · tienda ${s.tienda}` : ""} · para {s.usuarioDestino ?? s.nombreTienda}
         {s.equipoActual && <> · renueva <Link to={`/activos/${s.equipoActual.id}`}>{s.equipoActual.serial}</Link></>}
-        {" "}· {s.corte}
+        {s.motivo !== "renovacion_obsolescencia" && <> · {s.corte}</>}
       </p>
       {s.revisadaPor && <p className="suave">{s.estado === "denegada" ? "Denegada" : "Revisada"} por {s.revisadaPor} el {cuando(s.revisadaEn)}</p>}
       {s.estado === "denegada" && <p className="error">Motivo: {s.motivoDenegacion}</p>}

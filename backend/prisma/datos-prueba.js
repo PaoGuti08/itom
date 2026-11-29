@@ -249,18 +249,19 @@ async function main() {
         ticket: "REQ-" + String(3100 + i), regionalId: a.regionalId, tiendaId: a.tiendaId, tipoEquipoId: a.modelo.tipoId, cantidad: 1,
         motivo: "renovacion_obsolescencia", usuarioDestino: a.responsable ?? null, activoActualId: a.id,
         diagnostico: "Equipo obsoleto, lentitud", fecha: sumarDias(hoy, -entero(5, 40)), observaciones: MARCA, creadoPorId: admin.id,
+        estado: "aprobada", // la renovación va aparte de Compras: sin revisión
         ...(a.tiendaId || a.responsable ? {} : { usuarioDestino: "usuario.ficticio99@superm.example" }),
       },
     }));
   }
   // Revisión de la gestora por corte mensual (día 15): del corte ya cerrado hay aprobadas, una denegada
-  // y otras por revisar; las del corte en curso siguen abiertas.
+  // y otras por revisar; las del corte en curso siguen abiertas. La renovación no pasa por revisión.
   const { inicio } = corteDe();
   const revisadas = { aprobadas: 0, denegadas: 0 };
   for (const [i, x] of solicitudes.entries()) {
     const creadoEn = new Date(x.fecha.getTime() + 15 * 3600000);
     const data = { creadoEn };
-    if (creadoEn < inicio && i % 3 !== 2) {
+    if (x.motivo !== "renovacion_obsolescencia" && creadoEn < inicio && i % 3 !== 2) {
       const denegar = revisadas.denegadas === 0;
       Object.assign(data, denegar
         ? { estado: "denegada", motivoDenegacion: "Faltan soportes en el ticket" }
@@ -270,7 +271,7 @@ async function main() {
     await prisma.solicitud.update({ where: { id: x.id }, data });
   }
 
-  console.log(`Datos de prueba: ${solicitudes.length} solicitudes de compra (${viejos.length} de renovación), ${revisadas.aprobadas} aprobadas y ${revisadas.denegadas} denegada`);
+  console.log(`Datos de prueba: ${pedidos.length} solicitudes de compra (${revisadas.aprobadas} aprobadas y ${revisadas.denegadas} denegada) y ${viejos.length} de renovación`);
   // Aperturas recientes: tres tiendas abren en las últimas semanas; dos con su canal ya instalado y una sin él
   const recientes = tiendas.slice(-3);
   for (const [i, t] of recientes.entries()) {

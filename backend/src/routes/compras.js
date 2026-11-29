@@ -75,6 +75,9 @@ router.get("/solicitudes", async (req, res) => {
     where.motivo = req.query.motivo;
   }
   if (req.query.regional) where.regional = { abreviacion: String(req.query.regional).toUpperCase().slice(0, 5) };
+  // ámbito: compras (otros activos) o renovación por obsolescencia, que se manejan en páginas aparte
+  if (req.query.ambito === "renovacion") where.motivo = "renovacion_obsolescencia";
+  else if (req.query.ambito === "compras" && !where.motivo) where.motivo = { not: "renovacion_obsolescencia" };
   const q = texto(req.query.q);
   if (q) where.OR = [{ ticket: { contains: q, mode: "insensitive" } }, { usuarioDestino: { contains: q, mode: "insensitive" } }];
   const lista = await prisma.solicitud.findMany({ where, include: incluir, orderBy: [{ fecha: "desc" }, { id: "desc" }], take: 1000 });
@@ -137,6 +140,8 @@ router.post("/solicitudes", registra, async (req, res) => {
         usuarioDestino, cargo: texto(b.cargo)?.slice(0, 80) ?? actual?.cargoResponsable ?? null,
         activoActualId: actual?.id ?? null, diagnostico: texto(b.diagnostico)?.slice(0, 200) ?? null,
         fecha, observaciones: texto(b.observaciones)?.slice(0, 500) ?? null, creadoPorId: req.usuario.sub,
+        // La renovación por obsolescencia va aparte: solo ticket e información general, sin revisión ni soportes
+        ...(b.motivo === "renovacion_obsolescencia" ? { estado: "aprobada" } : {}),
       },
       include: incluir,
     });
@@ -159,12 +164,14 @@ router.post("/solicitudes/:id/anular", soloGestor, async (req, res) => {
   res.json(plano(n));
 });
 
+const SIN_REVISION = "La renovación por obsolescencia no pasa por revisión";
+
 // ---------- Revisión de la gestora (igual que los celulares; corte mensual) ----------
 // GET /api/compras/revision: abiertas por revisar, aprobadas sin recibir completas y denegadas del corte actual
 router.get("/revision", soloGestor, async (req, res) => {
   const corte = corteDe();
   const lista = await prisma.solicitud.findMany({
-    where: { OR: [{ estado: { in: ["abierta", "aprobada"] } }, { estado: "denegada", revisadaEn: { gte: corte.inicio } }] },
+    where: { motivo: { not: "renovacion_obsolescencia" }, OR: [{ estado: { in: ["abierta", "aprobada"] } }, { estado: "denegada", revisadaEn: { gte: corte.inicio } }] },
     include: incluir,
     orderBy: [{ regional: { abreviacion: "asc" } }, { creadoEn: "asc" }],
   });
@@ -178,7 +185,7 @@ router.get("/revision", soloGestor, async (req, res) => {
 // GET /api/compras/aprobadas: solicitudes aprobadas (o ya recibidas/cerradas), agrupadas por corte
 router.get("/aprobadas", async (req, res) => {
   const lista = await prisma.solicitud.findMany({
-    where: { ...(await alcance(req)), estado: { in: ["aprobada", "recibida", "cerrada"] } },
+    where: { ...(await alcance(req)), motivo: { not: "renovacion_obsolescencia" }, estado: { in: ["aprobada", "recibida", "cerrada"] } },
     include: incluir,
     orderBy: [{ creadoEn: "desc" }],
     take: 1000,
@@ -195,6 +202,7 @@ router.get("/aprobadas", async (req, res) => {
 router.post("/solicitudes/:id/aprobar", soloGestor, async (req, res) => {
   const s = await cargar(req, Number(req.params.id));
   if (!s) return res.status(404).json({ error: "Solicitud no encontrada" });
+  if (s.motivo === "renovacion_obsolescencia") return res.status(400).json({ error: SIN_REVISION });
   if (s.estado !== "abierta") return res.status(400).json({ error: "Solo se aprueban las solicitudes abiertas" });
   const n = await prisma.solicitud.update({
     where: { id: s.id }, data: { estado: "aprobada", revisadaPorId: req.usuario.sub, revisadaEn: new Date(), motivoDenegacion: null }, include: incluir,
@@ -206,6 +214,7 @@ router.post("/solicitudes/:id/aprobar", soloGestor, async (req, res) => {
 router.post("/solicitudes/:id/denegar", soloGestor, async (req, res) => {
   const s = await cargar(req, Number(req.params.id));
   if (!s) return res.status(404).json({ error: "Solicitud no encontrada" });
+  if (s.motivo === "renovacion_obsolescencia") return res.status(400).json({ error: SIN_REVISION });
   if (!["abierta", "aprobada"].includes(s.estado) || s.entregas.length > 0) return res.status(400).json({ error: "Esta solicitud ya no se puede denegar" });
   const motivo = MOTIVOS_DENEGACION.includes(req.body?.motivo) ? req.body.motivo : null;
   const comentario = texto(req.body?.comentario)?.slice(0, 200);
@@ -246,6 +255,7 @@ router.post("/solicitudes/:id/reenviar", registra, async (req, res) => {
 router.post("/solicitudes/:id/deshacer", soloGestor, async (req, res) => {
   const s = await cargar(req, Number(req.params.id));
   if (!s) return res.status(404).json({ error: "Solicitud no encontrada" });
+  if (s.motivo === "renovacion_obsolescencia") return res.status(400).json({ error: SIN_REVISION });
   if (!["aprobada", "denegada"].includes(s.estado) || s.entregas.length > 0) return res.status(400).json({ error: "Esta revisión ya no se puede deshacer" });
   const n = await prisma.solicitud.update({
     where: { id: s.id }, data: { estado: "abierta", revisadaPorId: null, revisadaEn: null, motivoDenegacion: null }, include: incluir,

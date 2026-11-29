@@ -12,7 +12,7 @@ after(cerrar);
 
 const hoy = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" });
 const hace = (dias) => new Date(Date.now() - dias * 86400000).toLocaleDateString("en-CA", { timeZone: "America/Bogota" });
-let solicitud, renovacion, serialNuevo, serialNuevo2;
+let solicitud, kit, renovacion, serialNuevo, serialNuevo2;
 
 async function equipoEnBodega(serial, tipo = "COMPUTADOR PORTATIL") {
   const modelo = await prisma.modeloEquipo.findFirst({ where: { tipo: { nombre: tipo } } });
@@ -49,11 +49,12 @@ caso("I7-03", {
   requisito: "CU05 / RN03", descripcion: "El mismo ticket pide un kit, pero no dos veces el mismo tipo de equipo",
   datos: "REQ-7001 con una diadema (kit) y otra vez con portátil", esperado: "Diadema 201; portátil repetido 409",
 }, async () => {
-  const kit = await api.post("analista", "/api/compras/solicitudes", { ticket: "REQ-7001", regional: "ATN", tipoEquipo: "DIADEMA", motivo: "ingreso", usuarioDestino: "nuevo.usuario@superm.example" });
+  const k = await api.post("analista", "/api/compras/solicitudes", { ticket: "REQ-7001", regional: "ATN", tipoEquipo: "DIADEMA", motivo: "ingreso", usuarioDestino: "nuevo.usuario@superm.example" });
   const rep = await api.post("analista", "/api/compras/solicitudes", { ticket: "REQ-7001", regional: "ATN", tipoEquipo: "COMPUTADOR PORTATIL", motivo: "ingreso", usuarioDestino: "otro@superm.example" });
-  assert.equal(kit.status, 201);
+  assert.equal(k.status, 201);
   assert.equal(rep.status, 409);
-  return `kit ${kit.status} · repetido ${resp(rep)}`;
+  kit = k.body;
+  return `kit ${k.status} · repetido ${resp(rep)}`;
 });
 
 caso("I7-04", {
@@ -68,10 +69,10 @@ caso("I7-04", {
   return [resp(a), resp(b), resp(c)].join(" | ");
 });
 
-// ---------- Renovación por obsolescencia (RF12 dentro de Compras) ----------
+// ---------- Renovación por obsolescencia (RF12, aparte de Compras: sin revisión) ----------
 caso("I7-05", {
   requisito: "CU05 / CU06 / RF12", descripcion: "Solicitud de renovación por obsolescencia desde un candidato a renovación",
-  datos: "Gestor; serial de un candidato a renovación sin solicitud abierta", esperado: "201; la regional, el responsable y el tipo salen del equipo actual; el candidato muestra el ticket",
+  datos: "Gestor; serial de un candidato a renovación sin solicitud abierta", esperado: "201 aprobada sin revisión; la regional, el responsable y el tipo salen del equipo actual; el candidato muestra el ticket",
 }, async () => {
   const cand = (await api.get("gestor", "/api/renovacion")).body.candidatos.find((c) => !c.solicitud && c.estado === "asignado");
   const activo = await prisma.activo.findUnique({ where: { id: cand.id }, include: { modelo: { include: { tipo: true } } } });
@@ -79,10 +80,11 @@ caso("I7-05", {
   assert.equal(r.status, 201, JSON.stringify(r.body));
   assert.equal(r.body.equipoActual.serial, cand.serial);
   assert.equal(r.body.regional, cand.regional);
+  assert.equal(r.body.estado, "aprobada");
   const otra = (await api.get("gestor", "/api/renovacion")).body.candidatos.find((c) => c.id === cand.id);
   assert.equal(otra.solicitud, "REQ-7100");
   renovacion = r.body;
-  return `${r.status} · ${r.body.ticket} renueva ${cand.serial} (${r.body.regional}) · en Renovación: ${otra.solicitud}`;
+  return `${r.status} ${r.body.estado} · ${r.body.ticket} renueva ${cand.serial} (${r.body.regional}) · en Renovación: ${otra.solicitud}`;
 });
 
 caso("I7-06", {
@@ -115,22 +117,26 @@ caso("I7-07", {
 });
 
 caso("I7-08", {
-  requisito: "CU05 / RF10 / RF18", descripcion: "Denegar con motivo (avisa a quien la registró), reenviar y rol sin permiso",
-  datos: "El analista intenta aprobar REQ-7100; la gestora la deniega sin motivo y con «Faltan soportes en el ticket»; la gestora la reenvía",
-  esperado: "403; 400; 200 denegada y notificación al creador; 200 abierta de nuevo",
+  requisito: "CU05 / RF10 / RF18", descripcion: "Denegar con motivo (avisa a quien la registró), reenviar, rol sin permiso y renovación sin revisión",
+  datos: "El analista intenta aprobar la diadema REQ-7001; la gestora la deniega sin motivo y con «Faltan soportes en el ticket» y luego la reenvía; la gestora intenta denegar la renovación REQ-7100",
+  esperado: "403; 400; 200 denegada y notificación al creador; 200 abierta de nuevo; 400 y la renovación no aparece en la revisión",
 }, async () => {
-  const x = await api.post("analista", `/api/compras/solicitudes/${renovacion.id}/aprobar`);
-  const a = await api.post("gestor", `/api/compras/solicitudes/${renovacion.id}/denegar`, {});
-  const b = await api.post("gestor", `/api/compras/solicitudes/${renovacion.id}/denegar`, { motivo: "Faltan soportes en el ticket" });
+  const x = await api.post("analista", `/api/compras/solicitudes/${kit.id}/aprobar`);
+  const a = await api.post("gestor", `/api/compras/solicitudes/${kit.id}/denegar`, {});
+  const b = await api.post("gestor", `/api/compras/solicitudes/${kit.id}/denegar`, { motivo: "Faltan soportes en el ticket" });
   assert.deepEqual([x.status, a.status, b.status], [403, 400, 200]);
   assert.equal(b.body.estado, "denegada");
-  const creador = await prisma.solicitud.findUnique({ where: { id: renovacion.id }, select: { creadoPorId: true } });
+  const creador = await prisma.solicitud.findUnique({ where: { id: kit.id }, select: { creadoPorId: true } });
   const aviso = await prisma.notificacion.findFirst({ where: { usuarioId: creador.creadoPorId, titulo: "Solicitud de compra denegada" }, orderBy: { id: "desc" } });
-  assert.ok(aviso?.mensaje.includes("REQ-7100"));
-  const c = await api.post("gestor", `/api/compras/solicitudes/${renovacion.id}/reenviar`, {});
+  assert.ok(aviso?.mensaje.includes("REQ-7001"));
+  const c = await api.post("gestor", `/api/compras/solicitudes/${kit.id}/reenviar`, {});
   assert.equal(c.status, 200);
   assert.equal(c.body.estado, "abierta");
-  return `${resp(x)} | ${resp(a)} | ${b.body.estado}: ${b.body.motivoDenegacion} · aviso enviado | reenviada: ${c.body.estado}`;
+  const d = await api.post("gestor", `/api/compras/solicitudes/${renovacion.id}/denegar`, { motivo: "Otro", comentario: "x" });
+  assert.equal(d.status, 400);
+  const rev = await api.get("gestor", "/api/compras/revision");
+  assert.ok(!rev.body.solicitudes.some((s) => s.id === renovacion.id));
+  return `${resp(x)} | ${resp(a)} | ${b.body.estado}: ${b.body.motivoDenegacion} · aviso enviado | reenviada: ${c.body.estado} | renovación: ${resp(d)}`;
 });
 
 caso("I7-18", {

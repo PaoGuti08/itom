@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api.js";
 import { ESTADOS, fecha } from "../formato.js";
 import { descargarExcel } from "../lib/excel.js";
 import Encabezado from "../components/Encabezado.jsx";
 import { useSesion } from "../sesion.jsx";
+import { Solicitudes } from "./Compras.jsx";
 
-// CU06 Consultar candidatos a renovación (RF12): garantía o leasing vencidos, o más de 5 años desde la compra
+// CU06 Renovación por obsolescencia (RF12), aparte de Compras: candidatos (garantía o leasing vencidos, o más de
+// 5 años desde la compra) y sus solicitudes, que solo llevan ticket e información general, sin revisión.
 const CRITERIOS = [
   ["", "Todos"],
   ["garantia", "Garantía vencida"],
@@ -18,6 +20,31 @@ const motivos = (c) =>
   [c.garantiaVencida && "Garantía", c.leasingVencido && "Leasing", c.mayor5Anios && "+5 años"].filter(Boolean).join(" · ");
 
 export default function Renovacion() {
+  const [params, setParams] = useSearchParams();
+  const { usuario } = useSesion();
+  const vista = params.get("vista") === "solicitudes" ? "solicitudes" : "candidatos";
+  // Desde un candidato: ?vista=solicitudes&serial=...&tipo=... abre el formulario lleno
+  const prellenado = params.get("serial") ? { serialActual: params.get("serial"), tipoEquipo: params.get("tipo") ?? "" } : null;
+  return (
+    <>
+      <Encabezado />
+      <main className="contenido ancho">
+        <Link to="/" className="volver">← Inicio</Link>
+        <h1>Renovación por obsolescencia</h1>
+        <div className="pestanas">
+          <button type="button" className={`enlace pestana${vista === "candidatos" ? " activa" : ""}`} onClick={() => setParams({})}>Candidatos a renovación</button>
+          <button type="button" className={`enlace pestana${vista === "solicitudes" ? " activa" : ""}`} onClick={() => setParams({ vista: "solicitudes" })}>Solicitudes de renovación</button>
+        </div>
+        {vista === "candidatos" ? <Candidatos /> : (
+          <Solicitudes key={params.toString()} ambito="renovacion" registra={["gestor", "coordinador", "analista"].includes(usuario.rol)}
+            esGestor={usuario.rol === "gestor"} prellenado={prellenado} inicial={Number(params.get("solicitud")) || null} />
+        )}
+      </main>
+    </>
+  );
+}
+
+function Candidatos() {
   const [criterio, setCriterio] = useState("");
   const [datos, setDatos] = useState(null);
   const [error, setError] = useState("");
@@ -53,7 +80,7 @@ export default function Renovacion() {
           { titulo: "Fin de garantía", ancho: 14, valor: (c) => fecha(c.finGarantia) },
           { titulo: "Fin de leasing", ancho: 14, valor: (c) => fecha(c.finLeasing) },
           { titulo: "Motivo", ancho: 26, valor: motivos },
-          { titulo: "Solicitud de compra", ancho: 14, valor: (c) => c.solicitud ?? "" },
+          { titulo: "Solicitud de renovación", ancho: 14, valor: (c) => c.solicitud ?? "" },
         ],
         filas: datos.candidatos,
       }]);
@@ -65,14 +92,10 @@ export default function Renovacion() {
   const r = datos?.resumen;
   return (
     <>
-      <Encabezado />
-      <main className="contenido ancho">
-        <Link to="/compras" className="volver">← Compras</Link>
         <div className="titulo-con-accion">
-          <h1>Renovación por obsolescencia</h1>
+          <p className="suave">Equipos no retirados con la garantía o el leasing vencidos, o con más de 5 años desde la compra.</p>
           <button type="button" className="secundario" onClick={exportar} disabled={!datos?.candidatos.length}>Exportar a Excel</button>
         </div>
-        <p className="suave">Equipos no retirados con la garantía o el leasing vencidos, o con más de 5 años desde la compra.</p>
 
         <div className="opciones">
           {CRITERIOS.map(([valor, texto]) => (
@@ -90,7 +113,7 @@ export default function Renovacion() {
               <div><strong>{r.garantiaVencida}</strong><span>con garantía vencida</span></div>
               <div><strong>{r.leasingVencido}</strong><span>con leasing vencido</span></div>
               <div><strong>{r.mayor5Anios}</strong><span>con más de 5 años</span></div>
-              <div><strong>{r.conSolicitud}</strong><span>ya con solicitud de compra</span></div>
+              <div><strong>{r.conSolicitud}</strong><span>ya con solicitud</span></div>
             </div>
           )}
           {!datos ? (
@@ -100,7 +123,7 @@ export default function Renovacion() {
           ) : (
             <table className="tabla">
               <thead>
-                <tr><th>Serial</th><th>Tipo y modelo</th><th>Estado</th><th>Regional</th><th>Ubicación</th><th>Fin de garantía / leasing</th><th>Motivo</th><th>Compra</th></tr>
+                <tr><th>Serial</th><th>Tipo y modelo</th><th>Estado</th><th>Regional</th><th>Ubicación</th><th>Fin de garantía / leasing</th><th>Motivo</th><th>Solicitud</th></tr>
               </thead>
               <tbody>
                 {datos.candidatos.map((c) => (
@@ -114,9 +137,9 @@ export default function Renovacion() {
                     <td>{motivos(c)}</td>
                     <td onClick={(e) => e.stopPropagation()}>
                       {c.solicitud ? (
-                        <Link to="/compras" className="mono">{c.solicitud}</Link>
+                        <Link to={`/renovacion?vista=solicitudes&solicitud=${c.solicitudId}`} className="mono">{c.solicitud}</Link>
                       ) : puedeSolicitar ? (
-                        <Link to={`/compras?nueva=renovacion&serial=${encodeURIComponent(c.serial)}&tipo=${encodeURIComponent(c.tipo)}`}>Solicitar</Link>
+                        <Link to={`/renovacion?vista=solicitudes&serial=${encodeURIComponent(c.serial)}&tipo=${encodeURIComponent(c.tipo)}`}>Solicitar</Link>
                       ) : "—"}
                     </td>
                   </tr>
@@ -125,7 +148,6 @@ export default function Renovacion() {
             </table>
           )}
         </section>
-      </main>
     </>
   );
 }

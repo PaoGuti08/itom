@@ -28,12 +28,12 @@ export function modulosPara(usuario, opciones = false) {
       ...(rol !== "colaboracion_ti" ? [{ texto: "POS Defective y Offline", a: "/pos" }] : []),
     ],
   };
-  // Compras: solicitudes de compra (otros activos) y de celulares, renovación por obsolescencia y despachos.
+  // Compras: solicitudes de compra (otros activos) y de celulares, y despachos.
   // La revisión regional y las aprobadas se abren desde adentro de cada página (pestañas), no desde el panel.
   // Colaboración TI solo ve aquí sus lotes de celulares y los despachos.
   const compras = {
     titulo: "Compras",
-    texto: "Solicitudes de equipos y de celulares con su revisión, renovación por obsolescencia y despachos a las regionales.",
+    texto: "Solicitudes de equipos y de celulares con su revisión, y despachos a las regionales.",
     opciones: [
       ...(rol !== "colaboracion_ti"
         ? [
@@ -42,9 +42,14 @@ export function modulosPara(usuario, opciones = false) {
         : []),
       ...(veCelulares ? [{ texto: "Solicitudes de celulares", a: "/celulares" }] : []),
       ...(rol === "colaboracion_ti" ? [{ texto: "Lotes de celulares", a: "/celulares/lotes" }] : []),
-      ...(rol !== "colaboracion_ti" ? [{ texto: "Renovación por obsolescencia", a: "/renovacion" }] : []),
       { texto: "Despachos", a: "/despachos" },
     ],
+  };
+  // Renovación por obsolescencia: aparte de Compras; requiere ticket pero no revisión ni soportes
+  const renovacion = {
+    titulo: "Renovación por obsolescencia",
+    texto: "Equipos con garantía o leasing vencidos, o con más de 5 años, y sus solicitudes de renovación con ticket.",
+    opciones: [{ texto: "Candidatos y solicitudes de renovación", a: "/renovacion" }],
   };
   const conectividad = {
     titulo: "Conectividad",
@@ -96,7 +101,7 @@ export function modulosPara(usuario, opciones = false) {
   // El Portal de Informes es solo para la gestora y la subgerencia: los regionales no lo ven.
   const modulos = rol === "colaboracion_ti"
     ? [activos, compras, tiendas, conectividad]
-    : [activos, compras, tiendas, conectividad, backlog, ...(veInforme || usuario.esAdmin ? [informes] : [])];
+    : [activos, compras, renovacion, tiendas, conectividad, backlog, ...(veInforme || usuario.esAdmin ? [informes] : [])];
   return opciones ? administracion : modulos;
 }
 
