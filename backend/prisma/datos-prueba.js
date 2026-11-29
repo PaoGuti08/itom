@@ -34,6 +34,8 @@ const modelos = [
 async function limpiar() {
   await prisma.movimiento.deleteMany({ where: { activo: { observaciones: MARCA } } });
   await prisma.activo.deleteMany({ where: { observaciones: MARCA } });
+  await prisma.caso.deleteMany({ where: { tienda: { cliente: { startsWith: "99" } } } });
+  await prisma.servicioConectividad.deleteMany({ where: { tienda: { cliente: { startsWith: "99" } } } });
   await prisma.tienda.deleteMany({ where: { cliente: { startsWith: "99" } } });
 }
 
@@ -162,6 +164,61 @@ async function main() {
     }
   }
 
+  // Conectividad: cada tienda tiene un canal principal y la mitad también uno de respaldo;
+  // algunos casos cerrados (con su duración) y otros abiertos.
+  const operadores = await prisma.operador.findMany({ orderBy: { id: "asc" } });
+  const tiendas = regionales.flatMap((r) => r.tiendas);
+  let servicios = 0;
+  let casos = 0;
+  for (const [i, t] of tiendas.entries()) {
+    const instalado = sumarDias(hoy, -entero(200, 1500));
+    const principal = await prisma.servicioConectividad.create({
+      data: {
+        operadorId: operadores[i % 2].id, idOperador: "SRV-" + digitos(8), tiendaId: t.id,
+        tipoEnlace: "principal", estado: "activo", motivo: "apertura", contrato: "CT-" + digitos(4),
+        fechaSolicitud: sumarDias(instalado, -entero(20, 45)), fechaInstalacion: instalado,
+        finPermanencia: sumarDias(instalado, 365), observaciones: MARCA,
+      },
+    });
+    servicios++;
+    if (i % 2 === 0) {
+      await prisma.servicioConectividad.create({
+        data: {
+          operadorId: operadores[2 + (i % 3)].id, idOperador: "SRV-" + digitos(8), tiendaId: t.id,
+          tipoEnlace: i % 4 === 0 ? "satelital" : "respaldo", estado: "activo", motivo: "migracion",
+          fechaInstalacion: sumarDias(instalado, entero(30, 150)), observaciones: MARCA,
+        },
+      });
+      servicios++;
+    }
+    // Un caso cerrado por tienda y uno abierto cada tres tiendas
+    const apertura = new Date(hoy.getTime() - entero(3, 25) * 86400000 - entero(0, 600) * 60000);
+    await prisma.caso.create({
+      data: {
+        ticket: "CAS-" + String(1000 + i), tiendaId: t.id, servicioId: principal.id,
+        tipoFalla: ["Sin servicio", "Intermitencia", "Lentitud"][i % 3], fechaApertura: apertura,
+        fechaReporte: new Date(apertura.getTime() + 10 * 60000),
+        fechaCierre: new Date(apertura.getTime() + entero(20, 150) * 60000),
+        conmutacion: i % 2 === 0, estado: "cerrado", causaRaiz: ["Fibra cortada", "Falla eléctrica", "Equipo del operador"][i % 3],
+        validadoTienda: true, creadoPorId: admin.id,
+      },
+    });
+    casos++;
+    if (i % 3 === 0) {
+      const abierto = new Date(hoy.getTime() - entero(2, 40) * 3600000);
+      await prisma.caso.create({
+        data: {
+          ticket: "CAS-" + String(2000 + i), tiendaId: t.id, servicioId: principal.id, tipoFalla: "Sin servicio",
+          fechaApertura: abierto, fechaReporte: new Date(abierto.getTime() + 15 * 60000), conmutacion: i % 2 === 0,
+          estado: "en_validacion_operador", ultimoAvance: "Operador revisa la última milla", fechaUltimoAvance: abierto,
+          creadoPorId: admin.id,
+        },
+      });
+      casos++;
+    }
+  }
+
+  console.log(`Datos de prueba: ${servicios} servicios de conectividad y ${casos} casos`);
   console.log(`Datos de prueba: ${regionales.length * 2} tiendas, ${modelosBD.length} modelos, ${activos} activos y ${movimientos} movimientos`);
 }
 

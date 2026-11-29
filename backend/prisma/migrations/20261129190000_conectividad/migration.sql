@@ -11,7 +11,7 @@ CREATE TYPE "MotivoServicio" AS ENUM ('apertura', 'migracion', 'traslado', 'remo
 CREATE TYPE "TipoCaso" AS ENUM ('conectividad', 'mantenimiento');
 
 -- CreateEnum
-CREATE TYPE "EstadoCaso" AS ENUM ('abierto', 'en_validacion_operador', 'escalado', 'visita_programada', 'pendiente_d1', 'solucionado_por_validar', 'cerrado');
+CREATE TYPE "EstadoCaso" AS ENUM ('abierto', 'en_validacion_operador', 'escalado', 'visita_programada', 'pendiente_tienda', 'solucionado_por_validar', 'cerrado');
 
 -- CreateTable
 CREATE TABLE "operador" (
@@ -57,7 +57,7 @@ CREATE TABLE "caso" (
     "id_caso_operador" VARCHAR(30),
     "estado" "EstadoCaso" NOT NULL DEFAULT 'abierto',
     "causa_raiz" VARCHAR(60),
-    "validado_d1" BOOLEAN NOT NULL DEFAULT false,
+    "validado_tienda" BOOLEAN NOT NULL DEFAULT false,
     "ultimo_avance" VARCHAR(500),
     "fecha_ultimo_avance" TIMESTAMP(3),
     "creado_por_id" INTEGER NOT NULL,
@@ -105,5 +105,5 @@ ALTER TABLE "caso" ADD CONSTRAINT "caso_creado_por_id_fkey" FOREIGN KEY ("creado
 ALTER TABLE "caso" ADD CONSTRAINT ck_caso_fechas CHECK (fecha_cierre IS NULL OR fecha_cierre >= fecha_apertura);
 ALTER TABLE "caso" ADD CONSTRAINT ck_caso_ticket CHECK (length(trim(ticket)) > 0);
 
--- Operadores con los que trabaja el área
-INSERT INTO "operador" (nombre) VALUES ('TIGO COLTEL'), ('ETB'), ('MEDIA COMMERCE'), ('CLARO'), ('STARLINK');
+-- Operadores ficticios (el entorno académico no usa nombres reales de proveedores, RNF05)
+INSERT INTO "operador" (nombre) VALUES ('Operador A'), ('Operador B'), ('Operador C'), ('Operador D'), ('Operador E');

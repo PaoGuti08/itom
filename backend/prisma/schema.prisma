@@ -718,7 +718,7 @@ enum MotivoServicio {
 model ServicioConectividad {
   id               Int             @id @default(autoincrement())
   operadorId       Int             @map("operador_id")
-  idOperador       String          @map("id_operador") @db.VarChar(40) // DS-03082886, ID21859...
+  idOperador       String          @map("id_operador") @db.VarChar(40) // código del servicio que asigna el operador
   tiendaId         Int             @map("tienda_id")
   tipoEnlace       TipoEnlace      @default(principal) @map("tipo_enlace")
   estado           EstadoServicio  @default(en_instalacion)
@@ -750,7 +750,7 @@ enum EstadoCaso {
   en_validacion_operador
   escalado
   visita_programada
-  pendiente_d1
+  pendiente_tienda
   solucionado_por_validar
   cerrado
 }
@@ -770,7 +770,7 @@ model Caso {
   idCasoOperador    String?               @map("id_caso_operador") @db.VarChar(30)
   estado            EstadoCaso            @default(abierto)
   causaRaiz         String?               @map("causa_raiz") @db.VarChar(60)
-  validadoD1        Boolean               @default(false) @map("validado_d1")
+  validadoTienda    Boolean               @default(false) @map("validado_tienda")
   ultimoAvance      String?               @map("ultimo_avance") @db.VarChar(500)
   fechaUltimoAvance DateTime?             @map("fecha_ultimo_avance")
   creadoPorId       Int                   @map("creado_por_id")

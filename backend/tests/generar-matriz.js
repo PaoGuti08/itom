@@ -11,9 +11,10 @@ const NOMBRES = {
   3: "Tercer incremento: informes de POS, maestro de tiendas y preparación para el uso",
   4: "Cuarto incremento: solicitudes de celulares",
   5: "Quinto incremento (entrega final): candidatos a renovación y tablero de indicadores",
+  6: "Sexto incremento (entrega final): conectividad, servicios por tienda y casos con ticket",
 };
 
-const incrementos = [1, 2, 3, 4, 5]
+const incrementos = [1, 2, 3, 4, 5, 6]
   .map((n) => path.join(CARPETA, `incremento-${n}.json`))
   .filter(existsSync)
   .map((f) => JSON.parse(readFileSync(f, "utf8")));

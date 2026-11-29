@@ -111,7 +111,11 @@ async function main() {
     });
   }
 
-    console.log(`Seed listo: ${regionales.length} regionales, ${centros.length} centros, ${tiposEquipo.length} tipos de equipo y ${regionales.length} CEDI`);
+  // Operadores de conectividad (ficticios en el entorno académico, RNF05)
+  for (const nombre of ["Operador A", "Operador B", "Operador C", "Operador D", "Operador E"]) {
+    await prisma.operador.upsert({ where: { nombre }, update: {}, create: { nombre } });
+  }
+  console.log(`Seed listo: ${regionales.length} regionales, ${centros.length} centros, ${tiposEquipo.length} tipos de equipo y ${regionales.length} CEDI`);
 }
 
 main()
