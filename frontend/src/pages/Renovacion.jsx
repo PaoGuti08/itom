@@ -7,17 +7,11 @@ import Encabezado from "../components/Encabezado.jsx";
 import { useSesion } from "../sesion.jsx";
 import { Solicitudes } from "./Compras.jsx";
 
-// CU06 Renovación por obsolescencia (RF12), aparte de Compras: candidatos (garantía o leasing vencidos, o más de
-// 5 años desde la compra) y sus solicitudes, que solo llevan ticket e información general, sin revisión.
-const CRITERIOS = [
-  ["", "Todos"],
-  ["garantia", "Garantía vencida"],
-  ["leasing", "Leasing vencido"],
-  ["antiguedad", "Más de 5 años"],
-];
-
-const motivos = (c) =>
-  [c.garantiaVencida && "Garantía", c.leasingVencido && "Leasing", c.mayor5Anios && "+5 años"].filter(Boolean).join(" · ");
+// CU06 Renovación por obsolescencia (RF12), dentro de Compras pero aparte de las solicitudes de compra:
+// candidatos (equipos fuera de garantía) y sus solicitudes, que solo llevan ticket e información general, sin revisión.
+// Semáforo de prioridad por meses fuera de garantía: alta ≥ 24, media 12 a 23, baja < 12.
+const PRIORIDADES = { alta: ["rojo", "Alta"], media: ["amarillo", "Media"], baja: ["verde", "Baja"] };
+const meses = (n) => `${n} ${n === 1 ? "mes" : "meses"}`;
 
 export default function Renovacion() {
   const [params, setParams] = useSearchParams();
@@ -45,23 +39,16 @@ export default function Renovacion() {
 }
 
 function Candidatos() {
-  const [criterio, setCriterio] = useState("");
+  const [prioridad, setPrioridad] = useState("");
   const [datos, setDatos] = useState(null);
   const [error, setError] = useState("");
   const navigate = useNavigate();
   const { usuario } = useSesion();
   const puedeSolicitar = ["gestor", "coordinador", "analista"].includes(usuario.rol);
 
-  function elegir(valor) {
-    setCriterio(valor);
-    setDatos(null);
-  }
-
   useEffect(() => {
-    api(`/renovacion${criterio ? `?criterio=${criterio}` : ""}`)
-      .then(setDatos)
-      .catch((err) => setError(err.message));
-  }, [criterio]);
+    api("/renovacion").then(setDatos).catch((err) => setError(err.message));
+  }, []);
 
   async function exportar() {
     try {
@@ -78,11 +65,11 @@ function Candidatos() {
           { titulo: "Responsable", ancho: 24, valor: (c) => c.responsable },
           { titulo: "Compra", ancho: 12, valor: (c) => fecha(c.fechaCompra) },
           { titulo: "Fin de garantía", ancho: 14, valor: (c) => fecha(c.finGarantia) },
-          { titulo: "Fin de leasing", ancho: 14, valor: (c) => fecha(c.finLeasing) },
-          { titulo: "Motivo", ancho: 26, valor: motivos },
+          { titulo: "Meses fuera de garantía", ancho: 12, valor: (c) => c.mesesObsolescencia },
+          { titulo: "Prioridad", ancho: 10, valor: (c) => PRIORIDADES[c.prioridad][1] },
           { titulo: "Solicitud de renovación", ancho: 14, valor: (c) => c.solicitud ?? "" },
         ],
-        filas: datos.candidatos,
+        filas: lista,
       }]);
     } catch (err) {
       setError(`No se pudo exportar: ${err.message}`);
@@ -90,51 +77,51 @@ function Candidatos() {
   }
 
   const r = datos?.resumen;
+  const lista = (datos?.candidatos ?? []).filter((c) => !prioridad || c.prioridad === prioridad);
   return (
     <>
         <div className="titulo-con-accion">
-          <p className="suave">Equipos no retirados con la garantía o el leasing vencidos, o con más de 5 años desde la compra.</p>
-          <button type="button" className="secundario" onClick={exportar} disabled={!datos?.candidatos.length}>Exportar a Excel</button>
+          <p className="suave">Equipos no retirados fuera de garantía, por tiempo de obsolescencia (meses desde el fin de la garantía).</p>
+          <button type="button" className="secundario" onClick={exportar} disabled={!lista.length}>Exportar a Excel</button>
         </div>
 
         <div className="opciones">
-          {CRITERIOS.map(([valor, texto]) => (
+          {[["", "Todas"], ...Object.entries(PRIORIDADES).map(([k, [, t]]) => [k, `Prioridad ${t.toLowerCase()}`])].map(([valor, texto]) => (
             <label key={valor} className="opcion">
-              <input type="radio" checked={criterio === valor} onChange={() => elegir(valor)} /> {texto}
+              <input type="radio" checked={prioridad === valor} onChange={() => setPrioridad(valor)} /> {texto}
             </label>
           ))}
         </div>
-
         {error && <p className="error">{error}</p>}
         <section className="tarjeta tabla-contenedor">
           {r && (
             <div className="cifras">
-              <div><strong>{r.total}</strong><span>candidatos</span></div>
-              <div><strong>{r.garantiaVencida}</strong><span>con garantía vencida</span></div>
-              <div><strong>{r.leasingVencido}</strong><span>con leasing vencido</span></div>
-              <div><strong>{r.mayor5Anios}</strong><span>con más de 5 años</span></div>
+              <div><strong>{r.total}</strong><span>fuera de garantía</span></div>
+              <div><strong>{r.alta}</strong><span><span className="capsula capsula-rojo">Alta</span> 24 meses o más</span></div>
+              <div><strong>{r.media}</strong><span><span className="capsula capsula-amarillo">Media</span> 12 a 23 meses</span></div>
+              <div><strong>{r.baja}</strong><span><span className="capsula capsula-verde">Baja</span> menos de 12 meses</span></div>
               <div><strong>{r.conSolicitud}</strong><span>ya con solicitud</span></div>
             </div>
           )}
           {!datos ? (
             <p className="nota suave">Cargando…</p>
-          ) : datos.candidatos.length === 0 ? (
-            <p className="nota suave">No hay equipos para renovar con este criterio.</p>
+          ) : lista.length === 0 ? (
+            <p className="nota suave">No hay equipos fuera de garantía con esta prioridad.</p>
           ) : (
             <table className="tabla">
               <thead>
-                <tr><th>Serial</th><th>Tipo y modelo</th><th>Estado</th><th>Regional</th><th>Ubicación</th><th>Fin de garantía / leasing</th><th>Motivo</th><th>Solicitud</th></tr>
+                <tr><th>Serial</th><th>Tipo y modelo</th><th>Estado</th><th>Regional</th><th>Ubicación</th><th>Fin de garantía</th><th>Obsolescencia</th><th>Solicitud</th></tr>
               </thead>
               <tbody>
-                {datos.candidatos.map((c) => (
+                {lista.map((c) => (
                   <tr key={c.id} onClick={() => navigate(`/activos/${c.id}`)}>
                     <td>{c.serial}</td>
                     <td>{c.tipo}<br /><span className="suave">{[c.fabricante, c.modelo].filter(Boolean).join(" ")}</span></td>
                     <td>{ESTADOS[c.estado]}</td>
                     <td>{c.regional ?? "—"}</td>
                     <td>{c.tienda ?? c.responsable ?? "—"}</td>
-                    <td className="sin-corte">{fecha(c.finGarantia)}{c.finLeasing && <><br /><span className="suave">Leasing {fecha(c.finLeasing)}</span></>}</td>
-                    <td>{motivos(c)}</td>
+                    <td className="sin-corte">{fecha(c.finGarantia)}</td>
+                    <td className="sin-corte"><span className={`capsula capsula-${PRIORIDADES[c.prioridad][0]}`}>{meses(c.mesesObsolescencia)}</span></td>
                     <td onClick={(e) => e.stopPropagation()}>
                       {c.solicitud ? (
                         <Link to={`/renovacion?vista=solicitudes&solicitud=${c.solicitudId}`} className="mono">{c.solicitud}</Link>

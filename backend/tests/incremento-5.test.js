@@ -3,6 +3,7 @@ import { before, after } from "node:test";
 import assert from "node:assert/strict";
 import { prepararBase, cerrar, prisma, api } from "./helpers.js";
 import { matriz, resp } from "./caso.js";
+import { mesesDesde } from "../src/routes/renovacion.js";
 
 const caso = matriz(5);
 before(prepararBase);
@@ -10,27 +11,40 @@ after(cerrar);
 
 // ---------- CU06 Renovación ----------
 caso("I5-01", {
-  requisito: "CU06 / RF12 / RN06", descripcion: "Lista de candidatos a renovación con el criterio que cumple cada uno",
-  datos: "Gestor; 50 activos ficticios (garantía de 3 años y leasing de 4 en portátiles, compras 2019-2025)", esperado: "Solo activos no retirados con garantía o leasing vencidos o más de 5 años; el total coincide con un cálculo manual en SQL",
+  requisito: "CU06 / RF12 / RN06", descripcion: "Lista de candidatos a renovación por obsolescencia: equipos fuera de garantía",
+  datos: "Gestor; 50 activos ficticios (garantía de 3 años, compras 2019-2025)", esperado: "Solo activos no retirados con la garantía vencida; el total coincide con un cálculo manual en SQL",
 }, async () => {
   const r = await api.get("gestor", "/api/renovacion");
   assert.equal(r.status, 200);
-  const [{ n }] = await prisma.$queryRaw`SELECT count(*)::int AS n FROM activo WHERE estado <> 'retirado'
-    AND (fin_garantia <= CURRENT_DATE OR fin_leasing <= CURRENT_DATE OR fecha_compra < CURRENT_DATE - INTERVAL '5 years')`;
+  const [{ n }] = await prisma.$queryRaw`SELECT count(*)::int AS n FROM activo WHERE estado <> 'retirado' AND fin_garantia <= CURRENT_DATE`;
   assert.equal(r.body.resumen.total, n);
-  assert.ok(r.body.candidatos.every((c) => c.estado !== "retirado" && (c.garantiaVencida || c.leasingVencido || c.mayor5Anios)));
-  const s = r.body.resumen;
-  return `${s.total} candidatos (cálculo manual: ${n}) · garantía ${s.garantiaVencida} · leasing ${s.leasingVencido} · +5 años ${s.mayor5Anios}`;
+  assert.ok(r.body.candidatos.every((c) => c.estado !== "retirado" && c.finGarantia));
+  return `${r.body.resumen.total} candidatos fuera de garantía (cálculo manual: ${n})`;
 });
 
 caso("I5-02", {
-  requisito: "CU06 / RF12", descripcion: "Filtrar por criterio",
-  datos: "criterio=leasing", esperado: "Solo activos con leasing vencido",
+  requisito: "CU06 / RF12", descripcion: "Un equipo con garantía vigente no es candidato, aunque tenga más de 5 años o el leasing vencido",
+  datos: "Activo con garantía vigente", esperado: "No aparece en la lista de candidatos",
 }, async () => {
-  const r = await api.get("gestor", "/api/renovacion?criterio=leasing");
-  assert.equal(r.status, 200);
-  assert.ok(r.body.candidatos.every((c) => c.leasingVencido));
-  return `${r.body.candidatos.length} con leasing vencido`;
+  const vigente = await prisma.activo.findFirst({ where: { estado: { not: "retirado" }, finGarantia: { gt: new Date() } } });
+  assert.ok(vigente);
+  const r = await api.get("gestor", "/api/renovacion");
+  assert.ok(!r.body.candidatos.some((c) => c.id === vigente.id));
+  return `${vigente.serial} (garantía hasta ${vigente.finGarantia.toISOString().slice(0, 10)}) no aparece`;
+});
+
+caso("I5-06", {
+  requisito: "CU06 / RF12", descripcion: "Tiempo de obsolescencia en meses y semáforo de prioridad",
+  datos: "Candidatos ficticios; fin de garantía hace 30, 15 y 3 meses", esperado: "Meses desde el fin de la garantía; alta ≥ 24, media 12 a 23, baja < 12; ordenados de mayor a menor",
+}, async () => {
+  const hoy = new Date(Date.UTC(2026, 10, 29));
+  assert.deepEqual([mesesDesde("2024-05-29", hoy), mesesDesde("2025-08-30", hoy), mesesDesde("2026-08-29", hoy)], [30, 14, 3]);
+  const r = await api.get("gestor", "/api/renovacion");
+  const c = r.body.candidatos;
+  assert.ok(c.every((x, i) => i === 0 || c[i - 1].mesesObsolescencia >= x.mesesObsolescencia));
+  assert.ok(c.every((x) => x.prioridad === (x.mesesObsolescencia >= 24 ? "alta" : x.mesesObsolescencia >= 12 ? "media" : "baja")));
+  const s = r.body.resumen;
+  return `alta ${s.alta} · media ${s.media} · baja ${s.baja} · el primero lleva ${c[0]?.mesesObsolescencia} meses fuera de garantía`;
 });
 
 caso("I5-03", {
@@ -44,10 +58,11 @@ caso("I5-03", {
 });
 
 caso("I5-04", {
-  requisito: "CU06", descripcion: "Criterio no válido",
-  datos: "criterio=color", esperado: "400",
+  requisito: "CU06 / RF12", descripcion: "No se pide la renovación por obsolescencia de un equipo en garantía",
+  datos: "Solicitud de renovación con el serial de un equipo con garantía vigente", esperado: "400",
 }, async () => {
-  const r = await api.get("gestor", "/api/renovacion?criterio=color");
+  const vigente = await prisma.activo.findFirst({ where: { estado: "asignado", finGarantia: { gt: new Date() } }, include: { modelo: { include: { tipo: true } } } });
+  const r = await api.post("gestor", "/api/compras/solicitudes", { ticket: "REQ-5004", tipoEquipo: vigente.modelo.tipo.nombre, motivo: "renovacion_obsolescencia", serialActual: vigente.serial });
   assert.equal(r.status, 400);
   return resp(r);
 });

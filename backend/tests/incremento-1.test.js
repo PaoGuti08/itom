@@ -114,16 +114,17 @@ caso("I1-06", {
 });
 
 caso("I1-07", {
-  requisito: "RN06 / RF12", descripcion: "La vista de candidatos a renovación lista garantías vencidas",
-  datos: "50 activos ficticios con garantía de 3 años desde la compra (2019-2025)", esperado: "Solo activos no retirados con garantía o leasing vencido o más de 5 años",
+  requisito: "RN06 / RF12", descripcion: "La vista de candidatos a renovación lista solo los equipos fuera de garantía",
+  datos: "50 activos ficticios con garantía de 3 años desde la compra (2019-2025)", esperado: "Solo activos no retirados con la garantía vencida",
 }, async () => {
   const filas = await prisma.$queryRaw`SELECT * FROM v_candidatos_renovacion`;
   assert.ok(filas.length > 0);
+  const hoy = new Date().toISOString().slice(0, 10);
   for (const f of filas) {
     assert.notEqual(f.estado, "retirado");
-    assert.ok(f.garantia_vencida || f.leasing_vencido || f.mayor_5_anios);
+    assert.ok(f.fin_garantia && f.fin_garantia.toISOString().slice(0, 10) <= hoy);
   }
-  return `${filas.length} candidatos, todos con al menos un criterio`;
+  return `${filas.length} candidatos, todos fuera de garantía`;
 });
 
 // ---------- Autenticación y roles ----------

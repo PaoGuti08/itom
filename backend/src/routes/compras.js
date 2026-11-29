@@ -114,6 +114,10 @@ router.post("/solicitudes", registra, async (req, res) => {
     if (abierta) return res.status(409).json({ error: `El equipo ${serialActual} ya está en la solicitud ${abierta.ticket}` });
   }
   if (b.motivo === "renovacion_obsolescencia" && !actual) return res.status(400).json({ error: "Para la renovación por obsolescencia indique el serial del equipo que se renueva" });
+  // Obsolescencia = equipo fuera de garantía
+  if (b.motivo === "renovacion_obsolescencia" && !(actual.finGarantia && actual.finGarantia.toISOString().slice(0, 10) <= hoyTexto())) {
+    return res.status(400).json({ error: `El equipo ${actual.serial} aún está en garantía${actual.finGarantia ? ` hasta el ${actual.finGarantia.toISOString().slice(0, 10)}` : " (sin fecha de fin de garantía)"}` });
+  }
 
   const abrev = texto(b.regional)?.toUpperCase() ?? actual?.regional?.abreviacion;
   const regional = abrev && (await prisma.regional.findUnique({ where: { abreviacion: abrev } }));

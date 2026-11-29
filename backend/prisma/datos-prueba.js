@@ -222,10 +222,10 @@ async function main() {
     }
   }
 
-  // Compras: solicitudes ficticias; las de renovación salen de equipos con más de 5 años o garantía vencida.
+  // Compras: solicitudes ficticias; las de renovación salen de equipos fuera de garantía.
   const tipos = Object.fromEntries((await prisma.tipoEquipo.findMany()).map((t) => [t.nombre, t.id]));
   const viejos = await prisma.activo.findMany({
-    where: { observaciones: MARCA, estado: "asignado", OR: [{ finGarantia: { lt: hoy } }, { fechaCompra: { lt: sumarDias(hoy, -5 * 365) } }] },
+    where: { observaciones: MARCA, estado: "asignado", finGarantia: { lt: hoy } },
     include: { modelo: true }, take: 4, orderBy: { id: "asc" },
   });
   const pedidos = [
