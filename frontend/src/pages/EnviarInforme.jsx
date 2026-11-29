@@ -96,14 +96,14 @@ export default function EnviarInforme() {
           {cortes.length > 0 && (
             <label className="opcion selector-corte" title="Corte de monitoreo">
               {/* Calendario con reloj: fecha y hora del corte */}
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M21 10V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h6" />
                 <path d="M16 2v4M8 2v4M3 10h18" />
                 <circle cx="17.5" cy="17.5" r="4.5" />
                 <path d="M17.5 15.5v2l1.3 1.3" />
               </svg>
               <select aria-label="Corte" value={corteId} onChange={(e) => setCorteId(e.target.value)}>
-                {cortes.map((c) => <option key={c.id} value={c.id}>{cuando(c.fechaHora)} · {c.enFalla} en falla</option>)}
+                {cortes.map((c) => <option key={c.id} value={c.id}>{cuando(c.fechaHora)}</option>)}
               </select>
             </label>
           )}
