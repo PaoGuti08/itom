@@ -1071,3 +1071,28 @@ a.cargo-nuevo:hover { background: #f9e7c2; }
 .texto-bien { color: #1d6b40; }
 .cifras div span.suave { font-size: 0.78rem; }
 .titulo-tabla { padding: 0 16px; margin-top: 20px; }
+
+/* Inicio: tarjetas iguales con nombre y descripción; al elegir una, sus opciones se abren a la derecha */
+.inicio-modulos { display: grid; grid-template-columns: 1fr; gap: 20px; align-items: start; }
+.inicio-modulos.con-panel { grid-template-columns: minmax(0, 1fr) 340px; }
+.inicio-modulos .modulos { grid-auto-rows: 1fr; }
+.inicio-modulos .modulos > .modulo {
+  display: flex; flex-direction: column; align-items: flex-start; grid-row: auto;
+  min-height: 132px; padding: 22px 24px; text-align: left; font: inherit; color: var(--texto);
+  background: var(--tarjeta); border: 1px solid var(--borde); cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.inicio-modulos .modulos > .modulo > p.suave { margin-bottom: 0; }
+.inicio-modulos .modulos > button.modulo:hover:not(:disabled) { border-color: var(--azul); background: var(--tarjeta); color: var(--texto); }
+.inicio-modulos .modulos > .modulo.elegido { border-color: var(--azul); box-shadow: inset 4px 0 0 var(--azul); }
+.inicio-modulos .modulos > .modulo:disabled { cursor: default; opacity: 1; }
+.inicio-modulos .modulos > .modulo .etiqueta-pronto { margin-top: auto; }
+.panel-modulo { position: sticky; top: 16px; padding: 22px 24px; }
+.titulo-panel { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.titulo-panel h2 { margin: 0; font-size: 1.15rem; }
+.cerrar-panel { padding: 4px 8px; color: var(--suave); font-size: 1rem; }
+.panel-modulo > p.suave { font-size: 0.85rem; line-height: 1.45; margin: 6px 0 14px; }
+@media (max-width: 800px) {
+  .inicio-modulos.con-panel { grid-template-columns: 1fr; }
+  .panel-modulo { position: static; }
+}
