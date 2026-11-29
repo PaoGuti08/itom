@@ -32,6 +32,9 @@ const modelos = [
 ];
 
 async function limpiar() {
+  await prisma.entregaSolicitud.deleteMany({ where: { solicitud: { observaciones: MARCA } } });
+  await prisma.solicitud.deleteMany({ where: { observaciones: MARCA } });
+  await prisma.ordenCompra.deleteMany({ where: { numero: { startsWith: "OC-PRUEBA" } } });
   await prisma.movimiento.deleteMany({ where: { activo: { observaciones: MARCA } } });
   await prisma.activo.deleteMany({ where: { observaciones: MARCA } });
   await prisma.caso.deleteMany({ where: { tienda: { cliente: { startsWith: "99" } } } });
@@ -218,6 +221,43 @@ async function main() {
     }
   }
 
+  // Compras: solicitudes ficticias; las de renovación salen de equipos con más de 5 años o garantía vencida.
+  const tipos = Object.fromEntries((await prisma.tipoEquipo.findMany()).map((t) => [t.nombre, t.id]));
+  const viejos = await prisma.activo.findMany({
+    where: { observaciones: MARCA, estado: "asignado", OR: [{ finGarantia: { lt: hoy } }, { fechaCompra: { lt: sumarDias(hoy, -5 * 365) } }] },
+    include: { modelo: true }, take: 4, orderBy: { id: "asc" },
+  });
+  const pedidos = [
+    ["ingreso", "COMPUTADOR PORTATIL", 1], ["ingreso", "DIADEMA", 1], ["deuda", "COMPUTADOR ESCRITORIO", 1],
+    ["cambio_herramientas", "MONITOR PC", 2], ["encargo_ascenso", "COMPUTADOR PORTATIL", 1], ["hurto_perdida", "CELULAR", 1],
+  ];
+  const solicitudes = [];
+  for (const [i, [motivo, tipo, cantidad]] of pedidos.entries()) {
+    const r = regionales[i % regionales.length];
+    solicitudes.push(await prisma.solicitud.create({
+      data: {
+        ticket: "REQ-" + String(3000 + i), regionalId: r.id, tipoEquipoId: tipos[tipo], cantidad, motivo,
+        usuarioDestino: `usuario.ficticio${String(60 + i).padStart(2, "0")}@superm.example`, cargo: "Cargo de prueba",
+        fecha: sumarDias(hoy, -entero(5, 40)), observaciones: MARCA, creadoPorId: admin.id,
+      },
+    }));
+  }
+  for (const [i, a] of viejos.entries()) {
+    solicitudes.push(await prisma.solicitud.create({
+      data: {
+        ticket: "REQ-" + String(3100 + i), regionalId: a.regionalId, tiendaId: a.tiendaId, tipoEquipoId: a.modelo.tipoId, cantidad: 1,
+        motivo: "renovacion_obsolescencia", usuarioDestino: a.responsable ?? null, activoActualId: a.id,
+        diagnostico: "Equipo obsoleto, lentitud", fecha: sumarDias(hoy, -entero(5, 40)), observaciones: MARCA, creadoPorId: admin.id,
+        ...(a.tiendaId || a.responsable ? {} : { usuarioDestino: "usuario.ficticio99@superm.example" }),
+      },
+    }));
+  }
+  // Una orden de compra con la mitad de las solicitudes
+  const orden = await prisma.ordenCompra.create({ data: { numero: "OC-PRUEBA-1", proveedor: "Proveedor A", fecha: sumarDias(hoy, -3) } });
+  const enCompra = solicitudes.filter((_, i) => i % 2 === 0).map((x) => x.id);
+  await prisma.solicitud.updateMany({ where: { id: { in: enCompra } }, data: { ordenCompraId: orden.id, estado: "en_compra" } });
+
+  console.log(`Datos de prueba: ${solicitudes.length} solicitudes de compra (${viejos.length} de renovación) y 1 orden con ${enCompra.length}`);
   console.log(`Datos de prueba: ${servicios} servicios de conectividad y ${casos} casos`);
   console.log(`Datos de prueba: ${regionales.length * 2} tiendas, ${modelosBD.length} modelos, ${activos} activos y ${movimientos} movimientos`);
 }

@@ -19,6 +19,7 @@ import celularesRouter from "./routes/celulares.js";
 import renovacionRouter from "./routes/renovacion.js";
 import indicadoresRouter from "./routes/indicadores.js";
 import conectividadRouter from "./routes/conectividad.js";
+import comprasRouter from "./routes/compras.js";
 
 const CERT = process.env.HTTPS_CERT;
 // Si ITOM queda detrás de otro servidor que pone el HTTPS (IIS, nginx...), se indica con HTTPS_POR_PROXY=si
@@ -56,6 +57,7 @@ app.use("/api/celulares", celularesRouter);
 app.use("/api/renovacion", renovacionRouter);
 app.use("/api/indicadores", indicadoresRouter);
 app.use("/api/conectividad", conectividadRouter);
+app.use("/api/compras", comprasRouter);
 
 // Prueba rápida de que el servidor está vivo
 app.get("/api/salud", (req, res) => {

@@ -43,9 +43,19 @@ router.get("/", async (req, res) => {
       leasingVencido: f.leasing_vencido,
       mayor5Anios: f.mayor_5_anios,
     }));
+  // Solicitud de compra abierta que ya renueva el equipo (Compras, motivo renovación por obsolescencia)
+  const abiertas = await prisma.solicitud.findMany({
+    where: { activoActualId: { in: lista.map((f) => f.id) }, estado: { notIn: ["cerrada", "anulada"] } },
+    select: { id: true, ticket: true, activoActualId: true },
+  });
+  const porActivo = new Map(abiertas.map((s) => [s.activoActualId, s]));
+  for (const f of lista) {
+    f.solicitud = porActivo.get(f.id)?.ticket ?? null;
+    f.solicitudId = porActivo.get(f.id)?.id ?? null;
+  }
   const cuenta = (campo) => lista.filter((f) => f[campo]).length;
   res.json({
-    resumen: { total: lista.length, garantiaVencida: cuenta("garantiaVencida"), leasingVencido: cuenta("leasingVencido"), mayor5Anios: cuenta("mayor5Anios") },
+    resumen: { total: lista.length, conSolicitud: abiertas.length, garantiaVencida: cuenta("garantiaVencida"), leasingVencido: cuenta("leasingVencido"), mayor5Anios: cuenta("mayor5Anios") },
     candidatos: lista,
   });
 });

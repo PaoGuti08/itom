@@ -1,0 +1,239 @@
+// Séptimo incremento (entrega final): Compras. Solicitudes con ticket, orden de compra, recepción por serial
+// y entrega (CU05, RF09, RF10, RF11, RN01, RN03), con la renovación por obsolescencia dentro de Compras (RF12).
+import { before, after } from "node:test";
+import assert from "node:assert/strict";
+import { prepararBase, cerrar, prisma, api } from "./helpers.js";
+import { matriz, resp } from "./caso.js";
+
+const caso = matriz(7);
+before(prepararBase);
+after(cerrar);
+
+const hoy = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" });
+const hace = (dias) => new Date(Date.now() - dias * 86400000).toLocaleDateString("en-CA", { timeZone: "America/Bogota" });
+let solicitud, renovacion, ordenId, serialNuevo, serialNuevo2;
+
+async function equipoEnBodega(serial, tipo = "COMPUTADOR PORTATIL") {
+  const modelo = await prisma.modeloEquipo.findFirst({ where: { tipo: { nombre: tipo } } });
+  const cedi = await prisma.sede.findFirst({ where: { tipo: "cedi", regional: { abreviacion: "ATN" } } });
+  const r = await api.post("gestor", "/api/activos", { serial, modeloId: modelo.id, destino: { sedeId: cedi.id }, ticket: "REQ-ENT-1", fecha: hace(2) });
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  return r.body;
+}
+
+// ---------- Solicitudes (RF09, RN03) ----------
+caso("I7-01", {
+  requisito: "CU05 / RF09 / RN03", descripcion: "Una solicitud sin ticket no se guarda",
+  datos: "Analista ATN; ingreso de un portátil sin ticket", esperado: "400 · El ticket es obligatorio; la base también lo rechaza",
+}, async () => {
+  const r = await api.post("analista", "/api/compras/solicitudes", { regional: "ATN", tipoEquipo: "COMPUTADOR PORTATIL", motivo: "ingreso", usuarioDestino: "nuevo.usuario@superm.example" });
+  assert.equal(r.status, 400);
+  await assert.rejects(prisma.$executeRawUnsafe(`INSERT INTO solicitud (ticket, regional_id, tipo_equipo_id, motivo, fecha, creado_por_id) SELECT ' ', 1, 1, 'ingreso', CURRENT_DATE, 1`));
+  return `${resp(r)} · la base también lo rechaza (ck_solicitud_ticket)`;
+});
+
+caso("I7-02", {
+  requisito: "CU05 / RF09", descripcion: "Registrar una solicitud de ingreso",
+  datos: "Analista ATN; ticket «req-7001», 2 portátiles para un usuario nuevo", esperado: "201; estado abierta; ticket en mayúsculas",
+}, async () => {
+  const r = await api.post("analista", "/api/compras/solicitudes", { ticket: "req-7001", regional: "ATN", tipoEquipo: "COMPUTADOR PORTATIL", cantidad: 2, motivo: "ingreso", usuarioDestino: "nuevo.usuario@superm.example", cargo: "Analista" });
+  assert.equal(r.status, 201);
+  assert.equal(r.body.ticket, "REQ-7001");
+  assert.equal(r.body.estado, "abierta");
+  solicitud = r.body;
+  return `${r.status} · ${r.body.ticket} ${r.body.tipoEquipo} x${r.body.cantidad} (${r.body.estado})`;
+});
+
+caso("I7-03", {
+  requisito: "CU05 / RN03", descripcion: "El mismo ticket pide un kit, pero no dos veces el mismo tipo de equipo",
+  datos: "REQ-7001 con una diadema (kit) y otra vez con portátil", esperado: "Diadema 201; portátil repetido 409",
+}, async () => {
+  const kit = await api.post("analista", "/api/compras/solicitudes", { ticket: "REQ-7001", regional: "ATN", tipoEquipo: "DIADEMA", motivo: "ingreso", usuarioDestino: "nuevo.usuario@superm.example" });
+  const rep = await api.post("analista", "/api/compras/solicitudes", { ticket: "REQ-7001", regional: "ATN", tipoEquipo: "COMPUTADOR PORTATIL", motivo: "ingreso", usuarioDestino: "otro@superm.example" });
+  assert.equal(kit.status, 201);
+  assert.equal(rep.status, 409);
+  return `kit ${kit.status} · repetido ${resp(rep)}`;
+});
+
+caso("I7-04", {
+  requisito: "CU05 / RF09", descripcion: "Validaciones de la solicitud",
+  datos: "Cantidad 0; sin motivo; regional ajena para el analista ATN (BOS)", esperado: "400, 400 y 403",
+}, async () => {
+  const base = { ticket: "REQ-7002", regional: "ATN", tipoEquipo: "MOUSE", motivo: "deuda", usuarioDestino: "x@superm.example" };
+  const a = await api.post("analista", "/api/compras/solicitudes", { ...base, cantidad: 0 });
+  const b = await api.post("analista", "/api/compras/solicitudes", { ...base, motivo: undefined });
+  const c = await api.post("analista", "/api/compras/solicitudes", { ...base, regional: "BOS" });
+  assert.deepEqual([a.status, b.status, c.status], [400, 400, 403]);
+  return [resp(a), resp(b), resp(c)].join(" | ");
+});
+
+// ---------- Renovación por obsolescencia (RF12 dentro de Compras) ----------
+caso("I7-05", {
+  requisito: "CU05 / CU06 / RF12", descripcion: "Solicitud de renovación por obsolescencia desde un candidato a renovación",
+  datos: "Gestor; serial de un candidato a renovación sin solicitud abierta", esperado: "201; la regional, el responsable y el tipo salen del equipo actual; el candidato muestra el ticket",
+}, async () => {
+  const cand = (await api.get("gestor", "/api/renovacion")).body.candidatos.find((c) => !c.solicitud && c.estado === "asignado");
+  const activo = await prisma.activo.findUnique({ where: { id: cand.id }, include: { modelo: { include: { tipo: true } } } });
+  const r = await api.post("gestor", "/api/compras/solicitudes", { ticket: "REQ-7100", tipoEquipo: activo.modelo.tipo.nombre, motivo: "renovacion_obsolescencia", serialActual: cand.serial.toLowerCase(), diagnostico: "Lentitud" });
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  assert.equal(r.body.equipoActual.serial, cand.serial);
+  assert.equal(r.body.regional, cand.regional);
+  const otra = (await api.get("gestor", "/api/renovacion")).body.candidatos.find((c) => c.id === cand.id);
+  assert.equal(otra.solicitud, "REQ-7100");
+  renovacion = r.body;
+  return `${r.status} · ${r.body.ticket} renueva ${cand.serial} (${r.body.regional}) · en Renovación: ${otra.solicitud}`;
+});
+
+caso("I7-06", {
+  requisito: "CU05 / RF12", descripcion: "Renovación sin equipo actual o con un equipo que ya está en otra solicitud",
+  datos: "Renovación sin serial; renovación del mismo serial de I7-05", esperado: "400; 409",
+}, async () => {
+  const a = await api.post("gestor", "/api/compras/solicitudes", { ticket: "REQ-7101", regional: "ATN", tipoEquipo: "COMPUTADOR PORTATIL", motivo: "renovacion_obsolescencia", usuarioDestino: "x@superm.example" });
+  const b = await api.post("gestor", "/api/compras/solicitudes", { ticket: "REQ-7102", tipoEquipo: renovacion.tipoEquipo, motivo: "renovacion_obsolescencia", serialActual: renovacion.equipoActual.serial });
+  assert.deepEqual([a.status, b.status], [400, 409]);
+  return `${resp(a)} | ${resp(b)}`;
+});
+
+// ---------- Orden de compra (RF10) ----------
+caso("I7-07", {
+  requisito: "CU05 / RF10", descripcion: "Asociar solicitudes a una orden de compra",
+  datos: "Gestor; orden «oc-77» del Proveedor B con REQ-7001 (portátiles)", esperado: "201; la solicitud pasa a en compra",
+}, async () => {
+  const r = await api.post("gestor", "/api/compras/ordenes", { numero: "oc-77", proveedor: "Proveedor B", fecha: hace(1), solicitudes: [solicitud.id] });
+  assert.equal(r.status, 201);
+  ordenId = r.body.id;
+  const s = await api.get("gestor", `/api/compras/solicitudes/${solicitud.id}`);
+  assert.equal(s.body.estado, "en_compra");
+  assert.equal(s.body.ordenCompra.numero, "OC-77");
+  return `${r.status} · ${s.body.ticket} ${s.body.estado} en ${s.body.ordenCompra.numero}`;
+});
+
+caso("I7-08", {
+  requisito: "CU05 / RF10 / RF18", descripcion: "Órdenes: número repetido, solicitud que ya está en compra y rol sin permiso",
+  datos: "Otra orden OC-77; nueva orden con REQ-7001; el analista crea una orden", esperado: "409; 400; 403",
+}, async () => {
+  const a = await api.post("gestor", "/api/compras/ordenes", { numero: "OC-77", proveedor: "Proveedor B", solicitudes: [renovacion.id] });
+  const b = await api.post("gestor", "/api/compras/ordenes", { numero: "OC-78", proveedor: "Proveedor B", solicitudes: [solicitud.id] });
+  const c = await api.post("analista", "/api/compras/ordenes", { numero: "OC-79", proveedor: "Proveedor B", solicitudes: [renovacion.id] });
+  assert.deepEqual([a.status, b.status, c.status], [409, 400, 403]);
+  assert.equal(await prisma.ordenCompra.count({ where: { numero: "OC-78" } }), 0);
+  return [resp(a), resp(b), resp(c)].join(" | ");
+});
+
+// ---------- Recepción por serial (RF10, RN01) ----------
+caso("I7-09", {
+  requisito: "CU05 / RF10", descripcion: "Recibir un equipo por serial",
+  datos: "Portátil «PNUEVO7001» registrado antes en Activos (entrada al CEDI ATN, en bodega)", esperado: "201; 1 de 2 recibidos; la solicitud sigue en compra",
+}, async () => {
+  serialNuevo = (await equipoEnBodega("PNUEVO7001")).serial;
+  const r = await api.post("analista", `/api/compras/solicitudes/${solicitud.id}/recepciones`, { serial: "pnuevo7001", fecha: hoy() });
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  assert.equal(r.body.recibidas, 1);
+  assert.equal(r.body.estado, "en_compra");
+  return `${r.status} · ${r.body.recibidas} de ${r.body.cantidad} recibidos · ${r.body.estado}`;
+});
+
+caso("I7-10", {
+  requisito: "CU05 / RF10 / RN01", descripcion: "Recepción rechazada: serial no registrado, de otro tipo o ya recibido",
+  datos: "Serial que no existe; un monitor en bodega; PNUEVO7001 otra vez", esperado: "400; 400; 409",
+}, async () => {
+  await equipoEnBodega("MONI7001", "MONITOR PC");
+  const url = `/api/compras/solicitudes/${solicitud.id}/recepciones`;
+  const a = await api.post("gestor", url, { serial: "NOEXISTE999" });
+  const b = await api.post("gestor", url, { serial: "MONI7001" });
+  const c = await api.post("gestor", url, { serial: serialNuevo });
+  assert.deepEqual([a.status, b.status, c.status], [400, 400, 409]);
+  return [resp(a), resp(b), resp(c)].join(" | ");
+});
+
+caso("I7-11", {
+  requisito: "CU05 / RF10", descripcion: "Con todas las unidades recibidas la solicitud queda recibida",
+  datos: "Segundo portátil PNUEVO7002", esperado: "201; 2 de 2; estado recibida",
+}, async () => {
+  serialNuevo2 = (await equipoEnBodega("PNUEVO7002")).serial;
+  const r = await api.post("gestor", `/api/compras/solicitudes/${solicitud.id}/recepciones`, { serial: serialNuevo2 });
+  assert.equal(r.status, 201);
+  assert.equal(r.body.estado, "recibida");
+  return `${r.body.recibidas} de ${r.body.cantidad} · ${r.body.estado}`;
+});
+
+// ---------- Entrega (RF11) ----------
+caso("I7-12", {
+  requisito: "CU05 / RF11 / RN02", descripcion: "Entregar un equipo crea la asignación con el ticket de la solicitud",
+  datos: "Entrega de PNUEVO7001 hoy, acta pendiente", esperado: "Activo asignado al usuario de la solicitud; movimiento de asignación con ticket REQ-7001; la solicitud sigue recibida",
+}, async () => {
+  const e = (await api.get("gestor", `/api/compras/solicitudes/${solicitud.id}`)).body.entregas.find((x) => x.serial === serialNuevo);
+  const r = await api.post("analista", `/api/compras/entregas/${e.id}/entregar`, { fecha: hoy() });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const a = await prisma.activo.findUnique({ where: { serial: serialNuevo }, include: { movimientos: { orderBy: { fecha: "desc" }, take: 1 } } });
+  assert.equal(a.estado, "asignado");
+  assert.equal(a.responsable, "nuevo.usuario@superm.example");
+  assert.equal(a.movimientos[0].tipo, "asignacion");
+  assert.equal(a.movimientos[0].ticket, "REQ-7001");
+  assert.equal(r.body.estado, "recibida");
+  return `${a.serial} ${a.estado} a ${a.responsable} · movimiento ${a.movimientos[0].tipo} ${a.movimientos[0].ticket} · solicitud ${r.body.estado}`;
+});
+
+caso("I7-13", {
+  requisito: "CU05 / RF11", descripcion: "Con todas las unidades entregadas la solicitud se cierra; el acta se marca después",
+  datos: "Entrega de PNUEVO7002 con acta firmada; luego acta de PNUEVO7001", esperado: "Estado cerrada; 2 entregadas; las dos actas firmadas",
+}, async () => {
+  const lista = (await api.get("gestor", `/api/compras/solicitudes/${solicitud.id}`)).body.entregas;
+  const r = await api.post("gestor", `/api/compras/entregas/${lista.find((x) => x.serial === serialNuevo2).id}/entregar`, { fecha: hoy(), actaFirmada: true });
+  assert.equal(r.body.estado, "cerrada");
+  const acta = await api.patch("gestor", `/api/compras/entregas/${lista.find((x) => x.serial === serialNuevo).id}/acta`);
+  assert.ok(acta.body.entregas.every((x) => x.actaFirmada));
+  return `${r.body.estado} · ${r.body.entregadas} entregadas · actas ${acta.body.entregas.filter((x) => x.actaFirmada).length}/2`;
+});
+
+caso("I7-14", {
+  requisito: "CU05 / RF11", descripcion: "Un equipo no se entrega dos veces",
+  datos: "Entregar otra vez PNUEVO7001", esperado: "400",
+}, async () => {
+  const e = (await api.get("gestor", `/api/compras/solicitudes/${solicitud.id}`)).body.entregas[0];
+  const r = await api.post("gestor", `/api/compras/entregas/${e.id}/entregar`, { fecha: hoy() });
+  assert.equal(r.status, 400);
+  return resp(r);
+});
+
+// ---------- Consulta, anulación y alcance ----------
+caso("I7-15", {
+  requisito: "CU05", descripcion: "Anular exige motivo y solo aplica sin equipos recibidos",
+  datos: "Anular la renovación sin motivo y con motivo; anular REQ-7001 (cerrada)", esperado: "400; 200 anulada; 400",
+}, async () => {
+  const a = await api.post("gestor", `/api/compras/solicitudes/${renovacion.id}/anular`, {});
+  const b = await api.post("gestor", `/api/compras/solicitudes/${renovacion.id}/anular`, { motivo: "El usuario se retiró" });
+  const c = await api.post("gestor", `/api/compras/solicitudes/${solicitud.id}/anular`, { motivo: "Prueba" });
+  assert.deepEqual([a.status, b.status, c.status], [400, 200, 400]);
+  assert.equal(b.body.estado, "anulada");
+  return `${resp(a)} | ${b.body.estado} | ${resp(c)}`;
+});
+
+caso("I7-16", {
+  requisito: "CU05 / RF18", descripcion: "Cada rol ve las solicitudes de sus regionales; Colaboración TI no entra",
+  datos: "Analista ATN; coordinador ATN y ATS; Colaboración TI", esperado: "Analista solo ATN; coordinador solo ATN y ATS; Colaboración 403",
+}, async () => {
+  const a = await api.get("analista", "/api/compras/solicitudes");
+  const c = await api.get("coordinador", "/api/compras/solicitudes");
+  const x = await api.get("colaboracion", "/api/compras/solicitudes");
+  assert.ok(a.body.every((s) => s.regional === "ATN"));
+  assert.ok(c.body.every((s) => ["ATN", "ATS"].includes(s.regional)));
+  assert.equal(x.status, 403);
+  return `analista ${a.body.length} (ATN) · coordinador ${c.body.length} (ATN/ATS) · colaboración ${resp(x)}`;
+});
+
+caso("I7-17", {
+  requisito: "CU05 / CU11 / RF15", descripcion: "Indicadores I6 e I7 de compras en el tablero",
+  datos: "Solicitudes ficticias y las de esta prueba", esperado: "I6 = 100 % (todas con ticket); I7 = unidades recibidas ÷ unidades en compra, igual a un cálculo en SQL",
+}, async () => {
+  const r = await api.get("gestor", "/api/indicadores");
+  assert.equal(r.status, 200);
+  const [{ unidades, recibidas }] = await prisma.$queryRaw`SELECT coalesce(sum(s.cantidad),0)::int AS unidades,
+      (SELECT count(*)::int FROM entrega_solicitud e JOIN solicitud s2 ON s2.id = e.solicitud_id WHERE s2.orden_compra_id IS NOT NULL AND s2.estado <> 'anulada') AS recibidas
+    FROM solicitud s WHERE s.orden_compra_id IS NOT NULL AND s.estado <> 'anulada'`;
+  const c = r.body.compras;
+  assert.equal(c.conTicket, 100);
+  assert.equal(c.unidadesEnCompra, unidades);
+  assert.equal(c.unidadesRecibidas, recibidas);
+  return `I6 ${c.conTicket} % · I7 ${c.recepcion} % (${c.unidadesRecibidas} de ${c.unidadesEnCompra}) · ${c.abiertas} abiertas, ${c.renovacion} de renovación`;
+});
