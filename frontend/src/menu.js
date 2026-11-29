@@ -28,10 +28,9 @@ export function modulosPara(usuario, opciones = false) {
       ...(rol !== "colaboracion_ti" ? [{ texto: "POS Defective y Offline", a: "/pos" }] : []),
     ],
   };
-  // Compras: solicitudes de compra (otros activos) y de celulares, cada una con su revisión regional
-  // y sus aprobadas (sub: true, se ven con sangría en el panel del inicio), renovación por obsolescencia y despachos.
-  // Colaboración TI solo ve aquí las aprobadas de celulares (sus lotes) y los despachos.
-  const gestora = rol === "gestor" || usuario.esAdmin;
+  // Compras: solicitudes de compra (otros activos) y de celulares, renovación por obsolescencia y despachos.
+  // La revisión regional y las aprobadas se abren desde adentro de cada página (pestañas), no desde el panel.
+  // Colaboración TI solo ve aquí sus lotes de celulares y los despachos.
   const compras = {
     titulo: "Compras",
     texto: "Solicitudes de equipos y de celulares con su revisión, renovación por obsolescencia y despachos a las regionales.",
@@ -39,13 +38,10 @@ export function modulosPara(usuario, opciones = false) {
       ...(rol !== "colaboracion_ti"
         ? [
             { texto: "Solicitudes de compra (otros activos)", a: "/compras" },
-            ...(gestora ? [{ texto: "Revisión de solicitud regional", a: "/compras?vista=revision", sub: true }] : []),
-            { texto: "Solicitud regional aprobada", a: "/compras?vista=aprobadas", sub: true },
           ]
         : []),
       ...(veCelulares ? [{ texto: "Solicitudes de celulares", a: "/celulares" }] : []),
-      ...(gestora ? [{ texto: "Revisión de solicitud regional", a: "/celulares/revision", sub: true }] : []),
-      ...(gestora || rol === "colaboracion_ti" ? [{ texto: "Solicitud regional aprobada", a: "/celulares/lotes", sub: true }] : []),
+      ...(rol === "colaboracion_ti" ? [{ texto: "Lotes de celulares", a: "/celulares/lotes" }] : []),
       ...(rol !== "colaboracion_ti" ? [{ texto: "Renovación por obsolescencia", a: "/renovacion" }] : []),
       { texto: "Despachos", a: "/despachos" },
     ],
