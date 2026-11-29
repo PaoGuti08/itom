@@ -91,7 +91,7 @@ export default function EnviarInforme() {
         <div className="titulo-con-accion">
           <div>
             <h1>Informe diario de POS</h1>
-            {datos && <p className="suave">{esTarde ? "Informe de la tarde, comparado con el corte de la mañana" : "Informe de la mañana"} · corte del {cuando(datos.corte.fechaHora)}</p>}
+            {datos && <p className="suave">{esTarde ? "Informe de la tarde, comparado con el corte de la mañana" : "Informe de la mañana"} · Corte del {cuando(datos.corte.fechaHora)}</p>}
           </div>
           {cortes.length > 0 && (
             <label className="opcion selector-corte" title="Corte de monitoreo">
@@ -122,12 +122,12 @@ export default function EnviarInforme() {
             )}
 
             <div className="indicadores">
-              <Indicador color={semaforo(t.porcentaje)} valor={pct(t.porcentaje)} nombre="inoperativo" apoyo="Meta: ≤ 2 % (disponibilidad ≥ 98 %)" />
+              <Indicador color={semaforo(t.porcentaje)} valor={pct(t.porcentaje)} nombre="Inoperativo" apoyo="Meta: ≤ 2 % (98 % disponible)" />
               <Indicador color={t.inoperativos === 0 ? "verde" : "azul"} valor={t.inoperativos} nombre={`POS en falla de ${t.puestos} puestos`}
-                apoyo={esTarde ? `En la mañana: ${t.manana} (${t.diferencia > 0 ? `${t.diferencia} menos` : t.diferencia < 0 ? `${-t.diferencia} más` : "igual"})` : null} />
-              <Indicador color={criticos ? "rojo" : "verde"} valor={criticos} nombre={`con ${DIAS_CRITICOS} días o más`} apoyo={criticos ? "Requieren seguimiento" : "Ninguna vencida"} />
-              {esTarde && <Indicador color={t.tasaSolucion == null ? "gris" : t.tasaSolucion >= 50 ? "verde" : t.tasaSolucion >= 30 ? "amarillo" : "rojo"} valor={t.tasaSolucion == null ? "Sin dato" : `${t.tasaSolucion.toLocaleString("es-CO")} %`} nombre="tasa de solución" apoyo={`${t.solucionadas} solucionadas de ${t.manana} de la mañana`} />}
-              <Indicador color="azul" valor={datos.porCoordinador.filter((c) => semaforo(c.porcentaje) === "verde").length + " de " + datos.porCoordinador.length} nombre="coordinadores en meta" />
+                apoyo={esTarde ? `En la mañana: ${t.manana} (${t.diferencia > 0 ? `${t.diferencia} menos` : t.diferencia < 0 ? `${-t.diferencia} más` : "igual"})` : "Defective y Offline"} />
+              <Indicador color={criticos ? "rojo" : "verde"} valor={criticos} nombre={`Con ${DIAS_CRITICOS} días o más`} apoyo={criticos ? "Requieren seguimiento" : "Ninguna vencida"} />
+              {esTarde && <Indicador color={t.tasaSolucion == null ? "gris" : t.tasaSolucion >= 50 ? "verde" : t.tasaSolucion >= 30 ? "amarillo" : "rojo"} valor={t.tasaSolucion == null ? "Sin dato" : `${t.tasaSolucion.toLocaleString("es-CO")} %`} nombre="Tasa de solución" apoyo={`${t.solucionadas} solucionadas de ${t.manana} de la mañana`} />}
+              <Indicador color="azul" valor={datos.porCoordinador.filter((c) => semaforo(c.porcentaje) === "verde").length + " de " + datos.porCoordinador.length} nombre="Coordinadores en meta" apoyo="Con % inoperativo ≤ 2 %" />
             </div>
 
             <div className="informe-columnas">
