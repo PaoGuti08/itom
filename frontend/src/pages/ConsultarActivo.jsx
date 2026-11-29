@@ -33,6 +33,21 @@ function TablaActivos({ activos }) {
   );
 }
 
+// Paginación: Anterior, hasta 3 números (la ventana avanza con la página) y Siguiente
+function Paginacion({ pagina, paginas, irA }) {
+  const desde = Math.max(1, Math.min(pagina - 1, paginas - 2));
+  const numeros = Array.from({ length: Math.min(3, paginas) }, (_, i) => desde + i);
+  return (
+    <nav className="paginacion" aria-label="Páginas">
+      <button type="button" className="secundario" disabled={pagina <= 1} onClick={() => irA(pagina - 1)}>← Anterior</button>
+      {numeros.map((n) => (
+        <button key={n} type="button" className={`numero-pagina${n === pagina ? " actual" : ""}`} aria-current={n === pagina ? "page" : undefined} onClick={() => n !== pagina && irA(n)}>{n}</button>
+      ))}
+      <button type="button" className="secundario" disabled={pagina >= paginas} onClick={() => irA(pagina + 1)}>Siguiente →</button>
+    </nav>
+  );
+}
+
 export default function ConsultarActivo() {
   // La búsqueda y los filtros quedan en la dirección (?q=..., ?tipo=...), así "Atrás" los conserva
   const [params, setParams] = useSearchParams();
@@ -105,7 +120,7 @@ export default function ConsultarActivo() {
   return (
     <>
       <Encabezado />
-      <main className="contenido">
+      <main className="contenido pagina-activos">
         <Link to="/" className="volver">← Inicio</Link>
         <div className="titulo-con-accion">
           <h1>Activos</h1>
@@ -167,11 +182,7 @@ export default function ConsultarActivo() {
             ) : (
               <div className="tarjeta tabla-contenedor">
                 <TablaActivos activos={lista.activos} />
-                <div className="paginacion">
-                  <button type="button" className="secundario" disabled={pagina <= 1} onClick={() => irA(pagina - 1)}>← Anterior</button>
-                  <span className="suave">Página {pagina} de {paginas}</span>
-                  <button type="button" className="secundario" disabled={pagina >= paginas} onClick={() => irA(pagina + 1)}>Siguiente →</button>
-                </div>
+                <Paginacion pagina={pagina} paginas={paginas} irA={irA} />
               </div>
             )}
           </>

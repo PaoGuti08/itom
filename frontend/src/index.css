@@ -1152,3 +1152,20 @@ a.cargo-nuevo:hover { background: #f9e7c2; }
 .lista-activos-titulo .suave { margin: 0; }
 .paginacion { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; }
 .paginacion .suave { margin: 0; }
+
+/* Activos: botones, campos y filas más compactos, con el texto centrado en altura */
+.pagina-activos button, .pagina-activos .boton { padding: 6px 12px; font-size: 0.85rem; line-height: 1.2; display: inline-flex; align-items: center; justify-content: center; }
+.pagina-activos input, .pagina-activos select { padding: 5px 10px; font-size: 0.88rem; height: 32px; line-height: 1.2; }
+.pagina-activos .buscador input { height: 34px; }
+.pagina-activos .buscador button { height: 34px; }
+.pagina-activos .tabla th, .pagina-activos .tabla td { padding: 7px 14px; vertical-align: middle; font-size: 0.88rem; }
+.pagina-activos .opcion { display: inline-flex; align-items: center; gap: 6px; }
+.pagina-activos .opcion select { margin: 0; }
+.paginacion { justify-content: center; gap: 6px; padding: 10px 16px; }
+.paginacion .numero-pagina {
+  min-width: 32px; height: 30px; padding: 0 8px; background: transparent; color: var(--azul);
+  border: 1px solid var(--borde); border-radius: 8px; font-weight: 600;
+}
+.paginacion .numero-pagina:hover:not(:disabled) { background: #eef1f7; color: var(--azul); }
+.paginacion .numero-pagina.actual { background: var(--azul); color: #fff; border-color: var(--azul); cursor: default; }
+.paginacion button.secundario { height: 30px; }
