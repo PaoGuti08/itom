@@ -18,8 +18,8 @@ const COLOR = {
   guia: "#eef1f5",
   eje: "#d1d5db",
   mes: "#d5dbe6",          // promedio de un mes anterior: gris azulado
-  barra: "#b9c8ea",        // días del mes: azul suave
-  barraHoy: "#3b5bdb",     // el día del informe
+  barra: "#c3cee2",        // días del mes: azul grisáceo suave
+  barraHoy: "#112b60",     // el día del informe: el azul de ITOM
   promedio: "#e07a5f",     // coral, se distingue de las barras
 };
 const FUENTE = "Segoe UI, Arial, sans-serif";

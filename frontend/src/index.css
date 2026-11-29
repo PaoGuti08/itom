@@ -1193,7 +1193,7 @@ textarea { font-size: 0.88rem; }
 .indicador-rojo { border-color: #eba5a5; background: linear-gradient(135deg, #fdf4f4, #fff); }
 .indicador-rojo .punto { background: #d04545; box-shadow: 0 0 0 4px #f8dada; }
 .indicador-azul { border-color: #b9c8ea; background: linear-gradient(135deg, #f3f6fd, #fff); }
-.indicador-azul .punto { background: #3b5bdb; box-shadow: 0 0 0 4px #dde5fa; }
+.indicador-azul .punto { background: #112b60; box-shadow: 0 0 0 4px #dde3ef; }
 .informe-columnas { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; align-items: start; }
 .informe-columnas > .tarjeta { margin: 0; }
 .informe-diario > .tarjeta + .tarjeta, .informe-diario .informe-columnas + .tarjeta { margin-top: 16px; }
