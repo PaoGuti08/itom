@@ -2,6 +2,7 @@
 // Se pueden ejecutar muchas veces: borra y vuelve a crear solo los datos de prueba.
 import "dotenv/config";
 import { PrismaClient } from "@prisma/client";
+import { corteDe } from "../src/lib/compras.js";
 
 const prisma = new PrismaClient();
 const MARCA = "Dato de prueba";
@@ -35,7 +36,6 @@ async function limpiar() {
   await prisma.corteBacklog.deleteMany({ where: { archivo: { startsWith: "reporte-casos-prueba" } } });
   await prisma.entregaSolicitud.deleteMany({ where: { solicitud: { observaciones: MARCA } } });
   await prisma.solicitud.deleteMany({ where: { observaciones: MARCA } });
-  await prisma.ordenCompra.deleteMany({ where: { numero: { startsWith: "OC-PRUEBA" } } });
   await prisma.movimiento.deleteMany({ where: { activo: { observaciones: MARCA } } });
   await prisma.activo.deleteMany({ where: { observaciones: MARCA } });
   await prisma.caso.deleteMany({ where: { tienda: { cliente: { startsWith: "99" } } } });
@@ -253,12 +253,24 @@ async function main() {
       },
     }));
   }
-  // Una orden de compra con la mitad de las solicitudes
-  const orden = await prisma.ordenCompra.create({ data: { numero: "OC-PRUEBA-1", proveedor: "Proveedor A", fecha: sumarDias(hoy, -3) } });
-  const enCompra = solicitudes.filter((_, i) => i % 2 === 0).map((x) => x.id);
-  await prisma.solicitud.updateMany({ where: { id: { in: enCompra } }, data: { ordenCompraId: orden.id, estado: "en_compra" } });
+  // Revisión de la gestora por corte mensual (día 15): del corte ya cerrado hay aprobadas, una denegada
+  // y otras por revisar; las del corte en curso siguen abiertas.
+  const { inicio } = corteDe();
+  const revisadas = { aprobadas: 0, denegadas: 0 };
+  for (const [i, x] of solicitudes.entries()) {
+    const creadoEn = new Date(x.fecha.getTime() + 15 * 3600000);
+    const data = { creadoEn };
+    if (creadoEn < inicio && i % 3 !== 2) {
+      const denegar = revisadas.denegadas === 0;
+      Object.assign(data, denegar
+        ? { estado: "denegada", motivoDenegacion: "Faltan soportes en el ticket" }
+        : { estado: "aprobada" }, { revisadaPorId: admin.id, revisadaEn: new Date(Math.min(Date.now(), corteDe(creadoEn).cierre.getTime() + 10 * 3600000)) });
+      revisadas[denegar ? "denegadas" : "aprobadas"]++;
+    }
+    await prisma.solicitud.update({ where: { id: x.id }, data });
+  }
 
-  console.log(`Datos de prueba: ${solicitudes.length} solicitudes de compra (${viejos.length} de renovación) y 1 orden con ${enCompra.length}`);
+  console.log(`Datos de prueba: ${solicitudes.length} solicitudes de compra (${viejos.length} de renovación), ${revisadas.aprobadas} aprobadas y ${revisadas.denegadas} denegada`);
   // Aperturas recientes: tres tiendas abren en las últimas semanas; dos con su canal ya instalado y una sin él
   const recientes = tiendas.slice(-3);
   for (const [i, t] of recientes.entries()) {

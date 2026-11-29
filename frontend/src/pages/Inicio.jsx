@@ -65,7 +65,7 @@ export default function Inicio() {
               <p className="suave">{abierto.texto}</p>
               <ul className="opciones-modulo">
                 {abierto.opciones.map((o) => (
-                  <li key={o.texto}>
+                  <li key={o.a ?? o.texto} className={o.sub ? "sub" : undefined}>
                     {o.a ? (
                       <Link to={o.a}>{o.texto}</Link>
                     ) : (

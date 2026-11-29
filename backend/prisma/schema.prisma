@@ -153,6 +153,7 @@ model Usuario {
   celularesRevisados   SolicitudCelular[]      @relation("solicitudCelularRevisor")
   lotesCelulares       LoteCelulares[]
   solicitudesCreadas   Solicitud[]             @relation("solicitudCreador")
+  solicitudesRevisadas Solicitud[]             @relation("solicitudRevisor")
   casosCreados         Caso[]                  @relation("casoCreador")
   cortesBacklog        CorteBacklog[]          @relation("corteBacklogUsuario")
 
@@ -805,8 +806,9 @@ enum MotivoSolicitud {
 }
 
 enum EstadoSolicitud {
-  abierta
-  en_compra
+  abierta // enviada por la regional, espera la revisión de la gestora
+  aprobada // la gestora la aprobó; entra en la compra del mes según el corte del 15
+  denegada // vuelve a la regional con el motivo
   recibida
   cerrada
   anulada
@@ -815,47 +817,37 @@ enum EstadoSolicitud {
 // Una solicitud de equipos con ticket (RN03). Un mismo ticket puede pedir un kit
 // (portátil, monitor, diadema...), por eso el ticket es único junto con el tipo de equipo.
 model Solicitud {
-  id             Int                @id @default(autoincrement())
-  ticket         String             @db.VarChar(20)
-  regionalId     Int                @map("regional_id")
-  tiendaId       Int?               @map("tienda_id")
-  tipoEquipoId   Int                @map("tipo_equipo_id")
-  cantidad       Int                @default(1)
-  motivo         MotivoSolicitud
-  usuarioDestino String?            @map("usuario_destino") @db.VarChar(120)
-  cargo          String?            @db.VarChar(80)
-  activoActualId Int?               @map("activo_actual_id") // equipo que se renueva o reemplaza
-  diagnostico    String?            @db.VarChar(200)
-  estado         EstadoSolicitud    @default(abierta)
-  fecha          DateTime           @db.Date
-  ordenCompraId  Int?               @map("orden_compra_id")
-  observaciones  String?            @db.VarChar(500)
-  creadoPorId    Int                @map("creado_por_id")
-  creadoEn       DateTime           @default(now()) @map("creado_en")
-  regional       Regional           @relation(fields: [regionalId], references: [id], onDelete: Restrict)
-  tienda         Tienda?            @relation(fields: [tiendaId], references: [id], onDelete: Restrict)
-  tipoEquipo     TipoEquipo         @relation(fields: [tipoEquipoId], references: [id], onDelete: Restrict)
-  activoActual   Activo?            @relation("activoActual", fields: [activoActualId], references: [id], onDelete: Restrict)
-  ordenCompra    OrdenCompra?       @relation(fields: [ordenCompraId], references: [id], onDelete: Restrict)
-  creadoPor      Usuario            @relation("solicitudCreador", fields: [creadoPorId], references: [id], onDelete: Restrict)
-  entregas       EntregaSolicitud[]
+  id               Int                @id @default(autoincrement())
+  ticket           String             @db.VarChar(20)
+  regionalId       Int                @map("regional_id")
+  tiendaId         Int?               @map("tienda_id")
+  tipoEquipoId     Int                @map("tipo_equipo_id")
+  cantidad         Int                @default(1)
+  motivo           MotivoSolicitud
+  usuarioDestino   String?            @map("usuario_destino") @db.VarChar(120)
+  cargo            String?            @db.VarChar(80)
+  activoActualId   Int?               @map("activo_actual_id") // equipo que se renueva o reemplaza
+  diagnostico      String?            @db.VarChar(200)
+  estado           EstadoSolicitud    @default(abierta)
+  fecha            DateTime           @db.Date
+  observaciones    String?            @db.VarChar(500)
+  motivoDenegacion String?            @map("motivo_denegacion") @db.VarChar(300)
+  revisadaPorId    Int?               @map("revisada_por_id")
+  revisadaEn       DateTime?          @map("revisada_en")
+  creadoPorId      Int                @map("creado_por_id")
+  creadoEn         DateTime           @default(now()) @map("creado_en")
+  regional         Regional           @relation(fields: [regionalId], references: [id], onDelete: Restrict)
+  tienda           Tienda?            @relation(fields: [tiendaId], references: [id], onDelete: Restrict)
+  tipoEquipo       TipoEquipo         @relation(fields: [tipoEquipoId], references: [id], onDelete: Restrict)
+  activoActual     Activo?            @relation("activoActual", fields: [activoActualId], references: [id], onDelete: Restrict)
+  creadoPor        Usuario            @relation("solicitudCreador", fields: [creadoPorId], references: [id], onDelete: Restrict)
+  revisadaPor      Usuario?           @relation("solicitudRevisor", fields: [revisadaPorId], references: [id], onDelete: Restrict)
+  entregas         EntregaSolicitud[]
 
   @@unique([ticket, tipoEquipoId])
   @@index([regionalId])
   @@index([estado])
   @@map("solicitud")
-}
-
-// Orden de compra (o fase de compra) que agrupa solicitudes
-model OrdenCompra {
-  id          Int         @id @default(autoincrement())
-  numero      String      @unique @db.VarChar(20)
-  proveedor   String      @db.VarChar(120)
-  fecha       DateTime    @db.Date
-  creadoEn    DateTime    @default(now()) @map("creado_en")
-  solicitudes Solicitud[]
-
-  @@map("orden_compra")
 }
 
 // Cada equipo recibido para una solicitud (por serial) y su entrega. Un equipo se entrega una sola vez.

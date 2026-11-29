@@ -1232,3 +1232,16 @@ body { background: radial-gradient(circle at 15% 10%, #e3ebf8 0, transparent 45%
 .nota-semaforo > div { display: flex; align-items: center; gap: 6px; }
 .etiqueta-semaforo { display: inline-block; min-width: 130px; font-weight: 600; }
 .inicio-modulos .modulos > button.modulo { justify-content: flex-start; }
+
+/* Subopciones del panel del inicio (revisión y aprobadas de Compras): con sangría y más suaves */
+.opciones-modulo li.sub { border-bottom-style: dashed; }
+.opciones-modulo li.sub a { padding-left: 30px; font-size: 0.9rem; color: #4a5875; position: relative; }
+.opciones-modulo li.sub a::before { content: ""; position: absolute; left: 16px; top: 50%; width: 6px; height: 6px; border-radius: 50%; background: #9fb0cf; transform: translateY(-50%); }
+
+/* Pestañas de segundo nivel (dentro de una vista con pestañas): subrayadas, sin cápsula */
+.subpestanas { gap: 18px; margin: 4px 0 10px; border-bottom: 1px solid var(--borde); }
+.subpestanas button.enlace.pestana { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 6px 2px; margin-bottom: -1px; }
+.subpestanas button.enlace.pestana.activa { border-bottom-color: var(--azul); background: none; }
+.encabezado-corte { padding: 14px 16px 6px; align-items: baseline; }
+.encabezado-corte h2 { margin: 0; font-size: 1.05rem; }
+.encabezado-corte .suave { font-size: 0.85rem; }

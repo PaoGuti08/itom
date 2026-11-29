@@ -3,10 +3,12 @@ import { prisma } from "../lib/prisma.js";
 import { requiereSesion, requiereRol } from "../lib/auth.js";
 import { regionalesPermitidas } from "../lib/alcance.js";
 import { texto, fechaCorta } from "../lib/destino.js";
+import { MOTIVOS_DENEGACION } from "../lib/celulares.js";
+import { corteDe } from "../lib/compras.js";
 
 // CU05 Gestionar solicitudes de equipos (RF09, RF10, RF11, RN01, RN03).
 // 1. Se registra la solicitud con ticket (gestor, coordinador o analista, en sus regionales).
-// 2. El gestor la asocia a una orden de compra.
+// 2. La gestora la revisa en el corte del mes (día 15, 11:59 p. m., o el siguiente día hábil) y la aprueba o la deniega.
 // 3. Al llegar el equipo se registra la recepción por serial (el activo ya entró por Activos, CU04).
 // 4. Al entregarlo se crea el movimiento de asignación; con todas las unidades entregadas la solicitud se cierra.
 const router = Router();
@@ -15,7 +17,7 @@ const registra = requiereRol("gestor", "coordinador", "analista");
 const soloGestor = requiereRol("gestor");
 
 export const MOTIVOS = ["ingreso", "deuda", "renovacion_obsolescencia", "cambio_herramientas", "encargo_ascenso", "hurto_perdida", "reemplazo"];
-const ESTADOS = ["abierta", "en_compra", "recibida", "cerrada", "anulada"];
+const ESTADOS = ["abierta", "aprobada", "denegada", "recibida", "cerrada", "anulada"];
 const hoyTexto = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" });
 
 // Fecha AAAA-MM-DD que no sea futura; si no viene, hoy
@@ -31,8 +33,8 @@ const incluir = {
   tienda: { select: { codigoTienda: true, nombre: true } },
   tipoEquipo: { select: { nombre: true } },
   activoActual: { select: { id: true, serial: true, finGarantia: true, fechaCompra: true } },
-  ordenCompra: { select: { id: true, numero: true, proveedor: true, fecha: true } },
   creadoPor: { select: { nombre: true } },
+  revisadaPor: { select: { nombre: true } },
   entregas: { include: { activo: { select: { id: true, serial: true, activoFijo: true, modelo: { select: { fabricante: true, modelo: true } } } } }, orderBy: { id: "asc" } },
 };
 
@@ -40,7 +42,8 @@ const plano = (s) => ({
   id: s.id, ticket: s.ticket, regional: s.regional.abreviacion, tienda: s.tienda?.codigoTienda ?? null, nombreTienda: s.tienda?.nombre ?? null,
   tipoEquipo: s.tipoEquipo.nombre, cantidad: s.cantidad, motivo: s.motivo, usuarioDestino: s.usuarioDestino, cargo: s.cargo,
   equipoActual: s.activoActual, diagnostico: s.diagnostico, estado: s.estado, fecha: s.fecha, observaciones: s.observaciones,
-  ordenCompra: s.ordenCompra, creadoPor: s.creadoPor.nombre,
+  creadoPor: s.creadoPor.nombre, creadoEn: s.creadoEn, corte: corteDe(s.creadoEn).nombre,
+  revisadaPor: s.revisadaPor?.nombre ?? null, revisadaEn: s.revisadaEn, motivoDenegacion: s.motivoDenegacion,
   recibidas: s.entregas.length, entregadas: s.entregas.filter((e) => e.fechaEntrega).length,
   entregas: s.entregas.map((e) => ({
     id: e.id, activoId: e.activo.id, serial: e.activo.serial, activoFijo: e.activo.activoFijo,
@@ -156,67 +159,98 @@ router.post("/solicitudes/:id/anular", soloGestor, async (req, res) => {
   res.json(plano(n));
 });
 
-// ---------- Órdenes de compra (RF10) ----------
-router.get("/ordenes", async (req, res) => {
-  const ordenes = await prisma.ordenCompra.findMany({
-    orderBy: { fecha: "desc" },
-    include: { solicitudes: { where: await alcance(req), select: { cantidad: true, estado: true, _count: { select: { entregas: true } } } } },
+// ---------- Revisión de la gestora (igual que los celulares; corte mensual) ----------
+// GET /api/compras/revision: abiertas por revisar, aprobadas sin recibir completas y denegadas del corte actual
+router.get("/revision", soloGestor, async (req, res) => {
+  const corte = corteDe();
+  const lista = await prisma.solicitud.findMany({
+    where: { OR: [{ estado: { in: ["abierta", "aprobada"] } }, { estado: "denegada", revisadaEn: { gte: corte.inicio } }] },
+    include: incluir,
+    orderBy: [{ regional: { abreviacion: "asc" } }, { creadoEn: "asc" }],
   });
-  res.json(ordenes.map((o) => ({
-    id: o.id, numero: o.numero, proveedor: o.proveedor, fecha: o.fecha,
-    solicitudes: o.solicitudes.length,
-    unidades: o.solicitudes.reduce((t, s) => t + s.cantidad, 0),
-    recibidas: o.solicitudes.reduce((t, s) => t + s._count.entregas, 0),
-  })));
+  // Las registradas después del último cierre son del corte siguiente: se pueden ir revisando
+  res.json({
+    inicio: corte.inicio, cierre: corte.cierre, nombre: corte.nombre, anterior: corteDe(new Date(corte.inicio.getTime() - 1)).nombre, motivos: MOTIVOS_DENEGACION,
+    solicitudes: lista.map((s) => ({ ...plano(s), despuesDelCierre: s.estado === "abierta" && s.creadoEn >= corte.inicio })),
+  });
 });
 
-// Pasa solicitudes abiertas a la orden (quedan "en compra")
-async function asociar(ordenId, ids) {
-  const lista = await prisma.solicitud.findMany({ where: { id: { in: ids } } });
-  if (lista.length !== ids.length) return { error: "Alguna solicitud no existe" };
-  const noAbiertas = lista.filter((s) => s.estado !== "abierta");
-  if (noAbiertas.length) return { error: `Solo se asocian solicitudes abiertas: ${noAbiertas.map((s) => s.ticket).join(", ")}` };
-  await prisma.solicitud.updateMany({ where: { id: { in: ids } }, data: { ordenCompraId: ordenId, estado: "en_compra" } });
-  return {};
-}
-const idsDe = (v) => (Array.isArray(v) ? [...new Set(v.map(Number))].filter(Number.isInteger) : []);
-
-// POST /api/compras/ordenes { numero, proveedor, fecha, solicitudes: [ids] }
-router.post("/ordenes", soloGestor, async (req, res) => {
-  const numero = texto(req.body.numero)?.toUpperCase().slice(0, 20);
-  const proveedor = texto(req.body.proveedor)?.slice(0, 120);
-  if (!numero || !proveedor) return res.status(400).json({ error: "Indique el número de la orden y el proveedor" });
-  const fecha = fechaDia(req.body.fecha);
-  if (!fecha) return res.status(400).json({ error: "La fecha no es válida o es futura" });
-  const ids = idsDe(req.body.solicitudes);
-  if (ids.length === 0) return res.status(400).json({ error: "Seleccione al menos una solicitud" });
-  try {
-    const r = await prisma.$transaction(async (tx) => {
-      const o = await tx.ordenCompra.create({ data: { numero, proveedor, fecha } });
-      const lista = await tx.solicitud.findMany({ where: { id: { in: ids } } });
-      if (lista.length !== ids.length) throw Object.assign(new Error("Alguna solicitud no existe"), { negocio: true });
-      const noAbiertas = lista.filter((s) => s.estado !== "abierta");
-      if (noAbiertas.length) throw Object.assign(new Error(`Solo se asocian solicitudes abiertas: ${noAbiertas.map((s) => s.ticket).join(", ")}`), { negocio: true });
-      await tx.solicitud.updateMany({ where: { id: { in: ids } }, data: { ordenCompraId: o.id, estado: "en_compra" } });
-      return o;
-    });
-    res.status(201).json({ id: r.id, numero: r.numero, solicitudes: ids.length });
-  } catch (e) {
-    if (e.negocio) return res.status(400).json({ error: e.message });
-    if (e.code === "P2002") return res.status(409).json({ error: `Ya existe la orden ${numero}` });
-    throw e;
+// GET /api/compras/aprobadas: solicitudes aprobadas (o ya recibidas/cerradas), agrupadas por corte
+router.get("/aprobadas", async (req, res) => {
+  const lista = await prisma.solicitud.findMany({
+    where: { ...(await alcance(req)), estado: { in: ["aprobada", "recibida", "cerrada"] } },
+    include: incluir,
+    orderBy: [{ creadoEn: "desc" }],
+    take: 1000,
+  });
+  const cortes = new Map();
+  for (const s of lista) {
+    const c = corteDe(s.creadoEn);
+    if (!cortes.has(c.nombre)) cortes.set(c.nombre, { nombre: c.nombre, cierre: c.cierre, solicitudes: [] });
+    cortes.get(c.nombre).solicitudes.push(plano(s));
   }
+  res.json([...cortes.values()]);
 });
 
-// POST /api/compras/ordenes/:id/solicitudes { solicitudes: [ids] }
-router.post("/ordenes/:id/solicitudes", soloGestor, async (req, res) => {
-  const o = await prisma.ordenCompra.findUnique({ where: { id: Number(req.params.id) || 0 } });
-  if (!o) return res.status(404).json({ error: "Orden no encontrada" });
-  const ids = idsDe(req.body.solicitudes);
-  if (ids.length === 0) return res.status(400).json({ error: "Seleccione al menos una solicitud" });
-  const r = await asociar(o.id, ids);
-  if (r.error) return res.status(400).json({ error: r.error });
-  res.json({ mensaje: `${ids.length} solicitud(es) asociadas a la orden ${o.numero}` });
+router.post("/solicitudes/:id/aprobar", soloGestor, async (req, res) => {
+  const s = await cargar(req, Number(req.params.id));
+  if (!s) return res.status(404).json({ error: "Solicitud no encontrada" });
+  if (s.estado !== "abierta") return res.status(400).json({ error: "Solo se aprueban las solicitudes abiertas" });
+  const n = await prisma.solicitud.update({
+    where: { id: s.id }, data: { estado: "aprobada", revisadaPorId: req.usuario.sub, revisadaEn: new Date(), motivoDenegacion: null }, include: incluir,
+  });
+  res.json(plano(n));
+});
+
+// Denegar con motivo: le llega a quien la registró en la campana
+router.post("/solicitudes/:id/denegar", soloGestor, async (req, res) => {
+  const s = await cargar(req, Number(req.params.id));
+  if (!s) return res.status(404).json({ error: "Solicitud no encontrada" });
+  if (!["abierta", "aprobada"].includes(s.estado) || s.entregas.length > 0) return res.status(400).json({ error: "Esta solicitud ya no se puede denegar" });
+  const motivo = MOTIVOS_DENEGACION.includes(req.body?.motivo) ? req.body.motivo : null;
+  const comentario = texto(req.body?.comentario)?.slice(0, 200);
+  if (!motivo) return res.status(400).json({ error: "Elige el motivo" });
+  if (motivo === "Otro" && !comentario) return res.status(400).json({ error: "Escribe el motivo" });
+  const detalle = [motivo, comentario].filter(Boolean).join(". ");
+  const [n] = await prisma.$transaction([
+    prisma.solicitud.update({
+      where: { id: s.id }, data: { estado: "denegada", motivoDenegacion: detalle, revisadaPorId: req.usuario.sub, revisadaEn: new Date() }, include: incluir,
+    }),
+    prisma.notificacion.create({
+      data: {
+        usuarioId: s.creadoPorId,
+        titulo: "Solicitud de compra denegada",
+        mensaje: `${s.tipoEquipo.nombre} (ticket ${s.ticket}): ${detalle}. Corrígela y envíala de nuevo.`.slice(0, 500),
+        enlace: `/compras?solicitud=${s.id}`,
+      },
+    }),
+  ]);
+  res.json(plano(n));
+});
+
+// Reenviar una denegada (quien registra, en sus regionales): vuelve a abierta para el siguiente corte
+router.post("/solicitudes/:id/reenviar", registra, async (req, res) => {
+  const s = await cargar(req, Number(req.params.id));
+  if (!s) return res.status(404).json({ error: "Solicitud no encontrada" });
+  if (s.estado !== "denegada") return res.status(400).json({ error: "Solo se reenvían las solicitudes denegadas" });
+  const obs = texto(req.body?.observaciones);
+  const n = await prisma.solicitud.update({
+    where: { id: s.id },
+    data: { estado: "abierta", creadoEn: new Date(), ...(obs ? { observaciones: obs.slice(0, 500) } : {}) },
+    include: incluir,
+  });
+  res.json(plano(n));
+});
+
+// Deshacer la revisión (por si se aprobó o denegó por error, antes de recibir equipos)
+router.post("/solicitudes/:id/deshacer", soloGestor, async (req, res) => {
+  const s = await cargar(req, Number(req.params.id));
+  if (!s) return res.status(404).json({ error: "Solicitud no encontrada" });
+  if (!["aprobada", "denegada"].includes(s.estado) || s.entregas.length > 0) return res.status(400).json({ error: "Esta revisión ya no se puede deshacer" });
+  const n = await prisma.solicitud.update({
+    where: { id: s.id }, data: { estado: "abierta", revisadaPorId: null, revisadaEn: null, motivoDenegacion: null }, include: incluir,
+  });
+  res.json(plano(n));
 });
 
 // ---------- Recepción por serial (RF10) ----------
@@ -224,7 +258,7 @@ router.post("/ordenes/:id/solicitudes", soloGestor, async (req, res) => {
 router.post("/solicitudes/:id/recepciones", registra, async (req, res) => {
   const s = await cargar(req, Number(req.params.id));
   if (!s) return res.status(404).json({ error: "Solicitud no encontrada" });
-  if (s.estado !== "en_compra") return res.status(400).json({ error: s.estado === "abierta" ? "La solicitud aún no tiene orden de compra" : "La solicitud ya tiene todos sus equipos recibidos" });
+  if (s.estado !== "aprobada") return res.status(400).json({ error: ["abierta", "denegada"].includes(s.estado) ? "La solicitud aún no está aprobada" : "La solicitud ya tiene todos sus equipos recibidos" });
   const serial = texto(req.body.serial)?.toUpperCase().replace(/\s/g, "");
   if (!serial) return res.status(400).json({ error: "Indique el serial recibido" });
   const fecha = fechaDia(req.body.fecha);
