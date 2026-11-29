@@ -20,10 +20,11 @@ export function modulosPara(usuario) {
 
   const activos = {
     titulo: "Activos",
-    texto: "Consulta equipos por serial, IMEI o responsable, sigue los despachos y las POS en falla.",
+    texto: "Consulta equipos por serial, IMEI o responsable, las POS en falla y las solicitudes de celulares.",
     opciones: [
       { texto: "Consultar activos", a: "/activos" },
-      { texto: "Despachos", a: "/despachos" },
+      // Colaboración TI no ve Compras: sus despachos siguen en Activos
+      ...(rol === "colaboracion_ti" ? [{ texto: "Despachos", a: "/despachos" }] : []),
       // Las POS son activos: su monitoreo e informe diario van aquí
       ...(rol !== "colaboracion_ti"
         ? [
@@ -40,11 +41,12 @@ export function modulosPara(usuario) {
   // Compras: solicitudes con ticket, órdenes de compra y la renovación por obsolescencia
   const compras = {
     titulo: "Compras",
-    texto: "Solicitudes de equipos con ticket, órdenes de compra, recepción y entrega, y la renovación por obsolescencia.",
+    texto: "Solicitudes de equipos con ticket, órdenes de compra, renovación por obsolescencia y despachos a las regionales.",
     opciones: [
       { texto: "Solicitudes de compra", a: "/compras" },
       { texto: "Órdenes de compra", a: "/compras?vista=ordenes" },
       { texto: "Renovación por obsolescencia", a: "/renovacion" },
+      { texto: "Despachos", a: "/despachos" },
     ],
   };
   const conectividad = {
