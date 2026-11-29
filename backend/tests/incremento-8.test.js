@@ -75,12 +75,12 @@ caso("I8-04", {
 
 caso("I8-05", {
   requisito: "CU12 / RF15", descripcion: "Consolidado Operaciones TI con el período anterior",
-  datos: "Informe mensual", esperado: "14 indicadores (POS, Conectividad, Compras, Activos), cada uno con actual, anterior y variación",
+  datos: "Informe mensual", esperado: "18 indicadores (POS, Conectividad, Backlog, Compras, Activos), cada uno con actual, anterior y variación",
 }, async () => {
   const r = await api.get("gestor", "/api/informes?tipo=mensual");
   assert.equal(r.status, 200);
-  assert.equal(r.body.consolidado.length, 14);
-  assert.deepEqual([...new Set(r.body.consolidado.map((f) => f.area))], ["POS", "Conectividad", "Compras", "Activos"]);
+  assert.equal(r.body.consolidado.length, 18);
+  assert.deepEqual([...new Set(r.body.consolidado.map((f) => f.area))], ["POS", "Conectividad", "Backlog", "Compras", "Activos"]);
   const e = r.body.consolidado.find((f) => f.indicador === "Entradas registradas");
   const [{ n }] = await prisma.$queryRaw`SELECT count(*)::int AS n FROM movimiento WHERE tipo = 'entrada' AND fecha >= ${new Date(r.body.periodo.desde)} AND fecha < ${new Date(new Date(r.body.periodo.hasta).getTime() + 86400000)}`;
   assert.equal(e.actual, n);

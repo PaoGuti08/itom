@@ -1070,3 +1070,4 @@ a.cargo-nuevo:hover { background: #f9e7c2; }
 .form-conectividad .opcion { align-self: center; }
 .texto-bien { color: #1d6b40; }
 .cifras div span.suave { font-size: 0.78rem; }
+.titulo-tabla { padding: 0 16px; margin-top: 20px; }

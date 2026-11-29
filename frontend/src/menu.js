@@ -56,7 +56,11 @@ export function modulosPara(usuario) {
       ...(rol === "gestor" ? [{ texto: "Enviar informe", a: "/pos/enviar" }] : []),
     ],
   };
-  const backlog = { titulo: "Backlog", texto: "Pendientes del área y su seguimiento.", opciones: [] };
+  const backlog = {
+    titulo: "Backlog",
+    texto: "Casos de la mesa de ayuda por coordinador y asistente.",
+    opciones: veInforme ? [{ texto: rol === "gestor" ? "Cargar reporte y ver backlog" : "Backlog por coordinador y asistente", a: "/informes?pestana=bkl&tipo=semanal" }] : [],
+  };
   const informes = {
     titulo: "Portal de Informes",
     texto: "Informes calculados por ITOM, listos para exportar a Excel.",

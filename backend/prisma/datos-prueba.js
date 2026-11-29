@@ -32,6 +32,7 @@ const modelos = [
 ];
 
 async function limpiar() {
+  await prisma.corteBacklog.deleteMany({ where: { archivo: { startsWith: "reporte-casos-prueba" } } });
   await prisma.entregaSolicitud.deleteMany({ where: { solicitud: { observaciones: MARCA } } });
   await prisma.solicitud.deleteMany({ where: { observaciones: MARCA } });
   await prisma.ordenCompra.deleteMany({ where: { numero: { startsWith: "OC-PRUEBA" } } });
@@ -271,6 +272,34 @@ async function main() {
     });
   }
 
+  // Backlog de la mesa de ayuda: dos reportes semanales con casos ficticios de 2 coordinadores y 6 asistentes.
+  // Cada caso tiene su historia (registro, repuesto, solución); cada reporte muestra el estado a su fecha de corte.
+  const asistentes = Array.from({ length: 6 }, (_, i) => ({ nombre: `Asistente ${String(i + 1).padStart(2, "0")}`, coordinador: i < 3 ? "Coordinador A" : "Coordinador B" }));
+  const medianoche = new Date(Date.UTC(hoy.getUTCFullYear(), hoy.getUTCMonth(), hoy.getUTCDate()));
+  const historias = Array.from({ length: 90 }, (_, i) => {
+    const registro = new Date(sumarDias(medianoche, -entero(1, 30)).getTime() + entero(7, 18) * 3600000);
+    const horas = azar() < 0.2 ? null : entero(2, 120); // uno de cada cinco sigue abierto
+    return {
+      numero: `R-${900000 + i}`, a: asistentes[i % 6], registro, repuesto: azar() < 0.1,
+      solucion: horas == null ? null : new Date(registro.getTime() + horas * 3600000), cancelado: azar() < 0.04,
+    };
+  });
+  for (const corte of [sumarDias(medianoche, -8), sumarDias(medianoche, -1)]) {
+    const fin = sumarDias(corte, 1);
+    const visibles = historias.filter((h) => h.registro < fin);
+    const c = await prisma.corteBacklog.create({ data: { fecha: corte, archivo: `reporte-casos-prueba-${corte.toISOString().slice(0, 10)}.xlsx`, usuarioId: admin.id } });
+    await prisma.casoBacklog.createMany({
+      data: visibles.map((h) => {
+        const solucionado = h.solucion && h.solucion < fin;
+        return {
+          corteId: c.id, numero: h.numero, tipo: "Incidente", especialista: h.a.nombre, coordinador: h.a.coordinador, proveedor: "Mesa de ayuda",
+          estado: h.cancelado ? "Cancelado" : solucionado ? "Solucionado" : h.repuesto ? "Pendiente por Repuesto" : "En Proceso",
+          fechaRegistro: h.registro, fechaSolucion: solucionado ? h.solucion : null, cumpleSla: solucionado ? h.solucion - h.registro <= 72 * 3600000 : null,
+        };
+      }),
+    });
+  }
+  console.log(`Datos de prueba: 2 reportes de backlog con ${historias.length} casos de la mesa de ayuda`);
   console.log(`Datos de prueba: ${servicios} servicios de conectividad y ${casos} casos`);
   console.log(`Datos de prueba: ${regionales.length * 2} tiendas, ${modelosBD.length} modelos, ${activos} activos y ${movimientos} movimientos`);
 }

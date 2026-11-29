@@ -18,22 +18,22 @@ after(cerrar);
 // ---------- Base de datos ----------
 caso("I1-01", {
   requisito: "Modelo de datos", descripcion: "Las migraciones crean todas las tablas del modelo vigente",
-  datos: "Base vacía + todas las migraciones de Prisma", esperado: "34 tablas en el esquema public (sin contar _prisma_migrations)",
+  datos: "Base vacía + todas las migraciones de Prisma", esperado: "36 tablas en el esquema public (sin contar _prisma_migrations)",
 }, async () => {
   const [{ n }] = await prisma.$queryRaw`SELECT count(*)::int AS n FROM information_schema.tables
     WHERE table_schema = 'public' AND table_type = 'BASE TABLE' AND table_name <> '_prisma_migrations'`;
-  assert.equal(n, 34);
+  assert.equal(n, 36);
   return `${n} tablas`;
 });
 
 // Solo se borran en cascada los registros que no tienen sentido sin su padre
 const CASCADA_PERMITIDA = [
-  "codigo_ingreso -> usuario", "despacho_item -> despacho", "detalle_corte -> corte_pos", "detalle_corte -> novedad_pos",
+  "caso_backlog -> corte_backlog", "codigo_ingreso -> usuario", "despacho_item -> despacho", "detalle_corte -> corte_pos", "detalle_corte -> novedad_pos",
   "historial_usuario -> usuario", "ingreso -> usuario", "notificacion -> usuario", "usuario_regional -> usuario",
 ];
 caso("I1-02", {
   requisito: "Integridad", descripcion: "Las llaves foráneas impiden borrar activos, tiendas, movimientos y catálogos con dependientes",
-  datos: "Catálogo de PostgreSQL (pg_constraint)", esperado: "Solo 8 tablas hijas se borran en cascada con su padre; las demás son RESTRICT o SET NULL",
+  datos: "Catálogo de PostgreSQL (pg_constraint)", esperado: "Solo 9 tablas hijas se borran en cascada con su padre; las demás son RESTRICT o SET NULL",
 }, async () => {
   const filas = await prisma.$queryRaw`SELECT conrelid::regclass::text AS hija, confrelid::regclass::text AS padre, confdeltype::text AS tipo
     FROM pg_constraint WHERE contype = 'f' AND connamespace = 'public'::regnamespace`;

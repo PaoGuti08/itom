@@ -21,6 +21,7 @@ import indicadoresRouter from "./routes/indicadores.js";
 import conectividadRouter from "./routes/conectividad.js";
 import comprasRouter from "./routes/compras.js";
 import informesRouter from "./routes/informes.js";
+import backlogRouter from "./routes/backlog.js";
 
 const CERT = process.env.HTTPS_CERT;
 // Si ITOM queda detrás de otro servidor que pone el HTTPS (IIS, nginx...), se indica con HTTPS_POR_PROXY=si
@@ -42,6 +43,7 @@ app.use((req, res, next) => {
   next();
 });
 
+app.use("/api/backlog/cortes", express.json({ limit: "10mb" })); // el reporte de la mesa de ayuda puede traer miles de casos
 app.use(express.json({ limit: "2mb" })); // hasta 2 MB, para importar archivos grandes
 app.use("/api/auth", authRouter);
 app.use("/api/usuarios", usuariosRouter);
@@ -60,6 +62,7 @@ app.use("/api/indicadores", indicadoresRouter);
 app.use("/api/conectividad", conectividadRouter);
 app.use("/api/compras", comprasRouter);
 app.use("/api/informes", informesRouter);
+app.use("/api/backlog", backlogRouter);
 
 // Prueba rápida de que el servidor está vivo
 app.get("/api/salud", (req, res) => {

@@ -3,11 +3,12 @@ import { prisma } from "../lib/prisma.js";
 import { requiereSesion, requiereRol } from "../lib/auth.js";
 import { regionalesPermitidas } from "../lib/alcance.js";
 import { coordinadoresPorRegional } from "../lib/informe.js";
+import { indicadoresBacklog } from "./backlog.js";
 
 // CU12 Generar informes (RF15, RF16, RF17): Portal de Informes por período.
 // Para la semana, el mes o el año elegidos calcula los informes de POS, Conectividad, Compras y Activos,
 // y el consolidado de Operaciones TI con cada indicador frente al período anterior.
-// Todo sale de los datos de ITOM: no hay que cargar archivos aparte.
+// Todo sale de los datos de ITOM, salvo el backlog, que se calcula con el reporte semanal de la mesa de ayuda.
 const router = Router();
 router.use(requiereSesion, requiereRol("gestor", "subgerencia", "coordinador", "invitado"));
 
@@ -159,8 +160,8 @@ async function activos(p, ids) {
 }
 
 async function calcular(p, ids) {
-  const [a, b, c, d] = await Promise.all([pos(p, ids), conectividad(p, ids), compras(p, ids), activos(p, ids)]);
-  return { pos: a, conectividad: b, compras: c, activos: d };
+  const [a, b, c, d, e] = await Promise.all([pos(p, ids), conectividad(p, ids), compras(p, ids), activos(p, ids), indicadoresBacklog(p)]);
+  return { pos: a, conectividad: b, compras: c, activos: d, backlog: e };
 }
 
 // Consolidado Operaciones TI: cada indicador con el período actual, el anterior y si subir es mejor
@@ -179,6 +180,10 @@ function consolidado(x, y) {
     fila("Conectividad", "Días hábiles de instalación (promedio)", "conectividad.diasHabilesInstalacion", "días", null, "baja"),
     fila("Conectividad", "Casos reportados al operador", "conectividad.casosAbiertos", "casos", null, "baja"),
     fila("Conectividad", "Tiempo promedio de caída", "conectividad.minutosPromedio", "min", "≤ 129,6 min al mes por servicio", "baja"),
+    fila("Backlog", "Backlog al corte", "backlog.backlog", "casos", null, "baja"),
+    fila("Backlog", "Casos pendientes por repuesto", "backlog.porRepuesto", "casos", null, "baja"),
+    fila("Backlog", "Casos solucionados frente a asignados", "backlog.pctSolucion", "%", "≥ 90 %", "sube"),
+    fila("Backlog", "Tiempo promedio de cierre", "backlog.horasCierre", "h", null, "baja"),
     fila("Compras", "Solicitudes registradas", "compras.registradas", "solicitudes", null, null),
     fila("Compras", "Solicitudes de renovación por obsolescencia", "compras.renovacion", "solicitudes", null, null),
     fila("Compras", "Equipos entregados", "compras.entregados", "equipos", null, "sube"),
@@ -208,7 +213,7 @@ router.get("/", async (req, res) => {
     alcance: permitidas === null ? "Nacional" : `${ids.length} regional(es)`,
     periodo: rango(p), anterior: rango(q),
     ...actual,
-    previo: { pos: previo.pos, conectividad: { ...previo.conectividad, detalleAperturas: undefined }, compras: previo.compras, activos: previo.activos },
+    previo: { pos: previo.pos, conectividad: { ...previo.conectividad, detalleAperturas: undefined }, compras: previo.compras, activos: previo.activos, backlog: { ...previo.backlog, porAsistente: undefined, porCoordinador: undefined } },
     consolidado: consolidado(actual, previo),
   });
 });

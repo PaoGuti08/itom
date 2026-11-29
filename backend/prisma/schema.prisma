@@ -154,6 +154,7 @@ model Usuario {
   lotesCelulares       LoteCelulares[]
   solicitudesCreadas   Solicitud[]             @relation("solicitudCreador")
   casosCreados         Caso[]                  @relation("casoCreador")
+  cortesBacklog        CorteBacklog[]          @relation("corteBacklogUsuario")
 
   @@map("usuario")
 }
@@ -870,4 +871,39 @@ model EntregaSolicitud {
 
   @@index([solicitudId])
   @@map("entrega_solicitud")
+}
+
+// ---------- Backlog de la mesa de ayuda (indicadores en el Portal de Informes, RF15) ----------
+
+// Cada reporte de casos de la mesa de ayuda que se sube (normalmente uno por semana)
+model CorteBacklog {
+  id        Int           @id @default(autoincrement())
+  fecha     DateTime      @unique @db.Date // fecha de corte del reporte
+  archivo   String        @db.VarChar(255)
+  usuarioId Int           @map("usuario_id")
+  creadoEn  DateTime      @default(now()) @map("creado_en")
+  usuario   Usuario       @relation("corteBacklogUsuario", fields: [usuarioId], references: [id], onDelete: Restrict)
+  casos     CasoBacklog[]
+
+  @@map("corte_backlog")
+}
+
+// Cada caso del reporte, solo con las columnas que necesitan los indicadores
+model CasoBacklog {
+  id            Int          @id @default(autoincrement())
+  corteId       Int          @map("corte_id")
+  numero        String       @db.VarChar(20)
+  tipo          String?      @db.VarChar(30)
+  estado        String       @db.VarChar(40)
+  especialista  String       @db.VarChar(120)
+  coordinador   String?      @db.VarChar(120)
+  proveedor     String?      @db.VarChar(40)
+  servicio      String?      @db.VarChar(60)
+  fechaRegistro DateTime     @map("fecha_registro")
+  fechaSolucion DateTime?    @map("fecha_solucion")
+  cumpleSla     Boolean?     @map("cumple_sla")
+  corte         CorteBacklog @relation(fields: [corteId], references: [id], onDelete: Cascade)
+
+  @@unique([corteId, numero])
+  @@map("caso_backlog")
 }

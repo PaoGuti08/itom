@@ -1,15 +1,64 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api.js";
 import { fecha, hoy } from "../formato.js";
-import { descargarExcel } from "../lib/excel.js";
+import { descargarExcel, leerExcel } from "../lib/excel.js";
+import { useSesion } from "../sesion.jsx";
 import Encabezado from "../components/Encabezado.jsx";
 
 // CU12 Portal de Informes (RF15, RF16, RF17): POS, Conectividad, Compras y Activos de la semana, el mes o el año,
-// y el consolidado de Operaciones TI frente al período anterior. Todo se calcula con los datos de ITOM.
+// el backlog de la mesa de ayuda y el consolidado de Operaciones TI frente al período anterior.
+// Todo se calcula con los datos de ITOM; el backlog, con el reporte de casos que el gestor sube cada semana.
 const TIPOS = [["semanal", "Semanal"], ["mensual", "Mensual"], ["anual", "Anual"]];
-const PESTANAS = [["ops", "Operaciones TI"], ["pos", "POS"], ["con", "Conectividad"], ["com", "Compras y Activos"]];
+const PESTANAS = [["ops", "Operaciones TI"], ["pos", "POS"], ["con", "Conectividad"], ["bkl", "Backlog"], ["com", "Compras y Activos"]];
 const num = (v, u = "") => (v == null ? "Sin dato" : `${Number(v).toLocaleString("es-CO")}${u}`);
+// Columnas del reporte de casos de la mesa de ayuda (las demás no salen del computador)
+const COLUMNAS_BACKLOG = {
+  "NUMERO DE CASO": "numero", "TIPO DE CASO": "tipo", "ESTADO": "estado", "ESPECIALISTA": "especialista",
+  "FECHA REGISTRO": "fechaRegistro", "FECHA DE CIERRE": "fechaCierre", "FECHA REAL DE SOLUCION": "fechaSolucion",
+  "COORDINADOR": "coordinador", "PROVEEDOR": "proveedor", "SERVICIOS": "servicio", "CUMPLE SLA": "cumpleSla",
+};
+const OPCIONALES_BACKLOG = ["TIPO DE CASO", "FECHA DE CIERRE", "FECHA REAL DE SOLUCION", "COORDINADOR", "PROVEEDOR", "SERVICIOS", "CUMPLE SLA"];
+
+// Carga del reporte semanal de la mesa de ayuda (solo el gestor)
+function CargarBacklog({ alCargar }) {
+  const [fechaCorte, setFechaCorte] = useState(hoy());
+  const [estado, setEstado] = useState("");
+  const [error, setError] = useState("");
+
+  async function elegir(e) {
+    const archivo = e.target.files?.[0];
+    e.target.value = "";
+    if (!archivo) return;
+    setError("");
+    setEstado(`Leyendo ${archivo.name}…`);
+    try {
+      const filas = await leerExcel(archivo, COLUMNAS_BACKLOG, { opcionales: OPCIONALES_BACKLOG, conHora: true });
+      const r = await api("/backlog/cortes", { metodo: "POST", datos: { fecha: fechaCorte, archivo: archivo.name, filas } });
+      setEstado(`Reporte del ${fecha(fechaCorte)} cargado: ${r.casos} casos (${r.abiertos} abiertos, ${r.porRepuesto} por repuesto, ${r.cerrados} cerrados)${r.sinCoordinador ? `; ${r.sinCoordinador} sin coordinador` : ""}.`);
+      alCargar();
+    } catch (err) {
+      setEstado("");
+      setError(err.message || "No se pudo leer el archivo. ¿Es un .xlsx?");
+    }
+  }
+
+  return (
+    <section className="tarjeta">
+      <h2>Cargar reporte de casos</h2>
+      <p className="suave">Suba el reporte general de casos de la mesa de ayuda (.xlsx o .csv). Si ya hay un reporte con la misma fecha de corte, se reemplaza.</p>
+      <div className="acciones filtros-conectividad">
+        <label className="opcion">Fecha de corte
+          <input type="date" value={fechaCorte} max={hoy()} onChange={(e) => e.target.value && setFechaCorte(e.target.value)} />
+        </label>
+        <input type="file" accept=".xlsx,.csv" onChange={elegir} aria-label="Reporte de casos" />
+      </div>
+      {estado && <p className="texto-bien">{estado}</p>}
+      {error && <p className="error">{error}</p>}
+    </section>
+  );
+}
+
 const fechaHora = (v) => new Date(v).toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Bogota" });
 
 // Flecha de la variación: verde si va en la dirección buena, rojo si no
@@ -34,17 +83,20 @@ const Cifra = ({ valor, anterior, texto, unidad = "" }) => (
 );
 
 export default function Informes() {
-  const [tipo, setTipo] = useState("mensual");
+  const [params] = useSearchParams();
+  const [tipo, setTipo] = useState(TIPOS.some(([k]) => k === params.get("tipo")) ? params.get("tipo") : "mensual");
   const [dia, setDia] = useState(hoy());
-  const [pestana, setPestana] = useState("ops");
+  const [pestana, setPestana] = useState(PESTANAS.some(([k]) => k === params.get("pestana")) ? params.get("pestana") : "ops");
   const [datos, setDatos] = useState(null);
   const [error, setError] = useState("");
+  const [recargar, setRecargar] = useState(0);
+  const { usuario } = useSesion();
 
   useEffect(() => {
     setDatos(null);
     setError("");
     api(`/informes?tipo=${tipo}&fecha=${dia}`).then(setDatos).catch((err) => setError(err.message));
-  }, [tipo, dia]);
+  }, [tipo, dia, recargar]);
 
   async function exportar() {
     const d = datos;
@@ -73,6 +125,21 @@ export default function Informes() {
             { titulo: "Inoperativas al cierre", ancho: 14, valor: (c) => c.inoperativas },
           ],
           filas: d.pos.porCoordinador,
+        },
+        {
+          nombre: "Backlog por asistente",
+          columnas: [
+            { titulo: "Coordinador", ancho: 26, valor: (a) => a.coordinador },
+            { titulo: "Asistente", ancho: 26, valor: (a) => a.asistente },
+            { titulo: "Abiertos", ancho: 10, valor: (a) => a.abiertos },
+            { titulo: "Por repuesto", ancho: 12, valor: (a) => a.porRepuesto },
+            { titulo: "Backlog", ancho: 10, valor: (a) => a.backlog },
+            { titulo: "Asignados", ancho: 10, valor: (a) => a.asignados },
+            { titulo: "Cerrados", ancho: 10, valor: (a) => a.cerrados },
+            { titulo: "% solucionado", ancho: 13, valor: (a) => a.pctSolucion },
+            { titulo: "Horas de cierre (prom.)", ancho: 14, valor: (a) => a.horasCierre },
+          ],
+          filas: d.backlog.porAsistente,
         },
         {
           nombre: "Aperturas",
@@ -120,6 +187,7 @@ export default function Informes() {
           ))}
         </div>
 
+        {pestana === "bkl" && usuario.rol === "gestor" && <CargarBacklog alCargar={() => setRecargar((n) => n + 1)} />}
         {error && <p className="error">{error}</p>}
         {!d ? !error && <p className="suave">Calculando…</p> : (
           <>
@@ -202,6 +270,47 @@ export default function Informes() {
                     <Cifra valor={d.conectividad.minutosPromedio} anterior={ant.conectividad.minutosPromedio} unidad=" min" texto="tiempo promedio de caída" />
                   </div>
                   <p className="suave">Meta del operador: 99,7 % de disponibilidad al mes por servicio. Detalle por operador en <Link to="/conectividad?vista=casos">Conectividad › Casos</Link>.</p>
+                </section>
+              </>
+            )}
+
+            {pestana === "bkl" && (
+              <>
+                <section className="tarjeta tabla-contenedor">
+                  {!d.backlog.corte ? <p className="nota suave">No hay reportes de casos de la mesa de ayuda en este período.</p> : (
+                    <>
+                      <p className="nota suave">Reporte con corte al {fecha(d.backlog.corte)} · asignados: casos registrados en el período · cerrados: solucionados en el período · los cancelados no cuentan.</p>
+                      <div className="cifras">
+                        <Cifra valor={d.backlog.backlog} anterior={ant.backlog.backlog} texto="backlog al corte" />
+                        <Cifra valor={d.backlog.abiertos} anterior={ant.backlog.abiertos} texto="abiertos" />
+                        <Cifra valor={d.backlog.porRepuesto} anterior={ant.backlog.porRepuesto} texto="pendientes por repuesto" />
+                        <Cifra valor={d.backlog.pctSolucion} anterior={ant.backlog.pctSolucion} unidad=" %" texto={`solucionados (${d.backlog.cerrados} de ${d.backlog.asignados}) · meta ≥ 90 %`} />
+                        <Cifra valor={d.backlog.horasCierre} anterior={ant.backlog.horasCierre} unidad=" h" texto="tiempo promedio de cierre" />
+                      </div>
+                      <h2 className="titulo-tabla">Por coordinador</h2>
+                      <table className="tabla fija">
+                        <thead><tr><th>Coordinador</th><th>Abiertos</th><th>Por repuesto</th><th>Backlog</th><th>Asignados</th><th>Cerrados</th><th>% solucionado</th><th>Cierre (prom.)</th></tr></thead>
+                        <tbody>
+                          {d.backlog.porCoordinador.map((c) => (
+                            <tr key={c.coordinador}><td>{c.coordinador}</td><td>{c.abiertos}</td><td>{c.porRepuesto}</td><td><strong>{c.backlog}</strong></td><td>{c.asignados}</td><td>{c.cerrados}</td><td>{num(c.pctSolucion, " %")}</td><td>{num(c.horasCierre, " h")}</td></tr>
+                          ))}
+                        </tbody>
+                      </table>
+                      <h2 className="titulo-tabla">Por asistente</h2>
+                      <table className="tabla fija">
+                        <thead><tr><th>Asistente</th><th>Abiertos</th><th>Por repuesto</th><th>Backlog</th><th>Asignados</th><th>Cerrados</th><th>% solucionado</th><th>Cierre (prom.)</th></tr></thead>
+                        <tbody>
+                          {d.backlog.porAsistente.map((a) => (
+                            <tr key={`${a.coordinador}|${a.asistente}`}>
+                              <td>{a.asistente}<br /><span className="suave">{a.coordinador}</span></td>
+                              <td>{a.abiertos}</td><td>{a.porRepuesto}</td><td><strong>{a.backlog}</strong></td><td>{a.asignados}</td><td>{a.cerrados}</td>
+                              <td className={a.pctSolucion != null && a.pctSolucion < 90 ? "texto-alerta" : ""}>{num(a.pctSolucion, " %")}</td><td>{num(a.horasCierre, " h")}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </>
+                  )}
                 </section>
               </>
             )}
