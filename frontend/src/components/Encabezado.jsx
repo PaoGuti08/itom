@@ -40,7 +40,7 @@ export default function Encabezado() {
               </svg>
             </button>
             <ul className="submenu">
-              <li className="titulo-submenu">Administración</li>
+              <li className="titulo-submenu"><strong>Administración</strong></li>
               {admin.map((o) => <li key={o.texto}><Link to={o.a}>{o.texto}</Link></li>)}
             </ul>
           </div>

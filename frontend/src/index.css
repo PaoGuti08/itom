@@ -1139,3 +1139,9 @@ a.cargo-nuevo:hover { background: #f9e7c2; }
 .inicio-modulos .panel-modulo .cerrar-panel:hover:not(:disabled) { color: #fff; background: rgba(255, 255, 255, 0.12); }
 .inicio-modulos .panel-modulo > p.suave { background: var(--azul-osc); color: #c3cde2; margin: 0; padding: 4px 20px 16px; }
 .inicio-modulos .panel-modulo .opciones-modulo { border-top: 0; padding: 8px 12px 12px; }
+/* Título del menú de Administración igual al de Notificaciones */
+.submenu .titulo-submenu {
+  padding: 10px 16px; margin-bottom: 6px; font-size: 1rem; font-weight: 700; color: var(--texto);
+  text-transform: none; letter-spacing: 0; border-bottom: 1px solid var(--borde);
+}
+.menu-modulo.admin .submenu { padding-top: 0; }
