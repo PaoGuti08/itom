@@ -1130,3 +1130,12 @@ a.cargo-nuevo:hover { background: #f9e7c2; }
 .pagina-inicio { min-height: calc(100vh - 64px); }
 .encabezado .usuario small { color: #c3cde2; }
 .encabezado button.salir, .encabezado .icono-admin, .encabezado .campana button.icono { color: #fff; }
+
+/* Panel de opciones: encabezado en el azul oscuro de la barra y cuerpo blanco sólido, para distinguirlo de las tarjetas */
+.inicio-modulos .panel-modulo { padding: 0; overflow: hidden; background: #fff; border-color: var(--azul-osc); }
+.inicio-modulos .panel-modulo .titulo-panel { background: var(--azul-osc); padding: 16px 20px 4px; }
+.inicio-modulos .panel-modulo .titulo-panel h2 { color: #fff; }
+.inicio-modulos .panel-modulo .cerrar-panel { color: #c3cde2; }
+.inicio-modulos .panel-modulo .cerrar-panel:hover:not(:disabled) { color: #fff; background: rgba(255, 255, 255, 0.12); }
+.inicio-modulos .panel-modulo > p.suave { background: var(--azul-osc); color: #c3cde2; margin: 0; padding: 4px 20px 16px; }
+.inicio-modulos .panel-modulo .opciones-modulo { border-top: 0; padding: 8px 12px 12px; }
