@@ -1068,3 +1068,5 @@ a.cargo-nuevo:hover { background: #f9e7c2; }
 .formulario.form-conectividad { width: auto; max-width: 980px; }
 .form-conectividad .fila { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
 .form-conectividad .opcion { align-self: center; }
+.texto-bien { color: #1d6b40; }
+.cifras div span.suave { font-size: 0.78rem; }

@@ -258,6 +258,19 @@ async function main() {
   await prisma.solicitud.updateMany({ where: { id: { in: enCompra } }, data: { ordenCompraId: orden.id, estado: "en_compra" } });
 
   console.log(`Datos de prueba: ${solicitudes.length} solicitudes de compra (${viejos.length} de renovación) y 1 orden con ${enCompra.length}`);
+  // Aperturas recientes: tres tiendas abren en las últimas semanas; dos con su canal ya instalado y una sin él
+  const recientes = tiendas.slice(-3);
+  for (const [i, t] of recientes.entries()) {
+    const apertura = new Date(Date.UTC(hoy.getUTCFullYear(), hoy.getUTCMonth(), hoy.getUTCDate()) - (5 + i * 9) * 86400000);
+    await prisma.tienda.update({ where: { id: t.id }, data: { fechaApertura: apertura } });
+    await prisma.servicioConectividad.updateMany({
+      where: { tiendaId: t.id },
+      data: i < 2
+        ? { fechaSolicitud: sumarDias(apertura, -30), fechaInstalacion: sumarDias(apertura, -3 - i), finPermanencia: sumarDias(apertura, 362) }
+        : { estado: "en_instalacion", fechaSolicitud: sumarDias(apertura, -20), fechaInstalacion: null, finPermanencia: null },
+    });
+  }
+
   console.log(`Datos de prueba: ${servicios} servicios de conectividad y ${casos} casos`);
   console.log(`Datos de prueba: ${regionales.length * 2} tiendas, ${modelosBD.length} modelos, ${activos} activos y ${movimientos} movimientos`);
 }

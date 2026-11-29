@@ -7,7 +7,7 @@ export function modulosPara(usuario) {
     return [{
       titulo: "Portal de Informes",
       texto: "Indicadores de Operaciones de TI, calculados por ITOM.",
-      opciones: [{ texto: "Tablero de indicadores", a: "/informes/indicadores" }],
+      opciones: [{ texto: "Informes por período", a: "/informes" }, { texto: "Tablero de indicadores", a: "/informes/indicadores" }],
     }];
   }
 
@@ -61,7 +61,11 @@ export function modulosPara(usuario) {
     titulo: "Portal de Informes",
     texto: "Informes calculados por ITOM, listos para exportar a Excel.",
     opciones: veInforme
-      ? [{ texto: "Tablero de indicadores", a: "/informes/indicadores" }, { texto: "Informe semanal de POS", a: "/informes/pos-semanal" }]
+      ? [
+          { texto: "Informes por período", a: "/informes" },
+          { texto: "Tablero de indicadores", a: "/informes/indicadores" },
+          { texto: "Informe semanal de POS", a: "/informes/pos-semanal" },
+        ]
       : [],
   };
   const tiendas = {
