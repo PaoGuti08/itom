@@ -1227,3 +1227,7 @@ body { background: radial-gradient(circle at 15% 10%, #e3ebf8 0, transparent 45%
 .indicador { display: grid; grid-template-rows: auto auto 1fr; align-content: start; }
 .indicador > span:not(.punto) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .indicador small { align-self: start; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Explicación del semáforo: una línea por indicador, con la etiqueta en una columna fija */
+.nota-semaforo { display: grid; gap: 6px; margin-top: 14px; font-size: 0.82rem; }
+.nota-semaforo > div { display: flex; align-items: center; gap: 6px; }
+.etiqueta-semaforo { display: inline-block; min-width: 130px; font-weight: 600; }

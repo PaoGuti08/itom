@@ -202,11 +202,11 @@ export default function EnviarInforme() {
                 </table>
               )}
             </section>
-            <p className="suave nota-semaforo">
-              Semáforo del % inoperativo: <Capsula color="verde">≤ 2 %</Capsula> <Capsula color="amarillo">2 a 5 %</Capsula> <Capsula color="rojo">más de 5 %</Capsula> ·
-              {esTarde && <> tasa de solución: <Capsula color="verde">50 % o más</Capsula> <Capsula color="amarillo">30 a 49 %</Capsula> <Capsula color="rojo">menos de 30 %</Capsula> ·</>}
-              días en falla: <Capsula color="verde">0 a 2</Capsula> <Capsula color="amarillo">3 a 8</Capsula> <Capsula color="rojo">{DIAS_CRITICOS} o más</Capsula>
-            </p>
+            <div className="nota-semaforo suave">
+              <div><span className="etiqueta-semaforo">% inoperativo</span> <Capsula color="verde">≤ 2 %</Capsula> <Capsula color="amarillo">2 a 5 %</Capsula> <Capsula color="rojo">Más de 5 %</Capsula></div>
+              {esTarde && <div><span className="etiqueta-semaforo">Tasa de solución</span> <Capsula color="verde">50 % o más</Capsula> <Capsula color="amarillo">30 a 49 %</Capsula> <Capsula color="rojo">Menos de 30 %</Capsula></div>}
+              <div><span className="etiqueta-semaforo">Días en falla</span> <Capsula color="verde">0 a 2</Capsula> <Capsula color="amarillo">3 a 8</Capsula> <Capsula color="rojo">{DIAS_CRITICOS} o más</Capsula></div>
+            </div>
           </>
         )}
       </main>
