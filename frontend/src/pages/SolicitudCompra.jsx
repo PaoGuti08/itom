@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api.js";
-import { hoy } from "../formato.js";
+import { fecha, hoy } from "../formato.js";
 import { useSesion } from "../sesion.jsx";
 import Encabezado from "../components/Encabezado.jsx";
 import Ayuda from "../components/Ayuda.jsx";
@@ -104,6 +104,13 @@ export default function SolicitudCompra() {
   const conAnterior = cat.conEquipoAnterior.includes(f.tipo);
   const soportes = f.tipo ? cat.soportes[f.tipo][f.paraTienda ? "paraTienda" : "conUsuario"] : [];
   const faltan = faltantes(f, soportes, conAnterior);
+  // Fecha de cada paso, debajo de la línea de tiempo
+  const ultima = (campo) => sol?.entregas.map((e) => e[campo]).filter(Boolean).sort().at(-1);
+  const fechasPaso = {
+    abierta: sol?.creadoEn, aprobada: sol?.revisadaEn,
+    recibida: sol && sol.recibidas >= sol.cantidad ? ultima("fechaRecepcion") : null,
+    cerrada: sol?.estado === "cerrada" ? ultima("fechaEntrega") : null,
+  };
   const pasoActual = sol?.estado === "denegada" ? 1 : sol?.estado === "cerrada" ? PASOS.length : PASOS.indexOf(sol?.estado);
 
   return (
@@ -125,6 +132,7 @@ export default function SolicitudCompra() {
             {PASOS.map((p, i) => (
               <li key={p} className={i < pasoActual ? "hecho" : i === pasoActual ? (sol.estado === "denegada" ? "denegado" : "actual") : ""}>
                 {i === 1 && sol.estado === "denegada" ? "Denegada" : NOMBRE_PASO[p]}
+                {i <= pasoActual && fechasPaso[p] && <span className="fecha-paso">{i >= 2 ? fecha(fechasPaso[p]) : fechaHora(fechasPaso[p])}</span>}
               </li>
             ))}
           </ol>
@@ -247,12 +255,6 @@ export default function SolicitudCompra() {
               </div>
             )}
             {editable && faltan.length > 0 && <p className="faltan">Para enviar falta: {faltan.join(", ")}.</p>}
-            {sol && (
-              <p className="pie-solicitud">
-                Registrada el {fechaHora(sol.creadoEn)} por {sol.creadoPor} · {sol.corte}
-                {sol.revisadaPor && ` · ${sol.estado === "denegada" ? "denegada" : "revisada"} por ${sol.revisadaPor} el ${fechaHora(sol.revisadaEn)}`}
-              </p>
-            )}
           </form>
 
 

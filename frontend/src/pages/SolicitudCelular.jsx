@@ -136,6 +136,8 @@ export default function SolicitudCelular() {
   const faltan = faltantesLocales(f, soportes, conAnterior);
   const bloqueadaPorHistorial = previas.length > 0 && !continuar;
   // Paso de la línea de tiempo: la denegada se marca en rojo en el lugar de "Aprobada"; la despachada completa todo
+  // Fecha de cada paso, debajo de la línea de tiempo
+  const fechasPaso = { borrador: sol?.creadaEn, enviada: sol?.fechaEnvio, aprobada: sol?.revisadaEn, en_lote: sol?.lote?.creadoEn, despachada: sol?.despachadaEn };
   const pasoActual = sol?.estado === "denegada" ? 2 : sol?.estado === "despachada" ? PASOS.length : PASOS.indexOf(sol?.estado ?? "borrador");
 
   return (
@@ -157,6 +159,7 @@ export default function SolicitudCelular() {
             {PASOS.map((p, i) => (
               <li key={p} className={i < pasoActual ? "hecho" : i === pasoActual ? (sol.estado === "denegada" ? "denegado" : "actual") : ""}>
                 {i === 2 && sol.estado === "denegada" ? "Denegada" : ESTADOS[p]}
+                {i <= pasoActual && fechasPaso[p] && <span className="fecha-paso">{fechaHora(fechasPaso[p])}</span>}
               </li>
             ))}
           </ol>
@@ -347,12 +350,6 @@ export default function SolicitudCelular() {
               </div>
             )}
             {editable && faltan.length > 0 && <p className="faltan">Para enviar falta: {faltan.join(", ")}.</p>}
-            {sol && !editable && (
-              <p className="pie-solicitud">
-                Enviada el {fechaHora(sol.fechaEnvio)} por {sol.creadoPor?.nombre}
-                {sol.lote ? ` · ${sol.lote.nombre}` : ""}
-              </p>
-            )}
           </form>
 
           <SoportesTommy

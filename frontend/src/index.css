@@ -1253,3 +1253,12 @@ body { background: radial-gradient(circle at 15% 10%, #e3ebf8 0, transparent 45%
 .columna-solicitud { display: grid; gap: 20px; min-width: 0; }
 .columna-solicitud > .tarjeta { margin: 0; max-width: none; }
 .columna-solicitud .tabla-equipos { overflow-x: auto; }
+
+/* Lista de compras: las segundas líneas (cargo, motivo de denegación…) se parten para que quepa en pantalla */
+.lista-compras td { white-space: normal; }
+.lista-compras td:nth-child(1) { max-width: 230px; overflow-wrap: anywhere; }
+.lista-compras td:nth-child(4), .lista-compras td:nth-child(7) { max-width: 150px; }
+.lista-compras td:nth-child(9) { white-space: nowrap; }
+
+/* Fecha de cada paso de la línea de tiempo (en lugar del pie "Registrada el … por …") */
+.linea-tiempo .fecha-paso { display: block; margin-top: 2px; font-size: 0.72rem; font-weight: 400; color: var(--suave); }

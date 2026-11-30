@@ -6,6 +6,7 @@ import { descargarExcel } from "../lib/excel.js";
 import { useSesion } from "../sesion.jsx";
 import Encabezado from "../components/Encabezado.jsx";
 import BotonIcono from "../components/BotonIcono.jsx";
+import Ayuda from "../components/Ayuda.jsx";
 
 // CU05 Gestionar solicitudes de equipos (RF09, RF10, RF11): solicitud con ticket → revisión de la gestora
 // (corte del día 15, como los celulares) → recepción por serial → entrega. Se maneja igual que la de celulares:
@@ -16,28 +17,164 @@ const tipoDe = (s) => `${s.tipoTexto}${s.deuda ? " (deuda)" : ""}`;
 const ESTADOS = { abierta: "Abierta", aprobada: "Aprobada", denegada: "Denegada", recibida: "Recibida", cerrada: "Cerrada", anulada: "Anulada" };
 const cuando = (f) => new Date(f).toLocaleString("es-CO", { timeZone: "America/Bogota", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
-export default function Compras() {
-  const [params, setParams] = useSearchParams();
+// Pestañas de la lista, como en celulares: cada una agrupa uno o más estados
+const PESTANAS_LISTA = [
+  { clave: "todas", texto: "Todas", estados: null },
+  { clave: "abierta", texto: "Por revisar", estados: ["abierta"] },
+  { clave: "denegada", texto: "Denegadas", estados: ["denegada"] },
+  { clave: "proceso", texto: "En proceso", estados: ["aprobada", "recibida"] },
+  { clave: "cerrada", texto: "Entregadas", estados: ["cerrada"] },
+  { clave: "anulada", texto: "Anuladas", estados: ["anulada"] },
+];
+const ESTADO_PILDORA = { abierta: "enviada", aprobada: "aprobada", denegada: "denegada", recibida: "en_lote", cerrada: "despachada", anulada: "borrador" };
+const TEXTO_ESTADO = { abierta: "Por revisar", aprobada: "Aprobada", denegada: "Denegada", recibida: "Recibida", cerrada: "Entregada", anulada: "Anulada" };
+const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+const DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+// Cierre del corte en curso: día 15 a las 11:59 p. m. (si cae sábado o domingo, el lunes siguiente)
+function cierreEnCurso() {
+  const ahora = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Bogota" }));
+  const cierre = (a, m) => { const d = new Date(a, m, 15); d.setDate(15 + ({ 6: 2, 0: 1 }[d.getDay()] ?? 0)); d.setHours(23, 59); return d; };
+  let c = cierre(ahora.getFullYear(), ahora.getMonth());
+  if (ahora > c) c = cierre(ahora.getFullYear(), ahora.getMonth() + 1);
+  return `${DIAS[c.getDay()]} ${c.getDate()} de ${MESES[c.getMonth()]}, 11:59 p. m.`;
+}
+
+export default function Compras({ vista = "lista" }) {
   const { usuario } = useSesion();
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
   const esGestor = usuario.rol === "gestor";
-  const pedida = params.get("vista");
-  const vista = pedida === "aprobadas" || (pedida === "revision" && esGestor) ? pedida : "solicitudes";
   const registra = ["gestor", "coordinador", "analista"].includes(usuario.rol);
+  // Enlaces viejos (?vista=… o ?solicitud=id)
+  useEffect(() => {
+    if (params.get("solicitud")) navigate(`/compras/${params.get("solicitud")}`, { replace: true });
+    else if (params.get("vista")) navigate(`/compras/${params.get("vista")}`, { replace: true });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (vista === "revision" && esGestor) {
+    return (
+      <>
+        <Encabezado />
+        <main className="contenido extra-ancho revision-celulares">
+          <Link to="/compras" className="volver">← Solicitudes de compra</Link>
+          <div className="titulo-pagina">
+            <h1>Revisión de compras<Ayuda texto="Marca lo que verificaste en el ticket y aprueba o deniega. Entra lo enviado hasta el día 15 a las 11:59 p. m. (o el siguiente día hábil)." /></h1>
+          </div>
+          <Revision />
+        </main>
+      </>
+    );
+  }
+  if (vista === "aprobadas") {
+    return (
+      <>
+        <Encabezado />
+        <main className="contenido ancho">
+          <Link to="/compras" className="volver">← Solicitudes de compra</Link>
+          <div className="titulo-pagina"><h1>Compras aprobadas<Ayuda texto="Las aprobadas de cada corte. Ábrelas para registrar la recepción por serial y la entrega." /></h1></div>
+          <Aprobadas />
+        </main>
+      </>
+    );
+  }
+  return <ListaCompras registra={registra} esGestor={esGestor} />;
+}
+
+// Lista de solicitudes de compra: igual que la de celulares
+function ListaCompras({ registra, esGestor }) {
+  const navigate = useNavigate();
+  const [lista, setLista] = useState(null);
+  const [error, setError] = useState("");
+  const [pestana, setPestana] = useState("todas");
+  const [buscar, setBuscar] = useState("");
+
+  useEffect(() => {
+    api("/compras/solicitudes?ambito=compras").then(setLista).catch((e) => setError(e.message));
+  }, []);
+
+  const cuenta = (p) => (lista ?? []).filter((s) => !p.estados || p.estados.includes(s.estado)).length;
+  const actual = PESTANAS_LISTA.find((p) => p.clave === pestana);
+  const q = buscar.trim().toLowerCase();
+  const visibles = (lista ?? [])
+    .filter((s) => !actual.estados || actual.estados.includes(s.estado))
+    .filter((s) => !q || [s.usuarioDestino, s.ticket, s.tienda, s.cargo, s.tipoEquipo].some((v) => v?.toLowerCase().includes(q)));
 
   return (
     <>
       <Encabezado />
-      <main className="contenido ancho">
+      <main className="contenido extra-ancho lista-celulares">
         <Link to="/" className="volver">← Inicio</Link>
-        <h1>Solicitudes de compra</h1>
-        <div className="pestanas">
-          <button type="button" className={`enlace pestana${vista === "solicitudes" ? " activa" : ""}`} onClick={() => setParams({})}>Solicitudes</button>
-          {esGestor && <button type="button" className={`enlace pestana${vista === "revision" ? " activa" : ""}`} onClick={() => setParams({ vista: "revision" })}>Revisión de solicitud regional</button>}
-          <button type="button" className={`enlace pestana${vista === "aprobadas" ? " activa" : ""}`} onClick={() => setParams({ vista: "aprobadas" })}>Solicitud regional aprobada</button>
+        <div className="titulo-pagina">
+          <h1>
+            Solicitudes de compra
+            <Ayuda texto="Se manejan igual que las de celulares; solo cambia el tipo de activo. La gestora revisa lo enviado hasta el día 15 a las 11:59 p. m. (o el siguiente día hábil). Las denegadas vuelven aquí con el motivo para corregirlas." />
+          </h1>
+          <div className="acciones-titulo">
+            <Link to="/compras/aprobadas" className="boton secundario">Aprobadas</Link>
+            {esGestor && <Link to="/compras/revision" className="boton secundario">Revisar</Link>}
+            {registra && <Link to="/compras/nueva" className="boton">Nueva solicitud</Link>}
+          </div>
         </div>
-        {vista === "solicitudes" && <Solicitudes ambito="compras" registra={registra} esGestor={esGestor} inicial={Number(params.get("solicitud")) || null} />}
-        {vista === "revision" && <Revision />}
-        {vista === "aprobadas" && <Aprobadas />}
+
+        {registra && (
+          <p className="aviso-cierre">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
+            </svg>
+            Hora límite para la compra del mes: <b>{cierreEnCurso()}</b>
+          </p>
+        )}
+
+        <div className="barra-filtros barra-celulares">
+          <div className="pestanas">
+            {PESTANAS_LISTA.map((p) => (
+              <button key={p.clave} type="button" className={`enlace pestana${pestana === p.clave ? " activa" : ""}${p.clave === "denegada" && cuenta(p) > 0 ? " con-error" : ""}`}
+                onClick={() => setPestana(p.clave)}>
+                {p.texto} <span className="cuenta">{cuenta(p)}</span>
+              </button>
+            ))}
+          </div>
+          <div className="derecha">
+            <input type="search" placeholder="Buscar usuario, ticket o equipo" value={buscar} onChange={(e) => setBuscar(e.target.value)} />
+          </div>
+        </div>
+
+        {error && <p className="error">{error}</p>}
+        <section className="tarjeta tabla-contenedor">
+          {!lista ? (
+            <p className="nota suave">Cargando…</p>
+          ) : visibles.length === 0 ? (
+            <p className="nota suave">{lista.length === 0 ? "Aún no hay solicitudes de compra." : "No hay solicitudes en esta vista."}</p>
+          ) : (
+            <table className="tabla lista-compras">
+              <thead>
+                <tr><th>Usuario</th><th>Equipo</th><th className="numero">Cantidad</th><th>Tipo</th><th>Regional</th><th>Ticket</th><th>Estado</th><th>Diligenció</th><th>Actualizada</th></tr>
+              </thead>
+              <tbody>
+                {visibles.map((s) => (
+                  <tr key={s.id} className="clic" onClick={() => navigate(`/compras/${s.id}`)}>
+                    <td>
+                      {s.usuarioDestino ?? <>Tienda {s.tienda}</>}
+                      {s.usuarioDestino ? s.cargo && <span className="suave bloque">{s.cargo}</span> : s.nombreTienda && <span className="suave bloque">{s.nombreTienda}</span>}
+                    </td>
+                    <td>{s.tipoEquipo}{s.equipoActual && <span className="suave bloque mono">Reemplaza {s.equipoActual.serial}</span>}</td>
+                    <td className="numero">{s.cantidad}</td>
+                    <td>{s.tipoTexto}{s.deuda && <span className="suave bloque">Deuda</span>}</td>
+                    <td>{s.regional}</td>
+                    <td className="mono">{s.ticket}</td>
+                    <td>
+                      <span className={`estado estado-cel-${ESTADO_PILDORA[s.estado]}`}>{TEXTO_ESTADO[s.estado]}</span>
+                      {s.estado === "denegada" && <span className="suave bloque">{s.motivoDenegacion}</span>}
+                      {["aprobada", "recibida"].includes(s.estado) && <span className="suave bloque">{s.recibidas}/{s.cantidad} recibidas{s.entregadas > 0 ? ` · ${s.entregadas} entregadas` : ""}</span>}
+                    </td>
+                    <td>{s.creadoPor}</td>
+                    <td className="suave">{cuando(s.revisadaEn && new Date(s.revisadaEn) > new Date(s.creadoEn) ? s.revisadaEn : s.creadoEn)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
       </main>
     </>
   );
@@ -267,7 +404,6 @@ export function DetalleSolicitud({ id, registra, esGestor, onCambio, onCerrar, e
         {s.equipoActual && <> · renueva <Link to={`/activos/${s.equipoActual.id}`}>{s.equipoActual.serial}</Link></>}
         {s.tipo !== "renovacion_obsolescencia" && <> · {s.corte}</>}
       </p>
-      {s.revisadaPor && <p className="suave">{s.estado === "denegada" ? "Denegada" : "Revisada"} por {s.revisadaPor} el {cuando(s.revisadaEn)}</p>}
       {s.estado === "denegada" && <p className="error">Motivo: {s.motivoDenegacion}</p>}
       {s.diagnostico && <p>{s.diagnostico}</p>}
       {s.observaciones && <p className="suave">{s.observaciones}</p>}
@@ -377,7 +513,7 @@ function Revision() {
         Por revisar: <b>{datos.anterior}</b>. Lo que se registre hasta el {cuando(datos.cierre)} entra en la <b>{datos.nombre.toLowerCase()}</b>.
       </p>
       {error && <p className="error">{error}</p>}
-      <div className="pestanas subpestanas">
+      <div className="pestanas ">
         {PESTANAS.map((p) => (
           <button key={p.clave} type="button" className={`enlace pestana${pestana === p.clave ? " activa" : ""}`} onClick={() => setPestana(p.clave)}>
             {p.texto} <span className="cuenta">{cuenta(p.clave)}</span>
@@ -387,7 +523,7 @@ function Revision() {
       <section className="tarjeta tabla-contenedor revision-celulares">
         {lista.length === 0 ? <p className="nota suave">No hay solicitudes en esta vista.</p> : (
           <table className="tabla">
-            <thead><tr><th>Regional</th><th>Ticket</th><th>Equipo</th><th className="numero">Cantidad</th><th>Motivo</th><th>Para</th>{columnas.map((c) => <th key={c.clave} className="col-check" title={c.ayuda}>{c.texto}</th>)}<th>Registrada</th>{conEstado && <th>Estado</th>}<th></th></tr></thead>
+            <thead><tr><th>Regional</th><th>Ticket</th><th>Equipo</th><th className="numero">Cantidad</th><th>Tipo</th><th>Para</th>{columnas.map((c) => <th key={c.clave} className="col-check" title={c.ayuda}>{c.texto}</th>)}<th>Registrada</th>{conEstado && <th>Estado</th>}<th></th></tr></thead>
             <tbody>
               {lista.map((s) => {
                 const aplica = Object.fromEntries(s.verificacionesLista.map((v) => [v.clave, v.texto]));

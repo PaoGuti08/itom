@@ -23,7 +23,7 @@ const INCLUIR = {
   regional: { select: { id: true, abreviacion: true, codigo: true, nombre: true } },
   creadoPor: { select: { id: true, nombre: true } },
   revisadaPor: { select: { nombre: true } },
-  lote: { select: { id: true, nombre: true } },
+  lote: { select: { id: true, nombre: true, creadoEn: true } },
   cargoEmpresa: { select: { id: true, nombre: true, area: true, gama: true } },
   despachoItem: {
     select: { id: true, despachoId: true, serial: true, imei: true, finGarantia: true, estado: true, modelo: { select: { modelo: true } } },

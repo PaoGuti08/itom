@@ -137,7 +137,6 @@ export default function LoteCelulares() {
           <button type="button" className="secundario pequeno" onClick={exportar}>Exportar a Excel</button>
         </div>
         <p className="resumen-lote">
-          Armado por {lote.creadoPor?.nombre} el {fecha(lote.creadoEn)}
           <AvanceLote hechos={despachadas} total={vigentes.length} />
         </p>
 

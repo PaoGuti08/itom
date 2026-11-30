@@ -88,6 +88,8 @@ export default function App() {
       <Route path="/informes/indicadores" element={<Protegida><Indicadores /></Protegida>} />
       <Route path="/renovacion" element={<Protegida><Renovacion /></Protegida>} />
       <Route path="/compras" element={<Protegida><Compras /></Protegida>} />
+      <Route path="/compras/revision" element={<Protegida><Compras vista="revision" /></Protegida>} />
+      <Route path="/compras/aprobadas" element={<Protegida><Compras vista="aprobadas" /></Protegida>} />
       <Route path="/compras/nueva" element={<Protegida><SolicitudCompra /></Protegida>} />
       <Route path="/compras/:id" element={<Protegida><SolicitudCompra /></Protegida>} />
       <Route path="/conectividad" element={<Protegida><Conectividad /></Protegida>} />
