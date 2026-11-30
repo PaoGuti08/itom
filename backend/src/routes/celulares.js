@@ -1,3 +1,4 @@
+import { revisionDe, nombreRevision } from "../lib/festivos.js";
 import { Router } from "express";
 import { prisma } from "../lib/prisma.js";
 import { requiereSesion } from "../lib/auth.js";
@@ -258,6 +259,25 @@ router.get("/", async (req, res) => {
   if (req.query.estado) where.estado = String(req.query.estado);
   const lista = await prisma.solicitudCelular.findMany({ where, include: INCLUIR, orderBy: { actualizadaEn: "desc" }, take: 500 });
   res.json(lista.map((s) => presentar(s, u)));
+});
+
+// ---------- Aprobadas, por revisión semanal ----------
+// Se agrupan por el día de la revisión en que entraron: el lunes, o el martes si ese lunes es festivo
+// (no por mes, como las compras).
+router.get("/aprobadas", async (req, res) => {
+  const u = req.usuario;
+  let where = { estado: { in: ["aprobada", "en_lote", "despachada"] } };
+  if (REGIONALES.includes(u.rol)) where = { ...where, ...(await filtroRegional(u.sub)) };
+  else if (!esGestor(u) && !esColaboracion(u)) return res.status(403).json({ error: "No tiene permiso para ver solicitudes de celulares" });
+  const lista = await prisma.solicitudCelular.findMany({ where, include: INCLUIR, orderBy: [{ fechaEnvio: "desc" }] });
+  const grupos = new Map();
+  for (const s of lista) {
+    const dia = revisionDe(s.fechaEnvio ?? s.revisadaEn ?? s.creadaEn);
+    const clave = dia.toISOString().slice(0, 10);
+    if (!grupos.has(clave)) grupos.set(clave, { fecha: clave, nombre: nombreRevision(dia), festivo: dia.getUTCDay() === 2, solicitudes: [] });
+    grupos.get(clave).solicitudes.push(presentar(s, u));
+  }
+  res.json([...grupos.values()].sort((a, b) => b.fecha.localeCompare(a.fecha)));
 });
 
 // Solicitudes anteriores del mismo usuario (para la alerta del formulario).

@@ -49,6 +49,7 @@ export default function Celulares() {
             <Ayuda texto="Cada lunes se piden a Colaboración TI los celulares de las solicitudes enviadas y revisadas. Las denegadas vuelven aquí con el motivo para corregirlas." />
           </h1>
           <div className="acciones-titulo">
+            <Link to="/celulares/aprobadas" className="boton secundario">Aprobadas</Link>
             {esGestora && <Link to="/celulares/revision" className="boton secundario">Revisar</Link>}
             {puedeSolicitar && <Link to="/celulares/nueva" className="boton">Nueva solicitud</Link>}
           </div>

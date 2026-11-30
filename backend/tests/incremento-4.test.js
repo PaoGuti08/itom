@@ -232,3 +232,20 @@ caso("I4-18", {
   assert.equal(r.status, 403);
   return resp(r);
 });
+
+caso("I4-19", {
+  requisito: "CU05 / RF10", descripcion: "Aprobadas por revisión semanal: lunes, o martes si el lunes es festivo",
+  datos: "Festivos de Colombia 2026; envío el 13 de noviembre (el lunes 16 es festivo) y el 20 de noviembre; consulta de aprobadas de la gestora",
+  esperado: "16 nov festivo → revisión del martes 17; 20 nov → lunes 23; las aprobadas llegan agrupadas por esa fecha, de la más reciente a la más antigua",
+}, async () => {
+  const { esFestivo, revisionDe } = await import("../src/lib/festivos.js");
+  assert.ok(esFestivo(new Date("2026-11-16T00:00:00Z")) && esFestivo(new Date("2026-04-03T00:00:00Z")) && !esFestivo(new Date("2026-11-23T00:00:00Z")));
+  assert.equal(revisionDe(new Date("2026-11-13T20:00:00Z")).toISOString().slice(0, 10), "2026-11-17");
+  assert.equal(revisionDe(new Date("2026-11-20T20:00:00Z")).toISOString().slice(0, 10), "2026-11-23");
+  assert.equal(revisionDe(new Date("2026-11-23T04:59:00Z")).toISOString().slice(0, 10), "2026-11-23"); // domingo 11:59 p. m. en Colombia
+  const r = await api.get("gestor", "/api/celulares/aprobadas");
+  assert.equal(r.status, 200);
+  assert.ok(r.body.every((g, i) => i === 0 || r.body[i - 1].fecha > g.fecha));
+  assert.ok(r.body.flatMap((g) => g.solicitudes).every((s) => ["aprobada", "en_lote", "despachada"].includes(s.estado)));
+  return `16 nov festivo → martes 17 · 20 nov → lunes 23 · ${r.body.length} revisión(es): ${r.body.map((g) => g.nombre).join("; ")}`;
+});

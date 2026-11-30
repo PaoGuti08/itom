@@ -30,6 +30,7 @@ import LoteCelulares from "./pages/LoteCelulares.jsx";
 import Renovacion from "./pages/Renovacion.jsx";
 import Conectividad from "./pages/Conectividad.jsx";
 import SolicitudCompra from "./pages/SolicitudCompra.jsx";
+import AprobadasCelulares from "./pages/AprobadasCelulares.jsx";
 import Compras from "./pages/Compras.jsx";
 import Informes from "./pages/Informes.jsx";
 import Indicadores from "./pages/Indicadores.jsx";
@@ -70,6 +71,7 @@ export default function App() {
       {/* Solicitudes de celulares */}
       <Route path="/celulares" element={<Protegida><Celulares /></Protegida>} />
       <Route path="/celulares/revision" element={<Protegida><RevisionCelulares /></Protegida>} />
+      <Route path="/celulares/aprobadas" element={<Protegida><AprobadasCelulares /></Protegida>} />
       <Route path="/celulares/lotes" element={<Protegida><LotesCelulares /></Protegida>} />
       <Route path="/celulares/lotes/:id" element={<Protegida><LoteCelulares /></Protegida>} />
       <Route path="/celulares/nueva" element={<Protegida><SolicitudCelular /></Protegida>} />
