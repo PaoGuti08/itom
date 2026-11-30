@@ -76,7 +76,23 @@ async function main() {
   const regionales = await prisma.regional.findMany({
     orderBy: { codigo: "asc" },
     include: { centros: { orderBy: { codigo: "asc" }, take: 1 }, sedes: { where: { tipo: "cedi" } } },
-  }).then((lista) => lista.filter((r) => r.centros.length && r.sedes.length)); // solo las que tienen centro y CEDI
+  });
+  if (!regionales.length) throw new Error("No hay regionales en la base. Ejecuta primero: node prisma/seed.js");
+  // Si a una regional le falta el centro o el CEDI (bases cargadas sin el seed completo), se le crea uno ficticio
+  for (const r of regionales) {
+    if (!r.centros.length) {
+      r.centros = [await prisma.centro.upsert({
+        where: { codigo: "9" + String(r.id).padStart(3, "0") }, update: {},
+        create: { codigo: "9" + String(r.id).padStart(3, "0"), nombre: `Centro Prueba ${r.abreviacion}`, regionalId: r.id },
+      })];
+    }
+    if (!r.sedes.length) {
+      r.sedes = [await prisma.sede.upsert({
+        where: { regionalId_nombre: { regionalId: r.id, nombre: `CEDI ${r.abreviacion}` } }, update: { tipo: "cedi" },
+        create: { nombre: `CEDI ${r.abreviacion}`, tipo: "cedi", regionalId: r.id },
+      })];
+    }
+  }
   let n = 0;
   for (const r of regionales) {
     r.tiendas = [];
