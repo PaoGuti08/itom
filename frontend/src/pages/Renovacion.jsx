@@ -110,13 +110,14 @@ function Candidatos() {
           ) : (
             <table className="tabla">
               <thead>
-                <tr><th>Serial</th><th>Tipo y modelo</th><th>Estado</th><th>Regional</th><th>Ubicación</th><th>Fin de garantía</th><th>Obsolescencia</th><th>Solicitud</th></tr>
+                <tr><th>Serial</th><th>Tipo</th><th>Modelo</th><th>Estado</th><th>Regional</th><th>Ubicación</th><th>Fin de garantía</th><th>Obsolescencia</th><th>Solicitud</th></tr>
               </thead>
               <tbody>
                 {lista.map((c) => (
                   <tr key={c.id} onClick={() => navigate(`/activos/${c.id}`)}>
                     <td>{c.serial}</td>
-                    <td>{c.tipo}<br /><span className="suave">{[c.fabricante, c.modelo].filter(Boolean).join(" ")}</span></td>
+                    <td>{c.tipo}</td>
+                    <td>{[c.fabricante, c.modelo].filter(Boolean).join(" ")}</td>
                     <td>{ESTADOS[c.estado]}</td>
                     <td>{c.regional ?? "—"}</td>
                     <td>{c.tienda ?? c.responsable ?? "—"}</td>
