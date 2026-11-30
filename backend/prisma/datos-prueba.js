@@ -40,17 +40,29 @@ const modelos = [
   ["MERAKI", "CISCO", "MX67", "Meraki MX67", false, () => "Q2" + letras(2) + "-" + letras(4) + "-" + letras(4)],
 ];
 
+// Borra los datos ficticios anteriores: todo lo marcado y todo lo que cuelga de las tiendas ficticias
+// (cliente 99...), aunque se haya creado a mano en ITOM al probar (activos, movimientos, solicitudes, casos...).
 async function limpiar() {
   await prisma.corteBacklog.deleteMany({ where: { archivo: { startsWith: "reporte-casos-prueba" } } });
-  await prisma.entregaSolicitud.deleteMany({ where: { solicitud: { observaciones: MARCA } } });
-  await prisma.solicitud.deleteMany({ where: { observaciones: MARCA } });
-  await prisma.movimiento.deleteMany({ where: { activo: { observaciones: MARCA } } });
-  await prisma.activo.deleteMany({ where: { observaciones: MARCA } });
-  await prisma.caso.deleteMany({ where: { tienda: { cliente: { startsWith: "99" } } } });
-  await prisma.servicioConectividad.deleteMany({ where: { tienda: { cliente: { startsWith: "99" } } } });
-  // POS en falla de las tiendas ficticias (las crea npm run historial-pos)
-  await prisma.novedadPos.deleteMany({ where: { tienda: { cliente: { startsWith: "99" } } } });
-  await prisma.tienda.deleteMany({ where: { cliente: { startsWith: "99" } } });
+  await prisma.$transaction([
+    prisma.$executeRaw`CREATE TEMP TABLE t99 ON COMMIT DROP AS SELECT id FROM tienda WHERE cliente LIKE '99%'`,
+    prisma.$executeRaw`CREATE TEMP TABLE a99 ON COMMIT DROP AS SELECT id FROM activo WHERE observaciones = ${MARCA} OR tienda_id IN (SELECT id FROM t99)`,
+    prisma.$executeRaw`CREATE TEMP TABLE s99 ON COMMIT DROP AS SELECT id FROM solicitud
+      WHERE observaciones = ${MARCA} OR tienda_id IN (SELECT id FROM t99) OR activo_actual_id IN (SELECT id FROM a99)`,
+    prisma.$executeRaw`DELETE FROM entrega_solicitud WHERE solicitud_id IN (SELECT id FROM s99) OR activo_id IN (SELECT id FROM a99)`,
+    prisma.$executeRaw`DELETE FROM solicitud WHERE id IN (SELECT id FROM s99)`,
+    prisma.$executeRaw`DELETE FROM movimiento WHERE activo_id IN (SELECT id FROM a99)
+      OR tienda_origen_id IN (SELECT id FROM t99) OR tienda_destino_id IN (SELECT id FROM t99)`,
+    prisma.$executeRaw`DELETE FROM activo WHERE id IN (SELECT id FROM a99)`,
+    prisma.$executeRaw`DELETE FROM caso WHERE tienda_id IN (SELECT id FROM t99)`,
+    prisma.$executeRaw`DELETE FROM servicio_conectividad WHERE tienda_id IN (SELECT id FROM t99)`,
+    // POS en falla de las tiendas ficticias (las crea npm run historial-pos); su detalle se borra en cascada
+    prisma.$executeRaw`DELETE FROM novedad_pos WHERE tienda_id IN (SELECT id FROM t99)`,
+    prisma.$executeRaw`DELETE FROM cambio_tienda WHERE tienda_id IN (SELECT id FROM t99)`,
+    prisma.$executeRaw`DELETE FROM traslado_tienda WHERE tienda_id IN (SELECT id FROM t99)`,
+    prisma.$executeRaw`DELETE FROM ubicacion_por_confirmar WHERE tienda_id IN (SELECT id FROM t99)`,
+    prisma.$executeRaw`DELETE FROM tienda WHERE id IN (SELECT id FROM t99)`,
+  ]);
 }
 
 async function main() {
