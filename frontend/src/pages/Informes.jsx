@@ -11,6 +11,72 @@ import Encabezado from "../components/Encabezado.jsx";
 // Todo se calcula con los datos de ITOM; el backlog, con el reporte de casos que el gestor sube cada semana.
 const TIPOS = [["semanal", "Semanal"], ["mensual", "Mensual"], ["anual", "Anual"]];
 const PESTANAS = [["ops", "Operaciones TI"], ["pos", "POS"], ["con", "Conectividad"], ["bkl", "Backlog"], ["com", "Compras y Activos"]];
+const AREAS = PESTANAS.filter(([k]) => k !== "ops");
+const corto = (v, timeZone = "America/Bogota") => new Date(v).toLocaleDateString("es-CO", { day: "numeric", month: "short", timeZone }).replace(".", "");
+
+// ¿El informe tiene datos? Si no, el botón queda punteado (pendiente de cargar)
+function disponible(area, d) {
+  if (!d) return null;
+  if (area === "pos") return d.pos.ultimoCorte ? `Corte ${corto(d.pos.ultimoCorte)}` : null;
+  if (area === "bkl") return d.backlog.corte ? `Corte ${corto(d.backlog.corte, "UTC")}` : null;
+  if (area === "con") return d.conectividad.aperturas || d.conectividad.casosAbiertos ? d.periodo.nombre : null;
+  if (area === "com") {
+    const c = d.compras, a = d.activos;
+    return c.registradas || c.recibidos || c.entregados || a.entradas || a.asignaciones || a.traslados || a.retiros ? d.periodo.nombre : null;
+  }
+  return AREAS.some(([k]) => disponible(k, d)) ? d.periodo.nombre : null;
+}
+
+function BotonInforme({ area, tipo, d, grande }) {
+  const nota = disponible(area, d);
+  const texto = TIPOS.find(([k]) => k === tipo)[1];
+  const clase = `boton-informe${grande ? " grande" : ""}${d && !nota ? " pendiente" : ""}`;
+  return (
+    <Link className={clase} to={`/informes?pestana=${area}&tipo=${tipo}`}>
+      <span className="nombre"><i className="punto" />{texto}</span>
+      <small>{!d ? "Calculando…" : nota ?? "Sin datos"}</small>
+    </Link>
+  );
+}
+
+// Portada del portal: un bloque por área con sus informes semanal, mensual y anual, y el consolidado de Operaciones TI
+function Portada() {
+  const [datos, setDatos] = useState({});
+  const [error, setError] = useState("");
+  useEffect(() => {
+    TIPOS.forEach(([t]) => api(`/informes?tipo=${t}`).then((d) => setDatos((x) => ({ ...x, [t]: d }))).catch((err) => setError(err.message)));
+  }, []);
+  return (
+    <>
+      <Encabezado />
+      <main className="contenido ancho portal-informes">
+        <Link to="/" className="volver">← Inicio</Link>
+        <header className="portal-cabecera">
+          <span className="antetitulo">Operaciones TI · {new Date().getFullYear()}</span>
+          <h1>Portal de Informes</h1>
+        </header>
+        {error && <p className="error">{error}</p>}
+        <div className="portal-areas">
+          {AREAS.map(([k, t]) => (
+            <section key={k} className="portal-area">
+              <div className="portal-botones">
+                {TIPOS.map(([tipo]) => <BotonInforme key={tipo} area={k} tipo={tipo} d={datos[tipo]} />)}
+              </div>
+              <div className="portal-etiqueta">{t}</div>
+            </section>
+          ))}
+        </div>
+        <section className="portal-consolidado">
+          <h2>Informes Operaciones TI</h2>
+          <div className="portal-botones fila">
+            {TIPOS.map(([tipo]) => <BotonInforme key={tipo} area="ops" tipo={tipo} d={datos[tipo]} grande />)}
+          </div>
+        </section>
+        <p className="suave portal-nota">Los botones punteados están pendientes de cargar su informe.</p>
+      </main>
+    </>
+  );
+}
 const num = (v, u = "") => (v == null ? "Sin dato" : `${Number(v).toLocaleString("es-CO")}${u}`);
 // Columnas del reporte de casos de la mesa de ayuda (las demás no salen del computador)
 const COLUMNAS_BACKLOG = {
@@ -84,9 +150,15 @@ const Cifra = ({ valor, anterior, texto, unidad = "" }) => (
 
 export default function Informes() {
   const [params] = useSearchParams();
+  return params.get("pestana") ? <Visor key={params.toString()} /> : <Portada />;
+}
+
+function Visor() {
+  const [params] = useSearchParams();
+  const [menu, setMenu] = useState(false);
   const [tipo, setTipo] = useState(TIPOS.some(([k]) => k === params.get("tipo")) ? params.get("tipo") : "mensual");
   const [dia, setDia] = useState(hoy());
-  const [pestana, setPestana] = useState(PESTANAS.some(([k]) => k === params.get("pestana")) ? params.get("pestana") : "ops");
+  const pestana = PESTANAS.some(([k]) => k === params.get("pestana")) ? params.get("pestana") : "ops";
   const [datos, setDatos] = useState(null);
   const [error, setError] = useState("");
   const [recargar, setRecargar] = useState(0);
@@ -164,11 +236,22 @@ export default function Informes() {
   return (
     <>
       <Encabezado />
-      <main className="contenido ancho">
-        <Link to="/" className="volver">← Inicio</Link>
-        <div className="titulo-con-accion">
-          <h1>Portal de Informes</h1>
-          <button type="button" className="secundario" onClick={exportar} disabled={!d}>Exportar a Excel</button>
+      <main className="contenido ancho portal-informes">
+        <div className="visor-barra">
+          <Link to="/informes" className="visor-inicio" title="Volver al portal" aria-label="Volver al portal">⌂</Link>
+          <div className="visor-titulo">
+            <span className="antetitulo">Informe {TIPOS.find(([k]) => k === tipo)[1].toLowerCase()}</span>
+            <h1>{PESTANAS.find(([k]) => k === pestana)[1]}</h1>
+          </div>
+          <div className="visor-exportar">
+            <button type="button" className="secundario" onClick={() => setMenu((m) => !m)} disabled={!d} aria-expanded={menu}>⤓ Exportar</button>
+            {menu && (
+              <div className="menu-exportar">
+                <button type="button" onClick={() => { setMenu(false); exportar(); }}>Excel (.xlsx)</button>
+                <button type="button" onClick={() => { setMenu(false); setTimeout(() => window.print(), 50); }}>PDF (imprimir)</button>
+              </div>
+            )}
+          </div>
         </div>
         <div className="acciones filtros-conectividad">
           <div className="pestanas">
@@ -181,11 +264,6 @@ export default function Informes() {
           </label>
         </div>
         {d && <p className="suave">{d.periodo.nombre} frente a {d.anterior.nombre} · alcance: {d.alcance}</p>}
-        <div className="pestanas">
-          {PESTANAS.map(([k, t]) => (
-            <button key={k} type="button" className={`enlace pestana${pestana === k ? " activa" : ""}`} onClick={() => setPestana(k)}>{t}</button>
-          ))}
-        </div>
 
         {pestana === "bkl" && usuario.rol === "gestor" && <CargarBacklog alCargar={() => setRecargar((n) => n + 1)} />}
         {error && <p className="error">{error}</p>}

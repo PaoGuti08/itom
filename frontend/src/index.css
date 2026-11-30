@@ -1275,3 +1275,66 @@ body { background: radial-gradient(circle at 15% 10%, #e3ebf8 0, transparent 45%
 .cifras span { font-size: 0.82rem; color: var(--suave); line-height: 1.3; }
 .cifras > div > span:first-of-type::first-letter { text-transform: uppercase; }
 .cifras div span.suave { font-size: 0.75rem; }
+
+/* Portal de Informes: misma estructura y colores del portal de Operaciones TI */
+.portal-informes {
+  --navy: #173f7a; --navy-soft: #e7eef9; --ok-portal: #1f9d55; --linea: #d3dbe5; --mu: #5d6b7b;
+}
+.portal-cabecera { border-bottom: 2px solid var(--navy); padding-bottom: 10px; margin: 8px 0 22px; }
+.portal-informes .antetitulo {
+  display: block; font-family: Consolas, "Cascadia Mono", monospace; font-size: 0.75rem;
+  letter-spacing: 0.12em; text-transform: uppercase; color: var(--mu);
+}
+.portal-cabecera h1, .visor-titulo h1 { color: var(--navy); margin: 2px 0 0; }
+.portal-areas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 900px) { .portal-areas { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.portal-area { display: flex; flex-direction: column; gap: 8px; }
+.portal-botones {
+  background: #fff; border: 1px solid var(--linea); border-radius: 10px; padding: 12px;
+  display: flex; flex-direction: column; gap: 10px; flex: 1;
+}
+.portal-botones.fila { flex-direction: row; background: transparent; border: 0; padding: 0; }
+.portal-botones.fila .boton-informe { flex: 1; }
+.boton-informe {
+  display: flex; flex-direction: column; justify-content: center; gap: 4px; min-height: 76px; padding: 10px 14px;
+  border: 1.5px solid var(--navy); border-radius: 8px; background: #fff; color: var(--navy); text-decoration: none;
+}
+.boton-informe:hover { background: var(--navy-soft); text-decoration: none; }
+.boton-informe .nombre { font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; display: flex; align-items: center; gap: 8px; }
+.boton-informe .punto { width: 8px; height: 8px; border-radius: 50%; background: var(--ok-portal); flex: none; }
+.boton-informe small { color: var(--mu); font-size: 0.78rem; }
+.boton-informe.pendiente { border: 1.5px dashed #b6c0cc; color: var(--mu); background: #fafbfc; }
+.boton-informe.pendiente .punto { background: transparent; border: 1.5px dashed #9aa6b4; }
+.portal-etiqueta {
+  background: var(--navy); color: #fff; border-radius: 8px; padding: 10px; text-align: center;
+  font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; font-size: 0.9rem;
+}
+.portal-consolidado { background: var(--navy); border-radius: 12px; padding: 16px 18px 18px; margin-top: 22px; }
+.portal-consolidado h2 { color: #fff; margin: 0 0 12px; font-size: 1rem; text-transform: uppercase; letter-spacing: 0.05em; }
+.portal-consolidado .boton-informe { background: var(--navy-soft); border-color: var(--navy-soft); min-height: 84px; }
+.portal-consolidado .boton-informe:hover { background: #fff; }
+.portal-consolidado .boton-informe.pendiente { background: #2a548f; border-color: #6d8bb8; color: #dbe5f3; }
+.portal-consolidado .boton-informe.pendiente small { color: #c3d1e6; }
+.portal-nota { font-size: 0.85rem; margin-top: 12px; }
+.visor-barra {
+  display: flex; align-items: center; gap: 14px; border-bottom: 2px solid var(--navy); padding-bottom: 10px; margin: 4px 0 14px;
+}
+.visor-titulo { flex: 1; }
+.visor-titulo h1 { font-size: 1.5rem; }
+.visor-inicio {
+  display: grid; place-items: center; width: 40px; height: 40px; border: 1.5px solid var(--navy); border-radius: 8px;
+  color: var(--navy); font-size: 1.3rem; text-decoration: none;
+}
+.visor-inicio:hover { background: var(--navy-soft); text-decoration: none; }
+.visor-exportar { position: relative; }
+.menu-exportar {
+  position: absolute; right: 0; top: calc(100% + 4px); background: #fff; border: 1px solid var(--linea); border-radius: 8px;
+  box-shadow: 0 6px 18px rgba(20, 33, 61, 0.12); z-index: 20; min-width: 170px; padding: 4px 0;
+}
+.menu-exportar button {
+  display: block; width: 100%; text-align: left; background: none; color: var(--texto); font-weight: 400; border-radius: 0; padding: 9px 14px;
+}
+.menu-exportar button:hover { background: var(--navy-soft); }
+@media print {
+  .encabezado, .visor-inicio, .visor-exportar, .portal-informes .filtros-conectividad, .volver { display: none !important; }
+}
