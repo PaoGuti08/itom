@@ -67,9 +67,10 @@ export default function Despachos() {
                       <td>{ORIGENES[d.origen]}</td>
                       <td>{total}</td>
                       <td>
+                        {/* "Completo" solo si todo llegó bien; con daños o faltantes queda la novedad */}
                         {d.conteo.pendiente > 0
                           ? <span className="estado estado-en_reparacion">{d.conteo.pendiente} por recibir</span>
-                          : <span className="estado estado-asignado">Completo</span>}
+                          : novedades === 0 && <span className="estado estado-asignado">Completo</span>}
                         {novedades > 0 && <span className="estado estado-retirado">{novedades} con novedad</span>}
                       </td>
                     </tr>
