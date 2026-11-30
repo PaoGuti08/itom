@@ -95,8 +95,10 @@ caso("I5-06", {
 
 caso("I5-07", {
   requisito: "CU11 / RF15", descripcion: "I7 refleja las recepciones de los despachos",
-  datos: "Despacho de 2 equipos a ATN; se recibe 1", esperado: "I7 = 50 %",
+  datos: "Despacho de 2 equipos a ATN; se recibe 1 (además de los despachos ya recibidos de los datos de prueba)", esperado: "I7 = (recibidas antes + 1) ÷ (unidades antes + 2)",
 }, async () => {
+  const previo = (await api.get("gestor", "/api/indicadores")).body.indicadores.find((i) => i.id === "I7");
+  const [rec0, uni0] = previo.detalle.match(/\d+/g).map(Number);
   const hoy = new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10);
   const filas = ["IND0001", "IND0002"].map((serial, i) => ({ fila: i + 2, regional: "ATN", guia: "GUIA-IND", fecha: hoy, tipo: "PDA", modelo: "TC15", serial }));
   assert.equal((await api.post("gestor", "/api/despachos/importar", { origen: "mayorista", filas })).status, 201);
@@ -104,7 +106,7 @@ caso("I5-07", {
   await api.post("analista", `/api/despachos/items/${item.id}/recepcion`, { llego: true, sinDanos: true, funciona: true, accesoriosCompletos: true });
   const r = await api.get("gestor", "/api/indicadores");
   const i7 = r.body.indicadores.find((i) => i.id === "I7");
-  assert.equal(i7.valor, 50);
+  assert.equal(i7.detalle, `${rec0 + 1} de ${uni0 + 2} unidades`);
   return `I7 ${i7.valor} % (${i7.detalle})`;
 });
 

@@ -53,6 +53,9 @@ async function limpiar() {
     prisma.$executeRaw`DELETE FROM solicitud WHERE id IN (SELECT id FROM s99)`,
     prisma.$executeRaw`DELETE FROM movimiento WHERE activo_id IN (SELECT id FROM a99)
       OR tienda_origen_id IN (SELECT id FROM t99) OR tienda_destino_id IN (SELECT id FROM t99)`,
+    prisma.$executeRaw`CREATE TEMP TABLE d99 ON COMMIT DROP AS SELECT DISTINCT despacho_id AS id FROM despacho_item WHERE activo_id IN (SELECT id FROM a99)`,
+    prisma.$executeRaw`DELETE FROM despacho_item WHERE activo_id IN (SELECT id FROM a99)`,
+    prisma.$executeRaw`DELETE FROM despacho WHERE id IN (SELECT id FROM d99) AND NOT EXISTS (SELECT 1 FROM despacho_item i WHERE i.despacho_id = despacho.id)`,
     prisma.$executeRaw`DELETE FROM activo WHERE id IN (SELECT id FROM a99)`,
     prisma.$executeRaw`DELETE FROM caso WHERE tienda_id IN (SELECT id FROM t99)`,
     prisma.$executeRaw`DELETE FROM servicio_conectividad WHERE tienda_id IN (SELECT id FROM t99)`,
@@ -350,20 +353,33 @@ async function main() {
     await prisma.solicitud.update({ where: { id: x.id }, data });
     // Algunas aprobadas ya recibieron sus equipos: equipos nuevos que entran al CEDI de la regional (en bodega)
     const m = modelosBD.find((mo) => mo.tipoId === x.tipoEquipoId);
-    if (data.estado === "aprobada" && i % 2 === 0 && m) {
+    if ((data.estado ?? x.estado) === "aprobada" && i % 2 === 0 && m) { // también renovaciones (ya van aprobadas)
       const r = regionales.find((g) => g.id === x.regionalId);
-      const llegada = sumarDias(new Date(Math.min(Date.now(), corteDe(creadoEn).cierre.getTime())), entero(3, 9));
-      const recepcion = new Date((llegada > hoy ? hoy : llegada).toISOString().slice(0, 10) + "T00:00:00Z");
+      const base = x.tipo === "renovacion_obsolescencia" ? x.fecha : new Date(Math.min(Date.now(), corteDe(creadoEn).cierre.getTime()));
+      const llegada = sumarDias(base, entero(6, 14));
+      const recepcion = new Date((llegada > hoy ? sumarDias(hoy, -1) : llegada).toISOString().slice(0, 10) + "T00:00:00Z");
+      // Comprado → despachado (sale de Despachos con su guía) → recibido en el CEDI de la regional
+      // Las fechas siempre en orden: solicitado < comprado < despachado < recibido
+      const despachado = sumarDias(recepcion, -entero(1, 2));
+      let comprado = sumarDias(despachado, -entero(3, 10));
+      if (comprado <= x.fecha) comprado = sumarDias(x.fecha, 1);
+      if (comprado >= despachado) continue; // muy reciente: aún no llega
+      const despacho = await prisma.despacho.create({
+        data: { guia: "GF" + digitos(8), fechaDespacho: despachado, origen: "mayorista", regionalId: r.id, sedeId: r.sedes[0].id, creadoPorId: admin.id },
+      });
       for (let k = 0; k < x.cantidad; k++) {
         const nuevo = await prisma.activo.create({
           data: {
             serial: serialUnico(m), modeloId: m.id, estado: "bodega", tipoUbicacion: "sede", sedeId: r.sedes[0].id, regionalId: r.id,
-            fechaCompra: recepcion, inicioGarantia: recepcion, finGarantia: sumarDias(recepcion, 3 * 365), observaciones: MARCA,
+            fechaCompra: comprado, inicioGarantia: comprado, finGarantia: sumarDias(comprado, 3 * 365), observaciones: MARCA,
             imei: ["PDA", "CELULAR"].includes(m.tipoNombre) ? imeiUnico() : null,
           },
         });
         await prisma.movimiento.create({
           data: { activoId: nuevo.id, tipo: "entrada", fecha: recepcion, sedeDestinoId: r.sedes[0].id, ticket: x.ticket, usuarioId: admin.id, regionalDestinoId: r.id, observaciones: MARCA },
+        });
+        await prisma.despachoItem.create({
+          data: { despachoId: despacho.id, modeloId: m.id, serial: nuevo.serial, estado: "recibido", sinDanos: true, funciona: true, accesoriosCompletos: true, recibidoPorId: admin.id, fechaRecepcion: recepcion, activoId: nuevo.id, imei: nuevo.imei },
         });
         await prisma.entregaSolicitud.create({ data: { solicitudId: x.id, activoId: nuevo.id, fechaRecepcion: recepcion } });
       }

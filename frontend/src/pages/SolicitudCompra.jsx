@@ -17,8 +17,8 @@ const VACIO = {
   regionalId: "", usuarioDestino: "", paraTienda: false, tienda: "", ticket: "", cargoId: "", cargoNuevo: false, cargo: "",
   tipoEquipo: "", cantidad: 1, fecha: hoy(), tipo: "", deuda: false, serialActual: "", diagnostico: "", observaciones: "", soportes: [],
 };
-const PASOS = ["abierta", "aprobada", "recibida", "cerrada"];
-const NOMBRE_PASO = { abierta: "Enviada", aprobada: "Aprobada", recibida: "Recibida", cerrada: "Entregada" };
+const PASOS = ["abierta", "aprobada", "despachada", "recibida", "cerrada"];
+const NOMBRE_PASO = { abierta: "Enviada", aprobada: "Aprobada", despachada: "Despachada", recibida: "Recibida", cerrada: "Entregada" };
 const ESTADO = { abierta: "Por revisar", aprobada: "Aprobada", denegada: "Denegada", recibida: "Recibida", cerrada: "Cerrada", anulada: "Anulada" };
 
 const aFormulario = (s, cat) => ({
@@ -107,7 +107,7 @@ export default function SolicitudCompra() {
   // Fecha de cada paso, debajo de la línea de tiempo
   const ultima = (campo) => sol?.entregas.map((e) => e[campo]).filter(Boolean).sort().at(-1);
   const fechasPaso = {
-    abierta: sol?.creadoEn, aprobada: sol?.revisadaEn,
+    abierta: sol?.creadoEn, aprobada: sol?.revisadaEn, despachada: sol && sol.recibidas >= sol.cantidad ? ultima("fechaDespacho") : null,
     recibida: sol && sol.recibidas >= sol.cantidad ? ultima("fechaRecepcion") : null,
     cerrada: sol?.estado === "cerrada" ? ultima("fechaEntrega") : null,
   };

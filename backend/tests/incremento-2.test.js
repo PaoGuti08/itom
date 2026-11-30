@@ -134,12 +134,13 @@ caso("I2-11", {
   requisito: "Despachos / RF02", descripcion: "La vista previa marca seriales repetidos sin guardar nada",
   datos: "3 filas: un serial nuevo, uno que ya es activo (TC15PRUEBA01) y uno repetido en el mismo archivo", esperado: "200 con errores en las filas 3 y 4; no se crea ningún despacho",
 }, async () => {
+  const antes = await prisma.despacho.count(); // los datos de prueba traen despachos de compras ya recibidos
   const r = await api.post("gestor", "/api/despachos/vista-previa", { origen: "mayorista", filas: filasDespacho("GUIA-001", ["DESP0001", "TC15PRUEBA01", "DESP0001"]) });
   assert.equal(r.status, 200);
   const conError = r.body.filas.filter((f) => f.errores.length).map((f) => f.fila);
   assert.ok(conError.includes(3));
   assert.ok(conError.length >= 2);
-  assert.equal(await prisma.despacho.count(), 0);
+  assert.equal(await prisma.despacho.count(), antes);
   return `${r.status} · filas con error: ${conError.join(", ")} · ${r.body.filas.flatMap((f) => f.errores).join("; ")}`;
 });
 
@@ -147,9 +148,10 @@ caso("I2-12", {
   requisito: "Despachos", descripcion: "Importar no guarda nada si hay errores",
   datos: "Las mismas 3 filas de I2-11", esperado: "400 y 0 despachos",
 }, async () => {
+  const antes = await prisma.despacho.count();
   const r = await api.post("gestor", "/api/despachos/importar", { origen: "mayorista", filas: filasDespacho("GUIA-001", ["DESP0001", "TC15PRUEBA01", "DESP0001"]) });
   assert.equal(r.status, 400);
-  assert.equal(await prisma.despacho.count(), 0);
+  assert.equal(await prisma.despacho.count(), antes);
   return `${resp(r)} · despachos: 0`;
 });
 
@@ -160,7 +162,7 @@ caso("I2-13", {
 }, async () => {
   const r = await api.post("gestor", "/api/despachos/importar", { origen: "mayorista", filas: filasDespacho("GUIA-002", ["DESP0002", "DESP0003"]) });
   assert.equal(r.status, 201);
-  [itemOk, itemMalo] = await prisma.despachoItem.findMany({ orderBy: { id: "asc" } });
+  [itemOk, itemMalo] = await prisma.despachoItem.findMany({ where: { serial: { in: ["DESP0002", "DESP0003"] } }, orderBy: { id: "asc" } });
   const aviso = await prisma.notificacion.count({ where: { usuario: { correo: correoDe("analista") }, titulo: { contains: "Despacho" } } });
   assert.equal(aviso, 1);
   return `${r.status} · ${r.body.despachos} despacho, ${r.body.equipos} equipos · aviso al analista`;

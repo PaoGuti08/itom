@@ -368,6 +368,30 @@ function FormSolicitud({ ambito, inicial, onListo, onCancelar }) {
   );
 }
 
+// Línea de tiempo de la renovación por obsolescencia (sin revisión): Solicitado → Comprado → Despachado → Entregada
+function LineaRenovacion({ s }) {
+  if (s.estado === "anulada") return null;
+  const todas = s.cantidad > 0 && s.recibidas >= s.cantidad;
+  const ultima = (campo) => s.entregas.map((e) => e[campo]).filter(Boolean).sort().at(-1);
+  const pasos = [
+    ["Solicitado", s.creadoEn, cuando],
+    ["Comprado", todas ? ultima("fechaCompra") : null, fecha],
+    ["Despachado", todas ? ultima("fechaDespacho") : null, fecha],
+    ["Entregada", s.estado === "cerrada" ? ultima("fechaEntrega") : null, fecha],
+  ];
+  const actual = s.estado === "cerrada" ? 4 : todas ? 3 : 1;
+  return (
+    <ol className="linea-tiempo">
+      {pasos.map(([nombre, f, formato], i) => (
+        <li key={nombre} className={i < actual ? "hecho" : i === actual ? "actual" : ""}>
+          {nombre}
+          {i < actual && f && <span className="fecha-paso">{formato(f)}</span>}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 // Recepción, entrega y anulación. "embebido": dentro de la página de la solicitud (sin repetir los datos de arriba)
 export function DetalleSolicitud({ id, registra, esGestor, onCambio, onCerrar, embebido = false }) {
   const [s, setS] = useState(null);
@@ -405,6 +429,7 @@ export function DetalleSolicitud({ id, registra, esGestor, onCambio, onCerrar, e
         {s.equipoActual && <> · renueva <Link to={`/activos/${s.equipoActual.id}`}>{s.equipoActual.serial}</Link></>}
         {s.tipo !== "renovacion_obsolescencia" && <> · {s.corte}</>}
       </p>
+      {s.tipo === "renovacion_obsolescencia" && <LineaRenovacion s={s} />}
       {s.estado === "denegada" && <p className="error">Motivo: {s.motivoDenegacion}</p>}
       {s.diagnostico && <p>{s.diagnostico}</p>}
       {s.observaciones && <p className="suave">{s.observaciones}</p>}

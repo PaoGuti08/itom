@@ -34,7 +34,7 @@ const incluir = {
   activoActual: { select: { id: true, serial: true, finGarantia: true, fechaCompra: true } },
   creadoPor: { select: { nombre: true } },
   revisadaPor: { select: { nombre: true } },
-  entregas: { include: { activo: { select: { id: true, serial: true, activoFijo: true, modelo: { select: { fabricante: true, modelo: true } } } } }, orderBy: { id: "asc" } },
+  entregas: { include: { activo: { select: { id: true, serial: true, activoFijo: true, fechaCompra: true, modelo: { select: { fabricante: true, modelo: true } }, itemDespacho: { select: { despacho: { select: { fechaDespacho: true, guia: true } } } } } } }, orderBy: { id: "asc" } },
 };
 
 const plano = (s) => ({
@@ -50,6 +50,8 @@ const plano = (s) => ({
     id: e.id, activoId: e.activo.id, serial: e.activo.serial, activoFijo: e.activo.activoFijo,
     modelo: [e.activo.modelo.fabricante, e.activo.modelo.modelo].filter(Boolean).join(" "),
     fechaRecepcion: e.fechaRecepcion, fechaEntrega: e.fechaEntrega, actaFirmada: e.actaFirmada,
+    // Para la línea de tiempo: cuándo se compró y cuándo salió de Despachos
+    fechaCompra: e.activo.fechaCompra, fechaDespacho: e.activo.itemDespacho?.despacho.fechaDespacho ?? null, guia: e.activo.itemDespacho?.despacho.guia ?? null,
   })),
 });
 
