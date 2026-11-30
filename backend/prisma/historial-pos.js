@@ -5,8 +5,8 @@
 // Crea dos cortes por día (9:00 a. m. y 4:00 p. m., hora de Colombia) desde el 1 de marzo de 2026
 // hasta el día anterior al primer corte que ya tenga la base (o hasta ayer), con POS en falla inventadas
 // sobre las tiendas activas que tienen puestos POS. No toca los cortes que ya existen.
-// Con --hasta-hoy (lo usa npm run datos-ficticios), si la base no tiene cortes reales llega hasta el último
-// corte de hoy y deja abiertas las POS que siguen en falla, para ver POS Defective y Offline con datos.
+// Con --hasta-hoy (lo usa npm run datos-ficticios) llega hasta el último corte de hoy, salta las horas en que
+// ya hay un corte cargado y deja abiertas las POS que siguen en falla, para ver POS Defective y Offline con datos.
 import "dotenv/config";
 import { PrismaClient } from "@prisma/client";
 
@@ -55,9 +55,11 @@ async function main() {
   const primero = await prisma.cortePos.findFirst({ orderBy: { fechaHora: "asc" }, select: { fechaHora: true } });
   const ayer = new Date(Date.now() - 5 * 3600000 - DIA);
   const tope = primero ? new Date(Math.min(primero.fechaHora.getTime() - 5 * 3600000 - DIA, ayer.getTime())) : ayer;
-  const hastaHoy = process.argv.includes("--hasta-hoy") && !primero;
+  const hastaHoy = process.argv.includes("--hasta-hoy");
+  // Horas que ya tienen un corte cargado (no se duplican)
+  const ocupadas = new Set((await prisma.cortePos.findMany({ select: { fechaHora: true } })).map((c) => Math.floor(c.fechaHora.getTime() / 3600000)));
   const hasta = hastaHoy ? diaTexto(new Date(Date.now() - 5 * 3600000)) : diaTexto(tope);
-  if (hasta < DESDE) return console.log("Ya hay cortes desde antes de marzo: no se crea historial");
+  if (!hastaHoy && hasta < DESDE) return console.log("Ya hay cortes desde antes de marzo: no se crea historial");
 
   // Simulación: cada corte se recuperan algunas POS y aparecen otras. El promedio de POS en falla
   // ronda el 2 a 4 % de los puestos y cambia un poco de un mes a otro.
@@ -69,6 +71,7 @@ async function main() {
     const objetivo = puestos * (0.024 + 0.012 * Math.sin((mes - 2) / 1.7) + 0.006 * azar());
     for (const [h, recupera, nuevas] of [[9, 0.25, 0.7], [16, 0.4, 0.3]]) {
       if (hora(dia, h) > new Date()) continue; // hoy: solo los cortes que ya pasaron
+      if (ocupadas.has(Math.floor(hora(dia, h).getTime() / 3600000))) continue;
       const corte = await prisma.cortePos.create({ data: { fechaHora: hora(dia, h), archivo: ARCHIVO, usuarioId: usuario.id } });
       cortes++;
       const detalles = [];
