@@ -83,6 +83,20 @@ async function main() {
     modelosBD.push({ ...m, tipoNombre, serial });
   }
   const modelo = (tipo) => modelosBD.find((m) => m.tipoNombre === tipo);
+  // Seriales nuevos que no choquen con ningún activo de la base (también los creados a mano)
+  // (serial, IMEI y activo fijo son únicos)
+  const existentes = await prisma.activo.findMany({ select: { serial: true, imei: true, activoFijo: true } });
+  const usados = new Set(existentes.flatMap((x) => [x.serial, x.imei, x.activoFijo]).filter(Boolean));
+  const unico = (generar) => {
+    let v;
+    do v = generar(); while (usados.has(v));
+    usados.add(v);
+    return v;
+  };
+  const serialUnico = (m) => unico(m.serial);
+  const imeiUnico = () => unico(() => "35" + digitos(13));
+  let siguienteAF = 2080000;
+  const activoFijoUnico = () => unico(() => String((siguienteAF += 37)));
 
   // Tiendas ficticias por regional, en el primer centro de cada una
   const regionales = await prisma.regional.findMany({
@@ -157,9 +171,9 @@ async function main() {
 
     const activo = await prisma.activo.create({
       data: {
-        serial: m.serial(),
-        imei: ["PDA", "CELULAR"].includes(tipo) ? "35" + digitos(13) : null,
-        activoFijo: ["COMBO MOUSE Y TECLADO"].includes(tipo) ? null : String(2080000 + i * 37),
+        serial: serialUnico(m),
+        imei: ["PDA", "CELULAR"].includes(tipo) ? imeiUnico() : null,
+        activoFijo: ["COMBO MOUSE Y TECLADO"].includes(tipo) ? null : activoFijoUnico(),
         modeloId: m.id,
         estado,
         tipoUbicacion: ubicacion,
@@ -320,9 +334,9 @@ async function main() {
       for (let k = 0; k < x.cantidad; k++) {
         const nuevo = await prisma.activo.create({
           data: {
-            serial: m.serial(), modeloId: m.id, estado: "bodega", tipoUbicacion: "sede", sedeId: r.sedes[0].id, regionalId: r.id,
+            serial: serialUnico(m), modeloId: m.id, estado: "bodega", tipoUbicacion: "sede", sedeId: r.sedes[0].id, regionalId: r.id,
             fechaCompra: recepcion, inicioGarantia: recepcion, finGarantia: sumarDias(recepcion, 3 * 365), observaciones: MARCA,
-            imei: ["PDA", "CELULAR"].includes(m.tipoNombre) ? "35" + digitos(13) : null,
+            imei: ["PDA", "CELULAR"].includes(m.tipoNombre) ? imeiUnico() : null,
           },
         });
         await prisma.movimiento.create({
