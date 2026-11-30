@@ -18,6 +18,14 @@ const digitos = (n) => Array.from({ length: n }, () => entero(0, 9)).join("");
 const letras = (n) => Array.from({ length: n }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ0123456789"[entero(0, 33)]).join("");
 const sumarDias = (fecha, dias) => new Date(fecha.getTime() + dias * 86400000);
 
+// Cantidades: abundantes, para probar listas, paginación, filtros e informes con volumen
+const TIENDAS_POR_REGIONAL = 10;
+const ACTIVOS = 600;
+const SOLICITUDES_COMPRA = 60; // en los últimos 6 meses
+const RENOVACIONES = 15;
+const CASOS_BACKLOG = 400;
+const CORTES_BACKLOG = 4; // reportes semanales
+
 // [tipo, fabricante, modelo, descripción, inalámbrico, cómo se ve su serial]
 const modelos = [
   ["CPU POS", "WINCOR", "BEETLE-M3", "Beetle /M-III", false, () => "53R" + digitos(7)],
@@ -40,6 +48,8 @@ async function limpiar() {
   await prisma.activo.deleteMany({ where: { observaciones: MARCA } });
   await prisma.caso.deleteMany({ where: { tienda: { cliente: { startsWith: "99" } } } });
   await prisma.servicioConectividad.deleteMany({ where: { tienda: { cliente: { startsWith: "99" } } } });
+  // POS en falla de las tiendas ficticias (las crea npm run historial-pos)
+  await prisma.novedadPos.deleteMany({ where: { tienda: { cliente: { startsWith: "99" } } } });
   await prisma.tienda.deleteMany({ where: { cliente: { startsWith: "99" } } });
 }
 
@@ -62,15 +72,15 @@ async function main() {
   }
   const modelo = (tipo) => modelosBD.find((m) => m.tipoNombre === tipo);
 
-  // Dos tiendas ficticias por regional, en el primer centro de cada una
+  // Tiendas ficticias por regional, en el primer centro de cada una
   const regionales = await prisma.regional.findMany({
     orderBy: { codigo: "asc" },
     include: { centros: { orderBy: { codigo: "asc" }, take: 1 }, sedes: { where: { tipo: "cedi" } } },
-  });
+  }).then((lista) => lista.filter((r) => r.centros.length && r.sedes.length)); // solo las que tienen centro y CEDI
   let n = 0;
   for (const r of regionales) {
     r.tiendas = [];
-    for (let k = 1; k <= 2; k++) {
+    for (let k = 1; k <= TIENDAS_POR_REGIONAL; k++) {
       n++;
       const centro = r.centros[0];
       r.tiendas.push(
@@ -89,15 +99,15 @@ async function main() {
     }
   }
 
-  // 50 activos en distintos estados y ubicaciones
+  // Activos en distintos estados y ubicaciones
   const hoy = new Date();
   let activos = 0;
   let movimientos = 0;
-  for (let i = 0; i < 50; i++) {
+  for (let i = 0; i < ACTIVOS; i++) {
     const r = regionales[i % regionales.length];
     const cedi = r.sedes[0];
-    const tienda = r.tiendas[i % 2];
-    const persona = `Usuario Ficticio ${String(i + 1).padStart(2, "0")}`;
+    const tienda = r.tiendas[Math.floor(i / regionales.length) % r.tiendas.length];
+    const persona = `Usuario Ficticio ${String(i + 1).padStart(3, "0")}`;
     const caso = i % 10;
 
     let tipo, estado, ubicacion, responsable = null, cargo = null;
@@ -195,24 +205,26 @@ async function main() {
       });
       servicios++;
     }
-    // Un caso cerrado por tienda y uno abierto cada tres tiendas
-    const apertura = new Date(hoy.getTime() - entero(3, 25) * 86400000 - entero(0, 600) * 60000);
+    // Casos cerrados en los últimos tres meses (de 1 a 4 por tienda) y uno abierto cada tres tiendas
+    for (let k = 0, total = entero(1, 4); k < total; k++) {
+    const apertura = new Date(hoy.getTime() - entero(3, 90) * 86400000 - entero(0, 600) * 60000);
     await prisma.caso.create({
       data: {
-        ticket: "CAS-" + String(1000 + i), tiendaId: t.id, servicioId: principal.id,
-        tipoFalla: ["Sin servicio", "Intermitencia", "Lentitud"][i % 3], fechaApertura: apertura,
+        ticket: "CAS-" + String(10000 + i * 10 + k), tiendaId: t.id, servicioId: principal.id,
+        tipoFalla: ["Sin servicio", "Intermitencia", "Lentitud"][(i + k) % 3], fechaApertura: apertura,
         fechaReporte: new Date(apertura.getTime() + 10 * 60000),
         fechaCierre: new Date(apertura.getTime() + entero(20, 150) * 60000),
-        conmutacion: i % 2 === 0, estado: "cerrado", causaRaiz: ["Fibra cortada", "Falla eléctrica", "Equipo del operador"][i % 3],
+        conmutacion: i % 2 === 0, estado: "cerrado", causaRaiz: ["Fibra cortada", "Falla eléctrica", "Equipo del operador"][(i + k) % 3],
         validadoTienda: true, creadoPorId: admin.id,
       },
     });
     casos++;
+    }
     if (i % 3 === 0) {
       const abierto = new Date(hoy.getTime() - entero(2, 40) * 3600000);
       await prisma.caso.create({
         data: {
-          ticket: "CAS-" + String(2000 + i), tiendaId: t.id, servicioId: principal.id, tipoFalla: "Sin servicio",
+          ticket: "CAS-" + String(20000 + i), tiendaId: t.id, servicioId: principal.id, tipoFalla: "Sin servicio",
           fechaApertura: abierto, fechaReporte: new Date(abierto.getTime() + 15 * 60000), conmutacion: i % 2 === 0,
           estado: "en_validacion_operador", ultimoAvance: "Operador revisa la última milla", fechaUltimoAvance: abierto,
           creadoPorId: admin.id,
@@ -226,27 +238,27 @@ async function main() {
   const tipos = Object.fromEntries((await prisma.tipoEquipo.findMany()).map((t) => [t.nombre, t.id]));
   const viejos = await prisma.activo.findMany({
     where: { observaciones: MARCA, estado: "asignado", finGarantia: { lt: hoy } },
-    include: { modelo: true }, take: 4, orderBy: { id: "asc" },
+    include: { modelo: true }, take: RENOVACIONES, orderBy: { id: "asc" },
   });
-  const pedidos = [
-    ["ingreso", "COMPUTADOR PORTATIL", 1], ["ingreso", "DIADEMA", 1], ["deuda", "COMPUTADOR ESCRITORIO", 1],
-    ["cambio_herramientas", "MONITOR PC", 2], ["encargo_ascenso", "COMPUTADOR PORTATIL", 1], ["hurto_perdida", "CELULAR", 1],
-  ];
+  // Solicitudes de compra (otros activos) repartidas en los últimos tres meses (varios cortes del día 15)
+  const MOTIVOS_COMPRA = ["ingreso", "deuda", "cambio_herramientas", "encargo_ascenso", "hurto_perdida", "reemplazo"];
+  const TIPOS_COMPRA = ["COMPUTADOR PORTATIL", "COMPUTADOR ESCRITORIO", "DIADEMA", "MONITOR PC", "COMBO MOUSE Y TECLADO", "PDA", "IMPRESORA PRECIOS", "CPU POS", "ESCANER POS"].filter((t) => tipos[t]);
+  const pedidos = Array.from({ length: SOLICITUDES_COMPRA }, (_, i) => [MOTIVOS_COMPRA[entero(0, 5)], TIPOS_COMPRA[i % TIPOS_COMPRA.length], azar() < 0.2 ? entero(2, 4) : 1]);
   const solicitudes = [];
   for (const [i, [motivo, tipo, cantidad]] of pedidos.entries()) {
     const r = regionales[i % regionales.length];
     solicitudes.push(await prisma.solicitud.create({
       data: {
-        ticket: "REQ-" + String(3000 + i), regionalId: r.id, tipoEquipoId: tipos[tipo], cantidad, motivo,
-        usuarioDestino: `usuario.ficticio${String(60 + i).padStart(2, "0")}@superm.example`, cargo: "Cargo de prueba",
-        fecha: sumarDias(hoy, -entero(5, 40)), observaciones: MARCA, creadoPorId: admin.id,
+        ticket: "REQ-" + String(30000 + i), regionalId: r.id, tipoEquipoId: tipos[tipo], cantidad, motivo,
+        usuarioDestino: `usuario.ficticio${String(600 + i)}@superm.example`, cargo: "Cargo de prueba",
+        fecha: sumarDias(hoy, -Math.round((i * 180) / pedidos.length) - entero(0, 2)), observaciones: MARCA, creadoPorId: admin.id,
       },
     }));
   }
   for (const [i, a] of viejos.entries()) {
     solicitudes.push(await prisma.solicitud.create({
       data: {
-        ticket: "REQ-" + String(3100 + i), regionalId: a.regionalId, tiendaId: a.tiendaId, tipoEquipoId: a.modelo.tipoId, cantidad: 1,
+        ticket: "REQ-" + String(31000 + i), regionalId: a.regionalId, tiendaId: a.tiendaId, tipoEquipoId: a.modelo.tipoId, cantidad: 1,
         motivo: "renovacion_obsolescencia", usuarioDestino: a.responsable ?? null, activoActualId: a.id,
         diagnostico: "Equipo obsoleto, lentitud", fecha: sumarDias(hoy, -entero(5, 40)), observaciones: MARCA, creadoPorId: admin.id,
         estado: "aprobada", // la renovación va aparte de Compras: sin revisión
@@ -257,21 +269,45 @@ async function main() {
   // Revisión de la gestora por corte mensual (día 15): del corte ya cerrado hay aprobadas, una denegada
   // y otras por revisar; las del corte en curso siguen abiertas. La renovación no pasa por revisión.
   const { inicio } = corteDe();
-  const revisadas = { aprobadas: 0, denegadas: 0 };
+  const inicioAnterior = corteDe(new Date(inicio.getTime() - 1)).inicio; // inicio del corte ya cerrado
+  const revisadas = { aprobadas: 0, denegadas: 0, recibidas: 0 };
   for (const [i, x] of solicitudes.entries()) {
     const creadoEn = new Date(x.fecha.getTime() + 15 * 3600000);
     const data = { creadoEn };
-    if (x.motivo !== "renovacion_obsolescencia" && creadoEn < inicio && i % 3 !== 2) {
-      const denegar = revisadas.denegadas === 0;
+    const pendiente = creadoEn >= inicioAnterior && i % 3 === 2; // del corte ya cerrado, algunas siguen por revisar
+    if (x.motivo !== "renovacion_obsolescencia" && creadoEn < inicio && !pendiente) {
+      const denegar = i % 7 === 3;
       Object.assign(data, denegar
-        ? { estado: "denegada", motivoDenegacion: "Faltan soportes en el ticket" }
+        ? { estado: "denegada", motivoDenegacion: ["Faltan soportes en el ticket", "Ticket incorrecto"][i % 2] }
         : { estado: "aprobada" }, { revisadaPorId: admin.id, revisadaEn: new Date(Math.min(Date.now(), corteDe(creadoEn).cierre.getTime() + 10 * 3600000)) });
       revisadas[denegar ? "denegadas" : "aprobadas"]++;
     }
     await prisma.solicitud.update({ where: { id: x.id }, data });
+    // Algunas aprobadas ya recibieron sus equipos: equipos nuevos que entran al CEDI de la regional (en bodega)
+    const m = modelosBD.find((mo) => mo.tipoId === x.tipoEquipoId);
+    if (data.estado === "aprobada" && i % 2 === 0 && m) {
+      const r = regionales.find((g) => g.id === x.regionalId);
+      const llegada = sumarDias(new Date(Math.min(Date.now(), corteDe(creadoEn).cierre.getTime())), entero(3, 9));
+      const recepcion = new Date((llegada > hoy ? hoy : llegada).toISOString().slice(0, 10) + "T00:00:00Z");
+      for (let k = 0; k < x.cantidad; k++) {
+        const nuevo = await prisma.activo.create({
+          data: {
+            serial: m.serial(), modeloId: m.id, estado: "bodega", tipoUbicacion: "sede", sedeId: r.sedes[0].id, regionalId: r.id,
+            fechaCompra: recepcion, inicioGarantia: recepcion, finGarantia: sumarDias(recepcion, 3 * 365), observaciones: MARCA,
+            imei: ["PDA", "CELULAR"].includes(m.tipoNombre) ? "35" + digitos(13) : null,
+          },
+        });
+        await prisma.movimiento.create({
+          data: { activoId: nuevo.id, tipo: "entrada", fecha: recepcion, sedeDestinoId: r.sedes[0].id, ticket: x.ticket, usuarioId: admin.id, regionalDestinoId: r.id, observaciones: MARCA },
+        });
+        await prisma.entregaSolicitud.create({ data: { solicitudId: x.id, activoId: nuevo.id, fechaRecepcion: recepcion } });
+      }
+      await prisma.solicitud.update({ where: { id: x.id }, data: { estado: "recibida" } });
+      revisadas.recibidas++;
+    }
   }
 
-  console.log(`Datos de prueba: ${pedidos.length} solicitudes de compra (${revisadas.aprobadas} aprobadas y ${revisadas.denegadas} denegada) y ${viejos.length} de renovación`);
+  console.log(`Datos de prueba: ${pedidos.length} solicitudes de compra (${revisadas.aprobadas} aprobadas, ${revisadas.recibidas} ya recibidas, ${revisadas.denegadas} denegadas) y ${viejos.length} de renovación`);
   // Aperturas recientes: tres tiendas abren en las últimas semanas; dos con su canal ya instalado y una sin él
   const recientes = tiendas.slice(-3);
   for (const [i, t] of recientes.entries()) {
@@ -285,19 +321,19 @@ async function main() {
     });
   }
 
-  // Backlog de la mesa de ayuda: dos reportes semanales con casos ficticios de 2 coordinadores y 6 asistentes.
+  // Backlog de la mesa de ayuda: reportes semanales con casos ficticios de 4 coordinadores y 12 asistentes.
   // Cada caso tiene su historia (registro, repuesto, solución); cada reporte muestra el estado a su fecha de corte.
-  const asistentes = Array.from({ length: 6 }, (_, i) => ({ nombre: `Asistente ${String(i + 1).padStart(2, "0")}`, coordinador: i < 3 ? "Coordinador A" : "Coordinador B" }));
+  const asistentes = Array.from({ length: 12 }, (_, i) => ({ nombre: `Asistente ${String(i + 1).padStart(2, "0")}`, coordinador: `Coordinador ${"ABCD"[Math.floor(i / 3)]}` }));
   const medianoche = new Date(Date.UTC(hoy.getUTCFullYear(), hoy.getUTCMonth(), hoy.getUTCDate()));
-  const historias = Array.from({ length: 90 }, (_, i) => {
-    const registro = new Date(sumarDias(medianoche, -entero(1, 30)).getTime() + entero(7, 18) * 3600000);
+  const historias = Array.from({ length: CASOS_BACKLOG }, (_, i) => {
+    const registro = new Date(sumarDias(medianoche, -entero(1, 7 * CORTES_BACKLOG + 14)).getTime() + entero(7, 18) * 3600000);
     const horas = azar() < 0.2 ? null : entero(2, 120); // uno de cada cinco sigue abierto
     return {
-      numero: `R-${900000 + i}`, a: asistentes[i % 6], registro, repuesto: azar() < 0.1,
+      numero: `R-${900000 + i}`, a: asistentes[i % asistentes.length], registro, repuesto: azar() < 0.1,
       solucion: horas == null ? null : new Date(registro.getTime() + horas * 3600000), cancelado: azar() < 0.04,
     };
   });
-  for (const corte of [sumarDias(medianoche, -8), sumarDias(medianoche, -1)]) {
+  for (const corte of Array.from({ length: CORTES_BACKLOG }, (_, k) => sumarDias(medianoche, -1 - 7 * (CORTES_BACKLOG - 1 - k)))) {
     const fin = sumarDias(corte, 1);
     const visibles = historias.filter((h) => h.registro < fin);
     const c = await prisma.corteBacklog.create({ data: { fecha: corte, archivo: `reporte-casos-prueba-${corte.toISOString().slice(0, 10)}.xlsx`, usuarioId: admin.id } });
@@ -312,9 +348,9 @@ async function main() {
       }),
     });
   }
-  console.log(`Datos de prueba: 2 reportes de backlog con ${historias.length} casos de la mesa de ayuda`);
+  console.log(`Datos de prueba: ${CORTES_BACKLOG} reportes de backlog con ${historias.length} casos de la mesa de ayuda`);
   console.log(`Datos de prueba: ${servicios} servicios de conectividad y ${casos} casos`);
-  console.log(`Datos de prueba: ${regionales.length * 2} tiendas, ${modelosBD.length} modelos, ${activos} activos y ${movimientos} movimientos`);
+  console.log(`Datos de prueba: ${tiendas.length} tiendas, ${modelosBD.length} modelos, ${activos} activos y ${movimientos} movimientos`);
 }
 
 main()

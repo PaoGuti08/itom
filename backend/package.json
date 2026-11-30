@@ -10,6 +10,7 @@
     "datos-prueba": "node prisma/datos-prueba.js",
     "usuarios-prueba": "node prisma/usuarios-prueba.js",
     "historial-pos": "node prisma/historial-pos.js",
+    "datos-ficticios": "node prisma/datos-ficticios.js",
     "respaldar": "node src/scripts/respaldar.js",
     "probar-correo": "node src/scripts/probar-correo.js",
     "cargar-usuarios": "node src/scripts/cargar-usuarios.js",
