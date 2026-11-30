@@ -209,13 +209,27 @@ router.get("/", async (req, res) => {
   const ids = permitidas ?? (await prisma.regional.findMany({ select: { id: true } })).map((r) => r.id);
   const p = periodo(tipo, fecha);
   const q = anterior(p);
-  const [actual, previo] = await Promise.all([calcular(p, ids), calcular(q, ids)]);
+  // Serie de los últimos 8 períodos (para las gráficas de tendencia): los 6 más antiguos se calculan aparte
+  const antes = [q];
+  while (antes.length < 7) antes.push(anterior(antes[antes.length - 1]));
+  const [actual, previo, ...viejos] = await Promise.all([calcular(p, ids), calcular(q, ids), ...antes.slice(1).map((x) => calcular(x, ids))]);
+  const corto = (x) => (x.tipo === "anual" ? String(x.inicio.getUTCFullYear())
+    : x.tipo === "mensual" ? `${MESES[x.inicio.getUTCMonth()].slice(0, 3)} ${String(x.inicio.getUTCFullYear()).slice(2)}`
+    : `${String(x.inicio.getUTCDate()).padStart(2, "0")}/${String(x.inicio.getUTCMonth() + 1).padStart(2, "0")}`);
+  const serie = [...viejos.reverse().map((v, i) => [antes[antes.length - 1 - i], v]), [q, previo], [p, actual]].map(([x, v]) => ({
+    periodo: corto(x), desde: dia(x.inicio),
+    disponibilidad: v.pos.disponibilidad, tasaSolucion: v.pos.tasaSolucion, inoperativas: v.pos.inoperativas,
+    backlog: v.backlog.backlog, pctSolucion: v.backlog.pctSolucion, cerrados: v.backlog.cerrados,
+    aperturas: v.conectividad.aperturas, pctConConectividad: v.conectividad.pctConConectividad, casosConectividad: v.conectividad.casosAbiertos,
+    registradas: v.compras.registradas, entregados: v.compras.entregados, entradas: v.activos.entradas,
+  }));
   const rango = (x) => ({ tipo: x.tipo, nombre: x.nombre, desde: dia(x.inicio), hasta: dia(new Date(x.fin.getTime() - DIA)) });
   res.json({
     alcance: permitidas === null ? "Nacional" : `${ids.length} regional(es)`,
     periodo: rango(p), anterior: rango(q),
     ...actual,
-    previo: { pos: previo.pos, conectividad: { ...previo.conectividad, detalleAperturas: undefined }, compras: previo.compras, activos: previo.activos, backlog: { ...previo.backlog, porAsistente: undefined, porCoordinador: undefined } },
+    previo: { pos: previo.pos, conectividad: { ...previo.conectividad, detalleAperturas: undefined }, compras: previo.compras, activos: previo.activos, backlog: { ...previo.backlog, porAsistente: undefined } },
+    serie,
     consolidado: consolidado(actual, previo),
   });
 });
