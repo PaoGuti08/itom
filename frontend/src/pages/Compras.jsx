@@ -137,18 +137,19 @@ export function Solicitudes({ ambito, registra, esGestor, prellenado, inicial })
         )}
         {!lista ? <p className="nota suave">Cargando…</p> : lista.length === 0 ? <p className="nota suave">No hay solicitudes con este filtro.</p> : (
           <table className="tabla">
-            <thead><tr><th>Ticket</th><th>Fecha</th><th>Regional</th><th>Equipo</th><th>{renov ? "Equipo actual" : "Motivo"}</th><th>Para</th>{!renov && <th>Corte</th>}<th>Estado</th></tr></thead>
+            <thead><tr><th>Ticket</th><th>Fecha</th><th>Regional</th><th>Equipo</th><th className="numero">Cantidad</th><th>{renov ? "Equipo actual" : "Motivo"}</th><th>Para</th>{!renov && <th>Corte</th>}<th>Estado</th></tr></thead>
             <tbody>
               {lista.map((s) => (
                 <tr key={s.id} onClick={() => { setAbierta(s.id); setNueva(false); }}>
                   <td className="mono">{s.ticket}</td>
                   <td className="sin-corte">{fecha(s.fecha)}</td>
                   <td>{s.regional}</td>
-                  <td>{s.tipoEquipo}{s.cantidad > 1 && <> × {s.cantidad}</>}</td>
+                  <td>{s.tipoEquipo}</td>
+                  <td className="numero">{s.cantidad}</td>
                   <td>{renov ? <span className="mono">{s.equipoActual?.serial}</span> : MOTIVOS[s.motivo]}{!renov && s.equipoActual && <><br /><span className="suave mono">{s.equipoActual.serial}</span></>}</td>
                   <td>{s.usuarioDestino ?? s.tienda}{s.cargo && <><br /><span className="suave">{s.cargo}</span></>}</td>
                   {!renov && <td className="sin-corte">{s.corte.replace("Compra de ", "")}</td>}
-                  <td className="sin-corte">{ESTADOS[s.estado]}{["aprobada", "recibida"].includes(s.estado) && <><br /><span className="suave">{s.recibidas}/{s.cantidad} recibidas · {s.entregadas} entregadas</span></>}</td>
+                  <td>{ESTADOS[s.estado]}{["aprobada", "recibida"].includes(s.estado) && <><span className="suave bloque">{s.recibidas}/{s.cantidad} recibidas</span>{s.entregadas > 0 && <span className="suave bloque">{s.entregadas} entregadas</span>}</>}</td>
                 </tr>
               ))}
             </tbody>
@@ -253,7 +254,7 @@ function DetalleSolicitud({ id, registra, esGestor, onCambio, onCerrar }) {
   return (
     <section className="tarjeta formulario form-conectividad">
       <div className="titulo-con-accion">
-        <h2>Solicitud {s.ticket} · {s.tipoEquipo}{s.cantidad > 1 ? ` × ${s.cantidad}` : ""}</h2>
+        <h2>Solicitud {s.ticket} · {s.tipoEquipo} · {s.cantidad} {s.cantidad === 1 ? "unidad" : "unidades"}</h2>
         <button type="button" className="secundario" onClick={onCerrar}>Cerrar</button>
       </div>
       <p className="suave">
@@ -372,14 +373,15 @@ function Revision() {
       <section className="tarjeta tabla-contenedor">
         {lista.length === 0 ? <p className="nota suave">No hay solicitudes en esta vista.</p> : (
           <table className="tabla">
-            <thead><tr><th>Regional</th><th>Ticket</th><th>Equipo</th><th>Motivo</th><th>Para</th><th>Registrada</th>{conEstado && <th>Estado</th>}<th></th></tr></thead>
+            <thead><tr><th>Regional</th><th>Ticket</th><th>Equipo</th><th className="numero">Cantidad</th><th>Motivo</th><th>Para</th><th>Registrada</th>{conEstado && <th>Estado</th>}<th></th></tr></thead>
             <tbody>
               {lista.map((s) => (
                 <Fragment key={s.id}>
                   <tr>
                     <td>{s.regional}</td>
                     <td><Link to={`/compras?solicitud=${s.id}`} className="mono">{s.ticket}</Link></td>
-                    <td>{s.tipoEquipo}{s.cantidad > 1 && <> × {s.cantidad}</>}</td>
+                    <td>{s.tipoEquipo}</td>
+                  <td className="numero">{s.cantidad}</td>
                     <td>{MOTIVOS[s.motivo]}{s.equipoActual && <><br /><span className="suave mono">{s.equipoActual.serial}</span></>}{s.diagnostico && <><br /><span className="suave">{s.diagnostico}</span></>}</td>
                     <td>{s.usuarioDestino ?? s.tienda}{s.cargo && <><br /><span className="suave">{s.cargo}</span></>}</td>
                     <td className="suave sin-corte">{cuando(s.creadoEn)}<br />{s.creadoPor}</td>
@@ -400,7 +402,7 @@ function Revision() {
                   </tr>
                   {denegando?.id === s.id && (
                     <tr className="fila-denegar">
-                      <td colSpan={conEstado ? 8 : 7}>
+                      <td colSpan={conEstado ? 9 : 8}>
                         <div className="denegar">
                           <label>Motivo
                             <select value={denegando.motivo} onChange={(e) => setDenegando({ ...denegando, motivo: e.target.value })}>
@@ -453,16 +455,17 @@ function Aprobadas({ registra, esGestor }) {
               <span className="suave">{c.solicitudes.length} solicitudes · {recibidas} de {unidades} unidades recibidas</span>
             </div>
             <table className="tabla">
-              <thead><tr><th>Ticket</th><th>Regional</th><th>Equipo</th><th>Motivo</th><th>Para</th><th>Estado</th></tr></thead>
+              <thead><tr><th>Ticket</th><th>Regional</th><th>Equipo</th><th className="numero">Cantidad</th><th>Motivo</th><th>Para</th><th>Estado</th></tr></thead>
               <tbody>
                 {c.solicitudes.map((s) => (
                   <tr key={s.id} onClick={() => setAbierta(s.id)}>
                     <td className="mono">{s.ticket}</td>
                     <td>{s.regional}</td>
-                    <td>{s.tipoEquipo}{s.cantidad > 1 && <> × {s.cantidad}</>}</td>
+                    <td>{s.tipoEquipo}</td>
+                  <td className="numero">{s.cantidad}</td>
                     <td>{MOTIVOS[s.motivo]}</td>
                     <td>{s.usuarioDestino ?? s.tienda}</td>
-                    <td className="sin-corte">{ESTADOS[s.estado]}<br /><span className="suave">{s.recibidas}/{s.cantidad} recibidas · {s.entregadas} entregadas</span></td>
+                    <td>{ESTADOS[s.estado]}<span className="suave bloque">{s.recibidas}/{s.cantidad} recibidas</span>{s.entregadas > 0 && <span className="suave bloque">{s.entregadas} entregadas</span>}</td>
                   </tr>
                 ))}
               </tbody>

@@ -1245,3 +1245,6 @@ body { background: radial-gradient(circle at 15% 10%, #e3ebf8 0, transparent 45%
 .encabezado-corte { padding: 14px 16px 6px; align-items: baseline; }
 .encabezado-corte h2 { margin: 0; font-size: 1.05rem; }
 .encabezado-corte .suave { font-size: 0.85rem; }
+
+/* Columnas de cantidades: centradas */
+.tabla th.numero, .tabla td.numero { text-align: center; font-variant-numeric: tabular-nums; }
