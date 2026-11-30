@@ -355,10 +355,10 @@ function InformeOperaciones({ d, ant }) {
 
 // Tarjeta de POS por coordinador: tasa de solución con barra y cambio frente al período anterior
 function TarjetaPos({ c, previo, total }) {
-  const col = total ? "#fff" : semaforo(c.tasaSolucion);
+  const col = semaforo(c.tasaSolucion);
   const dv = previo?.tasaSolucion != null && c.tasaSolucion != null ? c.tasaSolucion - previo.tasaSolucion : null;
   return (
-    <div className={total ? "tt" : ""} style={{ "--c": total ? "var(--navy)" : col }}>
+    <div style={{ "--pc": total ? "#e6efff" : col === "var(--g)" ? "#e6f4ec" : col === "var(--y)" ? "#fff6dc" : "#fbe7ee", "--ac": total ? "#173f7a" : col }}>
       <h5>{c.coordinador}</h5>
       <div className="n" style={{ color: col }}>{P(c.tasaSolucion)}</div>
       <div className="l">Tasa de solución</div>

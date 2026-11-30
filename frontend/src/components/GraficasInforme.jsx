@@ -55,11 +55,13 @@ export function Tarjeta({ titulo, valor, texto, valor2, texto2, color2, fondo = 
 }
 
 // Fila de cifras pequeñas con franja superior
+const ORDEN = ["azul", "verde", "morado", "naranja", "turquesa", "rosa"];
 export const Cifras = ({ items }) => (
   <div className="k">
-    {items.map(([v, t, c]) => (
-      <div key={t} style={c ? { borderTopColor: c } : undefined}><b style={c ? { color: c } : undefined}>{v}</b><span>{t}</span></div>
-    ))}
+    {items.map(([v, t, c], i) => {
+      const [pc, ac] = FONDOS[ORDEN[i % ORDEN.length]];
+      return <div key={t} style={{ "--pc": pc, "--ac": ac }}><b style={c ? { color: c } : undefined}>{v}</b><span>{t}</span></div>;
+    })}
   </div>
 );
 
@@ -78,7 +80,7 @@ export function Linea({ titulo, puntos, color = "#173f7a", formato = (v) => N(v,
   if (min == null && max == null && unidad !== "%") {
     // Conteos: eje desde 0 con pasos redondos
     const bruto = Math.max(...vals) / 4 || 1, mag = 10 ** Math.floor(Math.log10(bruto));
-    const pasoN = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((m) => m >= bruto);
+    const pasoN = [1, 2, 5, 10].map((m) => m * mag).find((m) => m >= bruto);
     lo = 0; hi = pasoN * 4;
   }
   const paso = (hi - lo) / 4;
