@@ -61,8 +61,8 @@ caso("I5-04", {
   requisito: "CU06 / RF12", descripcion: "No se pide la renovación por obsolescencia de un equipo en garantía",
   datos: "Solicitud de renovación con el serial de un equipo con garantía vigente", esperado: "400",
 }, async () => {
-  const vigente = await prisma.activo.findFirst({ where: { estado: "asignado", finGarantia: { gt: new Date() } }, include: { modelo: { include: { tipo: true } } } });
-  const r = await api.post("gestor", "/api/compras/solicitudes", { ticket: "REQ-5004", tipoEquipo: vigente.modelo.tipo.nombre, motivo: "renovacion_obsolescencia", serialActual: vigente.serial });
+  const vigente = await prisma.activo.findFirst({ where: { estado: "asignado", finGarantia: { gt: new Date() }, solicitudesReemplazo: { none: {} } }, include: { modelo: { include: { tipo: true } } } });
+  const r = await api.post("gestor", "/api/compras/solicitudes", { ticket: "REQ-5004", tipoEquipo: vigente.modelo.tipo.nombre, tipo: "renovacion_obsolescencia", serialActual: vigente.serial });
   assert.equal(r.status, 400);
   return resp(r);
 });

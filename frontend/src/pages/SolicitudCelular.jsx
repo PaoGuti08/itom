@@ -371,7 +371,7 @@ export default function SolicitudCelular() {
 // Cargo: se escribe y salen los de la lista que coinciden, como en los buscadores de ITOM.
 // Si no está, se pide como cargo nuevo y la gestora lo crea al revisar.
 const plano = (x) => String(x ?? "").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
-function BuscadorCargo({ cargos, f, setF, editable }) {
+export function BuscadorCargo({ cargos, f, setF, editable }) {
   const [texto, setTexto] = useState("");
   const [abierto, setAbierto] = useState(false);
   const elegir = (datos) => { setF((x) => ({ ...x, ...datos })); setTexto(""); setAbierto(false); };

@@ -795,14 +795,14 @@ model Caso {
 // ---------- Compras (RF09, RF10, RF11) ----------
 
 // Por qué se pide el equipo. La renovación de la compra es la "renovación por obsolescencia" (RF12)
-enum MotivoSolicitud {
+// Tipo de solicitud de compra: los mismos de celulares (la renovación por obsolescencia va aparte, sin revisión)
+enum TipoSolicitud {
   ingreso
-  deuda
-  renovacion_obsolescencia
-  cambio_herramientas
+  reemplazo
   encargo_ascenso
   hurto_perdida
-  reemplazo
+  cambio_jd
+  renovacion_obsolescencia
 }
 
 enum EstadoSolicitud {
@@ -823,7 +823,9 @@ model Solicitud {
   tiendaId         Int?               @map("tienda_id")
   tipoEquipoId     Int                @map("tipo_equipo_id")
   cantidad         Int                @default(1)
-  motivo           MotivoSolicitud
+  tipo             TipoSolicitud
+  deuda            Boolean            @default(false) // ingreso de hace más de 3 meses sin el equipo
+  soportes         String[]           @default([]) // soportes que el regional marcó como adjuntos en el ticket
   usuarioDestino   String?            @map("usuario_destino") @db.VarChar(120)
   cargo            String?            @db.VarChar(80)
   activoActualId   Int?               @map("activo_actual_id") // equipo que se renueva o reemplaza
@@ -831,6 +833,7 @@ model Solicitud {
   estado           EstadoSolicitud    @default(abierta)
   fecha            DateTime           @db.Date
   observaciones    String?            @db.VarChar(500)
+  verificacion     Json               @default("{}") // checks de la gestora en la revisión: { correo_da: true, ok_dr: true, ... }
   motivoDenegacion String?            @map("motivo_denegacion") @db.VarChar(300)
   revisadaPorId    Int?               @map("revisada_por_id")
   revisadaEn       DateTime?          @map("revisada_en")

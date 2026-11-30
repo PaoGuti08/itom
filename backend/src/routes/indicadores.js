@@ -31,7 +31,7 @@ router.get("/", async (req, res) => {
   const [i6c] = await prisma.$queryRaw`
     SELECT count(*)::int AS solicitudes, count(*) FILTER (WHERE coalesce(trim(ticket), '') <> '')::int AS con_ticket,
            count(*) FILTER (WHERE estado IN ('abierta', 'aprobada', 'recibida'))::int AS abiertas,
-           count(*) FILTER (WHERE motivo = 'renovacion_obsolescencia' AND estado <> 'anulada')::int AS renovacion
+           count(*) FILTER (WHERE tipo = 'renovacion_obsolescencia' AND estado <> 'anulada')::int AS renovacion
       FROM solicitud WHERE regional_id = ANY(${ids})`;
   const [i7c] = await prisma.$queryRaw`
     SELECT coalesce(sum(s.cantidad), 0)::int AS unidades,

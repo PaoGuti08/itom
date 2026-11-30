@@ -29,6 +29,7 @@ import LotesCelulares from "./pages/LotesCelulares.jsx";
 import LoteCelulares from "./pages/LoteCelulares.jsx";
 import Renovacion from "./pages/Renovacion.jsx";
 import Conectividad from "./pages/Conectividad.jsx";
+import SolicitudCompra from "./pages/SolicitudCompra.jsx";
 import Compras from "./pages/Compras.jsx";
 import Informes from "./pages/Informes.jsx";
 import Indicadores from "./pages/Indicadores.jsx";
@@ -87,6 +88,8 @@ export default function App() {
       <Route path="/informes/indicadores" element={<Protegida><Indicadores /></Protegida>} />
       <Route path="/renovacion" element={<Protegida><Renovacion /></Protegida>} />
       <Route path="/compras" element={<Protegida><Compras /></Protegida>} />
+      <Route path="/compras/nueva" element={<Protegida><SolicitudCompra /></Protegida>} />
+      <Route path="/compras/:id" element={<Protegida><SolicitudCompra /></Protegida>} />
       <Route path="/conectividad" element={<Protegida><Conectividad /></Protegida>} />
 
       {/* Administración */}

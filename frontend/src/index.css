@@ -647,7 +647,7 @@ button.enlace.grupo-boton:focus-visible { outline: 2px solid var(--azul); outlin
 .tabla th, .tabla td { white-space: nowrap; }
 .tabla td.envolver { white-space: normal; }
 /* Las páginas con tablas usan más ancho (Mi equipo ya tiene el suyo) */
-.contenido:not(.ancho):has(.tabla) { max-width: 1400px; }
+.contenido:not(.ancho):not(.contenido-celular):has(.tabla) { max-width: 1400px; }
 /* Las cifras de un resumen van todas en una fila */
 .cifras { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 .cifras span { line-height: 1.25; }
@@ -1248,3 +1248,8 @@ body { background: radial-gradient(circle at 15% 10%, #e3ebf8 0, transparent 45%
 
 /* Columnas de cantidades: centradas */
 .tabla th.numero, .tabla td.numero { text-align: center; font-variant-numeric: tabular-nums; }
+
+/* Solicitud de compra: la recepción y la entrega van debajo del formulario, en la misma columna */
+.columna-solicitud { display: grid; gap: 20px; min-width: 0; }
+.columna-solicitud > .tarjeta { margin: 0; max-width: none; }
+.columna-solicitud .tabla-equipos { overflow-x: auto; }

@@ -2,7 +2,7 @@
 // Se pueden ejecutar muchas veces: borra y vuelve a crear solo los datos de prueba.
 import "dotenv/config";
 import { PrismaClient } from "@prisma/client";
-import { corteDe } from "../src/lib/compras.js";
+import { corteDe, verificacionesCompra, soportesCompra, CON_EQUIPO_ANTERIOR, DIAGNOSTICOS_EQUIPO } from "../src/lib/compras.js";
 
 const prisma = new PrismaClient();
 const MARCA = "Dato de prueba";
@@ -283,16 +283,37 @@ async function main() {
     include: { modelo: true }, take: RENOVACIONES, orderBy: { id: "asc" },
   });
   // Solicitudes de compra (otros activos) repartidas en los últimos tres meses (varios cortes del día 15)
-  const MOTIVOS_COMPRA = ["ingreso", "deuda", "cambio_herramientas", "encargo_ascenso", "hurto_perdida", "reemplazo"];
+  // Igual que celulares: tipo de solicitud (no motivo), deuda en algunos ingresos, equipo anterior con diagnóstico
+  // en reemplazo y hurto/pérdida, y los soportes del ticket marcados
+  const TIPOS_SOL = ["ingreso", "ingreso", "reemplazo", "reemplazo", "encargo_ascenso", "hurto_perdida", "cambio_jd"];
   const TIPOS_COMPRA = ["COMPUTADOR PORTATIL", "COMPUTADOR ESCRITORIO", "DIADEMA", "MONITOR PC", "COMBO MOUSE Y TECLADO", "PDA", "IMPRESORA PRECIOS", "CPU POS", "ESCANER POS"].filter((t) => tipos[t]);
-  const pedidos = Array.from({ length: SOLICITUDES_COMPRA }, (_, i) => [MOTIVOS_COMPRA[entero(0, 5)], TIPOS_COMPRA[i % TIPOS_COMPRA.length], azar() < 0.2 ? entero(2, 4) : 1]);
+  const DIAGS = DIAGNOSTICOS_EQUIPO.filter((g) => g.grupo !== "Sin falla" && g.grupo !== "Hurto o pérdida").flatMap((g) => g.opciones);
+  const DIAG_HURTO = DIAGNOSTICOS_EQUIPO.find((g) => g.grupo === "Hurto o pérdida").opciones;
+  const enSolicitud = new Set(viejos.map((a) => a.id));
+  const disponibles = (await prisma.activo.findMany({ where: { observaciones: MARCA, estado: "asignado" }, include: { modelo: true }, orderBy: { id: "asc" } }))
+    .filter((a) => !enSolicitud.has(a.id));
+  const cargosBD = await prisma.cargoEmpresa.findMany({ select: { nombre: true }, orderBy: { id: "asc" } });
+  const pedidos = Array.from({ length: SOLICITUDES_COMPRA }, (_, i) => [TIPOS_SOL[entero(0, TIPOS_SOL.length - 1)], TIPOS_COMPRA[i % TIPOS_COMPRA.length], azar() < 0.2 ? entero(2, 4) : 1]);
   const solicitudes = [];
-  for (const [i, [motivo, tipo, cantidad]] of pedidos.entries()) {
-    const r = regionales[i % regionales.length];
+  for (const [i, [tipoSol, tipo, cant]] of pedidos.entries()) {
+    let r = regionales[i % regionales.length];
+    let tipoSolicitud = tipoSol, cantidad = cant, anterior = null;
+    if (CON_EQUIPO_ANTERIOR.includes(tipoSolicitud)) {
+      anterior = disponibles.find((a) => !enSolicitud.has(a.id) && a.modelo.tipoId === tipos[tipo] && a.regionalId === r.id)
+        ?? disponibles.find((a) => !enSolicitud.has(a.id) && a.modelo.tipoId === tipos[tipo]);
+      if (anterior) { enSolicitud.add(anterior.id); r = regionales.find((g) => g.id === anterior.regionalId) ?? r; cantidad = 1; }
+      else tipoSolicitud = "ingreso";
+    }
+    // Equipo de tienda (POS, escáner…) sin responsable: va para la tienda, sin usuario
+    const usuarioDestino = anterior ? (anterior.responsable ?? (anterior.tiendaId ? null : `usuario.ficticio${String(600 + i)}@superm.example`)) : `usuario.ficticio${String(600 + i)}@superm.example`;
+    const soportes = soportesCompra({ tipo: tipoSolicitud, usuarioDestino }).filter((x) => !x.opcional).map((x) => x.clave);
     solicitudes.push(await prisma.solicitud.create({
       data: {
-        ticket: "REQ-" + String(30000 + i), regionalId: r.id, tipoEquipoId: tipos[tipo], cantidad, motivo,
-        usuarioDestino: `usuario.ficticio${String(600 + i)}@superm.example`, cargo: "Cargo de prueba",
+        ticket: "REQ-" + String(30000 + i), regionalId: r.id, tiendaId: anterior?.tiendaId ?? null, tipoEquipoId: tipos[tipo], cantidad,
+        tipo: tipoSolicitud, deuda: tipoSolicitud === "ingreso" && i % 4 === 1, soportes,
+        usuarioDestino, cargo: usuarioDestino ? (anterior?.cargoResponsable ?? cargosBD[i % cargosBD.length]?.nombre ?? "Cargo de prueba") : null,
+        activoActualId: anterior?.id ?? null,
+        diagnostico: anterior ? (tipoSolicitud === "hurto_perdida" ? DIAG_HURTO[i % DIAG_HURTO.length] : DIAGS[i % DIAGS.length]) : null,
         fecha: sumarDias(hoy, -Math.round((i * 180) / pedidos.length) - entero(0, 2)), observaciones: MARCA, creadoPorId: admin.id,
       },
     }));
@@ -301,7 +322,7 @@ async function main() {
     solicitudes.push(await prisma.solicitud.create({
       data: {
         ticket: "REQ-" + String(31000 + i), regionalId: a.regionalId, tiendaId: a.tiendaId, tipoEquipoId: a.modelo.tipoId, cantidad: 1,
-        motivo: "renovacion_obsolescencia", usuarioDestino: a.responsable ?? null, activoActualId: a.id,
+        tipo: "renovacion_obsolescencia", usuarioDestino: a.responsable ?? null, activoActualId: a.id,
         diagnostico: "Equipo obsoleto, lentitud", fecha: sumarDias(hoy, -entero(5, 40)), observaciones: MARCA, creadoPorId: admin.id,
         estado: "aprobada", // la renovación va aparte de Compras: sin revisión
         ...(a.tiendaId || a.responsable ? {} : { usuarioDestino: "usuario.ficticio99@superm.example" }),
@@ -317,13 +338,15 @@ async function main() {
     const creadoEn = new Date(x.fecha.getTime() + 15 * 3600000);
     const data = { creadoEn };
     const pendiente = creadoEn >= inicioAnterior && i % 3 === 2; // del corte ya cerrado, algunas siguen por revisar
-    if (x.motivo !== "renovacion_obsolescencia" && creadoEn < inicio && !pendiente) {
+    if (x.tipo !== "renovacion_obsolescencia" && creadoEn < inicio && !pendiente) {
       const denegar = i % 7 === 3;
       Object.assign(data, denegar
         ? { estado: "denegada", motivoDenegacion: ["Faltan soportes en el ticket", "Ticket incorrecto"][i % 2] }
-        : { estado: "aprobada" }, { revisadaPorId: admin.id, revisadaEn: new Date(Math.min(Date.now(), corteDe(creadoEn).cierre.getTime() + 10 * 3600000)) });
+        : { estado: "aprobada", verificacion: Object.fromEntries(verificacionesCompra(x).map((v) => [v.clave, true])) }, { revisadaPorId: admin.id, revisadaEn: new Date(Math.min(Date.now(), corteDe(creadoEn).cierre.getTime() + 10 * 3600000)) });
       revisadas[denegar ? "denegadas" : "aprobadas"]++;
     }
+    // Algunas por revisar ya tienen checks a medias (la gestora empezó a revisarlas)
+    if (!data.estado && x.tipo !== "renovacion_obsolescencia" && i % 2 === 0) data.verificacion = { [verificacionesCompra(x)[0].clave]: true };
     await prisma.solicitud.update({ where: { id: x.id }, data });
     // Algunas aprobadas ya recibieron sus equipos: equipos nuevos que entran al CEDI de la regional (en bodega)
     const m = modelosBD.find((mo) => mo.tipoId === x.tipoEquipoId);

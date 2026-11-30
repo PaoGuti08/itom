@@ -58,7 +58,9 @@ async function pos(p, ids) {
   const tiendas = { estado: { not: "CE" }, centro: { regionalId: { in: ids } } };
   const { _sum } = await prisma.tienda.aggregate({ where: tiendas, _sum: { puestosPos: true } });
   const puestos = _sum.puestosPos ?? 0;
-  const cortes = await prisma.cortePos.findMany({ where: { fechaHora: { gte: p.inicio, lt: p.fin } }, orderBy: { fechaHora: "asc" }, select: { id: true, fechaHora: true } });
+  // Los cortes tienen hora: el período va de medianoche a medianoche en Colombia (UTC-5)
+  const col = (d) => new Date(d.getTime() + 5 * 3600000);
+  const cortes = await prisma.cortePos.findMany({ where: { fechaHora: { gte: col(p.inicio), lt: col(p.fin) } }, orderBy: { fechaHora: "asc" }, select: { id: true, fechaHora: true } });
   const ultimo = cortes.at(-1);
   if (!ultimo) return { puestos, cortes: 0, ultimoCorte: null, inoperativas: null, disponibilidad: null, reportados: 0, solucionados: 0, tasaSolucion: null, porCoordinador: [] };
 
@@ -142,7 +144,7 @@ async function compras(p, ids) {
   const enPeriodo = { gte: p.inicio, lt: p.fin };
   const [registradas, renovacion, recibidos, entregados, actasPendientes] = await Promise.all([
     prisma.solicitud.count({ where: { ...r, fecha: enPeriodo, estado: { not: "anulada" } } }),
-    prisma.solicitud.count({ where: { ...r, fecha: enPeriodo, estado: { not: "anulada" }, motivo: "renovacion_obsolescencia" } }),
+    prisma.solicitud.count({ where: { ...r, fecha: enPeriodo, estado: { not: "anulada" }, tipo: "renovacion_obsolescencia" } }),
     prisma.entregaSolicitud.count({ where: { solicitud: r, fechaRecepcion: enPeriodo } }),
     prisma.entregaSolicitud.count({ where: { solicitud: r, fechaEntrega: enPeriodo } }),
     prisma.entregaSolicitud.count({ where: { solicitud: r, fechaEntrega: { not: null, lt: p.fin }, actaFirmada: false } }),

@@ -12,6 +12,7 @@ after(cerrar);
 
 const hoy = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" });
 const hace = (dias) => new Date(Date.now() - dias * 86400000).toLocaleDateString("en-CA", { timeZone: "America/Bogota" });
+const SOP_INGRESO = ["correo_da", "solicitud_th", "ok_dr"];
 let solicitud, kit, renovacion, serialNuevo, serialNuevo2;
 
 async function equipoEnBodega(serial, tipo = "COMPUTADOR PORTATIL") {
@@ -27,9 +28,9 @@ caso("I7-01", {
   requisito: "CU05 / RF09 / RN03", descripcion: "Una solicitud sin ticket no se guarda",
   datos: "Analista ATN; ingreso de un portátil sin ticket", esperado: "400 · El ticket es obligatorio; la base también lo rechaza",
 }, async () => {
-  const r = await api.post("analista", "/api/compras/solicitudes", { regional: "ATN", tipoEquipo: "COMPUTADOR PORTATIL", motivo: "ingreso", usuarioDestino: "nuevo.usuario@superm.example" });
+  const r = await api.post("analista", "/api/compras/solicitudes", { regional: "ATN", tipoEquipo: "COMPUTADOR PORTATIL", tipo: "ingreso", soportes: SOP_INGRESO, usuarioDestino: "nuevo.usuario@superm.example" });
   assert.equal(r.status, 400);
-  await assert.rejects(prisma.$executeRawUnsafe(`INSERT INTO solicitud (ticket, regional_id, tipo_equipo_id, motivo, fecha, creado_por_id) SELECT ' ', 1, 1, 'ingreso', CURRENT_DATE, 1`));
+  await assert.rejects(prisma.$executeRawUnsafe(`INSERT INTO solicitud (ticket, regional_id, tipo_equipo_id, tipo, fecha, creado_por_id) SELECT ' ', 1, 1, 'ingreso', CURRENT_DATE, 1`));
   return `${resp(r)} · la base también lo rechaza (ck_solicitud_ticket)`;
 });
 
@@ -37,7 +38,7 @@ caso("I7-02", {
   requisito: "CU05 / RF09", descripcion: "Registrar una solicitud de ingreso",
   datos: "Analista ATN; ticket «req-7001», 2 portátiles para un usuario nuevo", esperado: "201; estado abierta; ticket en mayúsculas",
 }, async () => {
-  const r = await api.post("analista", "/api/compras/solicitudes", { ticket: "req-7001", regional: "ATN", tipoEquipo: "COMPUTADOR PORTATIL", cantidad: 2, motivo: "ingreso", usuarioDestino: "nuevo.usuario@superm.example", cargo: "Analista" });
+  const r = await api.post("analista", "/api/compras/solicitudes", { ticket: "req-7001", regional: "ATN", tipoEquipo: "COMPUTADOR PORTATIL", cantidad: 2, tipo: "ingreso", soportes: SOP_INGRESO, usuarioDestino: "nuevo.usuario@superm.example", cargo: "Analista" });
   assert.equal(r.status, 201);
   assert.equal(r.body.ticket, "REQ-7001");
   assert.equal(r.body.estado, "abierta");
@@ -49,8 +50,8 @@ caso("I7-03", {
   requisito: "CU05 / RN03", descripcion: "El mismo ticket pide un kit, pero no dos veces el mismo tipo de equipo",
   datos: "REQ-7001 con una diadema (kit) y otra vez con portátil", esperado: "Diadema 201; portátil repetido 409",
 }, async () => {
-  const k = await api.post("analista", "/api/compras/solicitudes", { ticket: "REQ-7001", regional: "ATN", tipoEquipo: "DIADEMA", motivo: "ingreso", usuarioDestino: "nuevo.usuario@superm.example" });
-  const rep = await api.post("analista", "/api/compras/solicitudes", { ticket: "REQ-7001", regional: "ATN", tipoEquipo: "COMPUTADOR PORTATIL", motivo: "ingreso", usuarioDestino: "otro@superm.example" });
+  const k = await api.post("analista", "/api/compras/solicitudes", { ticket: "REQ-7001", regional: "ATN", tipoEquipo: "DIADEMA", tipo: "ingreso", soportes: SOP_INGRESO, usuarioDestino: "nuevo.usuario@superm.example" });
+  const rep = await api.post("analista", "/api/compras/solicitudes", { ticket: "REQ-7001", regional: "ATN", tipoEquipo: "COMPUTADOR PORTATIL", tipo: "ingreso", soportes: SOP_INGRESO, usuarioDestino: "otro@superm.example" });
   assert.equal(k.status, 201);
   assert.equal(rep.status, 409);
   kit = k.body;
@@ -59,14 +60,20 @@ caso("I7-03", {
 
 caso("I7-04", {
   requisito: "CU05 / RF09", descripcion: "Validaciones de la solicitud",
-  datos: "Cantidad 0; sin motivo; regional ajena para el analista ATN (BOS)", esperado: "400, 400 y 403",
+  datos: "Cantidad 0; sin tipo; regional ajena para el analista ATN (BOS); sin el soporte de la aprobación del DR; reemplazo sin equipo anterior y con un diagnóstico que no está en la lista",
+  esperado: "400, 400, 403, 400, 400 y 400",
 }, async () => {
-  const base = { ticket: "REQ-7002", regional: "ATN", tipoEquipo: "MOUSE", motivo: "deuda", usuarioDestino: "x@superm.example" };
+  const base = { ticket: "REQ-7002", regional: "ATN", tipoEquipo: "MOUSE", tipo: "ingreso", deuda: true, soportes: SOP_INGRESO, usuarioDestino: "x@superm.example" };
   const a = await api.post("analista", "/api/compras/solicitudes", { ...base, cantidad: 0 });
-  const b = await api.post("analista", "/api/compras/solicitudes", { ...base, motivo: undefined });
+  const b = await api.post("analista", "/api/compras/solicitudes", { ...base, tipo: undefined });
   const c = await api.post("analista", "/api/compras/solicitudes", { ...base, regional: "BOS" });
-  assert.deepEqual([a.status, b.status, c.status], [400, 400, 403]);
-  return [resp(a), resp(b), resp(c)].join(" | ");
+  const d = await api.post("analista", "/api/compras/solicitudes", { ...base, soportes: ["correo_da", "solicitud_th"] });
+  const equipoAtn = await prisma.activo.findFirst({ where: { regional: { abreviacion: "ATN" }, estado: "asignado", solicitudesReemplazo: { none: {} } } });
+  const reemplazo = { ...base, tipo: "reemplazo", soportes: ["correo_da", "solicitud_th", "ok_dr", "ubicacion_anteriores"] };
+  const e = await api.post("analista", "/api/compras/solicitudes", { ...reemplazo, diagnostico: "No enciende" });
+  const f = await api.post("analista", "/api/compras/solicitudes", { ...reemplazo, serialActual: equipoAtn.serial, diagnostico: "Está viejo" });
+  assert.deepEqual([a.status, b.status, c.status, d.status, e.status, f.status], [400, 400, 403, 400, 400, 400]);
+  return [resp(a), resp(b), resp(c), resp(d), resp(e), resp(f)].join(" | ");
 });
 
 // ---------- Renovación por obsolescencia (RF12, aparte de Compras: sin revisión) ----------
@@ -76,7 +83,7 @@ caso("I7-05", {
 }, async () => {
   const cand = (await api.get("gestor", "/api/renovacion")).body.candidatos.find((c) => !c.solicitud && c.estado === "asignado");
   const activo = await prisma.activo.findUnique({ where: { id: cand.id }, include: { modelo: { include: { tipo: true } } } });
-  const r = await api.post("gestor", "/api/compras/solicitudes", { ticket: "REQ-7100", tipoEquipo: activo.modelo.tipo.nombre, motivo: "renovacion_obsolescencia", serialActual: cand.serial.toLowerCase(), diagnostico: "Lentitud" });
+  const r = await api.post("gestor", "/api/compras/solicitudes", { ticket: "REQ-7100", tipoEquipo: activo.modelo.tipo.nombre, tipo: "renovacion_obsolescencia", serialActual: cand.serial.toLowerCase(), diagnostico: "Lentitud" });
   assert.equal(r.status, 201, JSON.stringify(r.body));
   assert.equal(r.body.equipoActual.serial, cand.serial);
   assert.equal(r.body.regional, cand.regional);
@@ -91,35 +98,44 @@ caso("I7-06", {
   requisito: "CU05 / RF12", descripcion: "Renovación sin equipo actual o con un equipo que ya está en otra solicitud",
   datos: "Renovación sin serial; renovación del mismo serial de I7-05", esperado: "400; 409",
 }, async () => {
-  const a = await api.post("gestor", "/api/compras/solicitudes", { ticket: "REQ-7101", regional: "ATN", tipoEquipo: "COMPUTADOR PORTATIL", motivo: "renovacion_obsolescencia", usuarioDestino: "x@superm.example" });
-  const b = await api.post("gestor", "/api/compras/solicitudes", { ticket: "REQ-7102", tipoEquipo: renovacion.tipoEquipo, motivo: "renovacion_obsolescencia", serialActual: renovacion.equipoActual.serial });
+  const a = await api.post("gestor", "/api/compras/solicitudes", { ticket: "REQ-7101", regional: "ATN", tipoEquipo: "COMPUTADOR PORTATIL", tipo: "renovacion_obsolescencia", usuarioDestino: "x@superm.example" });
+  const b = await api.post("gestor", "/api/compras/solicitudes", { ticket: "REQ-7102", tipoEquipo: renovacion.tipoEquipo, tipo: "renovacion_obsolescencia", serialActual: renovacion.equipoActual.serial });
   assert.deepEqual([a.status, b.status], [400, 409]);
   return `${resp(a)} | ${resp(b)}`;
 });
 
 // ---------- Revisión de la gestora (como los celulares, con corte mensual) ----------
 caso("I7-07", {
-  requisito: "CU05 / RF10", descripcion: "La gestora revisa y aprueba una solicitud; sin aprobar no se reciben equipos",
-  datos: "REQ-7001 (portátiles): recepción antes de aprobar; luego la gestora la aprueba", esperado: "400; la solicitud aparece en la revisión; 200 y estado aprobada",
+  requisito: "CU05 / RF10", descripcion: "La gestora revisa (checks como en celulares) y aprueba; sin aprobar no se reciben equipos",
+  datos: "REQ-7001 (portátiles, ingreso): recepción antes de aprobar; aprobar sin checks; marcar Correo DA, Solicitud TH y Aprobación; aprobar",
+  esperado: "400; aparece en la revisión con 3 checks; 400 (falta revisar); 200 y estado aprobada",
 }, async () => {
   const antes = await api.post("analista", `/api/compras/solicitudes/${solicitud.id}/recepciones`, { serial: "X", fecha: hoy() });
   assert.equal(antes.status, 400);
   const rev = await api.get("gestor", "/api/compras/revision");
   assert.equal(rev.status, 200);
-  assert.ok(rev.body.solicitudes.some((x) => x.id === solicitud.id && x.estado === "abierta"));
+  const enRevision = rev.body.solicitudes.find((x) => x.id === solicitud.id);
+  assert.equal(enRevision?.estado, "abierta");
+  assert.deepEqual(enRevision.verificacionesLista.map((v) => v.clave), ["correo_da", "solicitud", "ok_dr"]);
+  const sinChecks = await api.post("gestor", `/api/compras/solicitudes/${solicitud.id}/aprobar`);
+  assert.equal(sinChecks.status, 400);
+  for (const clave of ["correo_da", "solicitud", "ok_dr"]) {
+    const v = await api.put("gestor", `/api/compras/solicitudes/${solicitud.id}/verificacion`, { clave, valor: true });
+    assert.equal(v.status, 200);
+  }
   const r = await api.post("gestor", `/api/compras/solicitudes/${solicitud.id}/aprobar`);
   assert.equal(r.status, 200);
   assert.equal(r.body.estado, "aprobada");
   assert.ok(r.body.revisadaPor);
   const apr = await api.get("analista", "/api/compras/aprobadas");
   assert.ok(apr.body.some((c) => c.solicitudes.some((x) => x.id === solicitud.id)));
-  return `${resp(antes)} | revisión ${rev.body.nombre} · ${r.body.ticket} ${r.body.estado} por ${r.body.revisadaPor}`;
+  return `${resp(antes)} | revisión ${rev.body.nombre} · sin checks ${resp(sinChecks)} · ${r.body.ticket} ${r.body.estado} por ${r.body.revisadaPor}`;
 });
 
 caso("I7-08", {
-  requisito: "CU05 / RF10 / RF18", descripcion: "Denegar con motivo (avisa a quien la registró), reenviar, rol sin permiso y renovación sin revisión",
-  datos: "El analista intenta aprobar la diadema REQ-7001; la gestora la deniega sin motivo y con «Faltan soportes en el ticket» y luego la reenvía; la gestora intenta denegar la renovación REQ-7100",
-  esperado: "403; 400; 200 denegada y notificación al creador; 200 abierta de nuevo; 400 y la renovación no aparece en la revisión",
+  requisito: "CU05 / RF10 / RF18", descripcion: "Denegar con motivo (avisa a quien la registró), corregir y enviar de nuevo, rol sin permiso y renovación sin revisión",
+  datos: "El analista intenta aprobar la diadema REQ-7001; la gestora la deniega sin motivo y con «Faltan soportes en el ticket»; el analista la corrige (cargo y observaciones) sin un soporte y luego completa; la gestora intenta denegar la renovación REQ-7100",
+  esperado: "403; 400; 200 denegada y notificación al creador; 400 sin el soporte; 200 abierta de nuevo con el cargo corregido; 400 y la renovación no aparece en la revisión",
 }, async () => {
   const x = await api.post("analista", `/api/compras/solicitudes/${kit.id}/aprobar`);
   const a = await api.post("gestor", `/api/compras/solicitudes/${kit.id}/denegar`, {});
@@ -129,14 +145,18 @@ caso("I7-08", {
   const creador = await prisma.solicitud.findUnique({ where: { id: kit.id }, select: { creadoPorId: true } });
   const aviso = await prisma.notificacion.findFirst({ where: { usuarioId: creador.creadoPorId, titulo: "Solicitud de compra denegada" }, orderBy: { id: "desc" } });
   assert.ok(aviso?.mensaje.includes("REQ-7001"));
-  const c = await api.post("gestor", `/api/compras/solicitudes/${kit.id}/reenviar`, {});
-  assert.equal(c.status, 200);
+  const corregida = { ticket: "REQ-7001", regional: "ATN", tipoEquipo: "DIADEMA", tipo: "ingreso", usuarioDestino: "nuevo.usuario@superm.example", cargo: "Analista de ventas", observaciones: "Se adjuntó el OK del DR" };
+  const sinSoporte = await api.put("analista", `/api/compras/solicitudes/${kit.id}`, { ...corregida, soportes: ["correo_da", "solicitud_th"] });
+  assert.equal(sinSoporte.status, 400);
+  const c = await api.put("analista", `/api/compras/solicitudes/${kit.id}`, { ...corregida, soportes: SOP_INGRESO });
+  assert.equal(c.status, 200, JSON.stringify(c.body));
   assert.equal(c.body.estado, "abierta");
+  assert.equal(c.body.cargo, "Analista de ventas");
   const d = await api.post("gestor", `/api/compras/solicitudes/${renovacion.id}/denegar`, { motivo: "Otro", comentario: "x" });
   assert.equal(d.status, 400);
   const rev = await api.get("gestor", "/api/compras/revision");
   assert.ok(!rev.body.solicitudes.some((s) => s.id === renovacion.id));
-  return `${resp(x)} | ${resp(a)} | ${b.body.estado}: ${b.body.motivoDenegacion} · aviso enviado | reenviada: ${c.body.estado} | renovación: ${resp(d)}`;
+  return `${resp(x)} | ${resp(a)} | ${b.body.estado}: ${b.body.motivoDenegacion} · aviso enviado | sin soporte ${resp(sinSoporte)} · corregida: ${c.body.estado} (${c.body.cargo}) | renovación: ${resp(d)}`;
 });
 
 caso("I7-18", {
