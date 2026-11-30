@@ -53,9 +53,9 @@ async function limpiar() {
     prisma.$executeRaw`DELETE FROM solicitud WHERE id IN (SELECT id FROM s99)`,
     prisma.$executeRaw`DELETE FROM movimiento WHERE activo_id IN (SELECT id FROM a99)
       OR tienda_origen_id IN (SELECT id FROM t99) OR tienda_destino_id IN (SELECT id FROM t99)`,
-    prisma.$executeRaw`CREATE TEMP TABLE d99 ON COMMIT DROP AS SELECT DISTINCT despacho_id AS id FROM despacho_item WHERE activo_id IN (SELECT id FROM a99)`,
-    prisma.$executeRaw`DELETE FROM despacho_item WHERE activo_id IN (SELECT id FROM a99)`,
-    prisma.$executeRaw`DELETE FROM despacho WHERE id IN (SELECT id FROM d99) AND NOT EXISTS (SELECT 1 FROM despacho_item i WHERE i.despacho_id = despacho.id)`,
+    // Despachos ficticios de compras (guía GFIC…): recibidos y en camino
+    prisma.$executeRaw`DELETE FROM despacho_item WHERE activo_id IN (SELECT id FROM a99) OR despacho_id IN (SELECT id FROM despacho WHERE guia LIKE 'GFIC%')`,
+    prisma.$executeRaw`DELETE FROM despacho WHERE guia LIKE 'GFIC%' AND NOT EXISTS (SELECT 1 FROM despacho_item i WHERE i.despacho_id = despacho.id)`,
     prisma.$executeRaw`DELETE FROM activo WHERE id IN (SELECT id FROM a99)`,
     prisma.$executeRaw`DELETE FROM caso WHERE tienda_id IN (SELECT id FROM t99)`,
     prisma.$executeRaw`DELETE FROM servicio_conectividad WHERE tienda_id IN (SELECT id FROM t99)`,
@@ -365,7 +365,7 @@ async function main() {
       if (comprado <= x.fecha) comprado = sumarDias(x.fecha, 1);
       if (comprado >= despachado) continue; // muy reciente: aún no llega
       const despacho = await prisma.despacho.create({
-        data: { guia: "GF" + digitos(8), fechaDespacho: despachado, origen: "mayorista", regionalId: r.id, sedeId: r.sedes[0].id, creadoPorId: admin.id },
+        data: { guia: "GFIC" + digitos(6), fechaDespacho: despachado, origen: "mayorista", regionalId: r.id, sedeId: r.sedes[0].id, creadoPorId: admin.id },
       });
       for (let k = 0; k < x.cantidad; k++) {
         const nuevo = await prisma.activo.create({
@@ -385,6 +385,17 @@ async function main() {
       }
       await prisma.solicitud.update({ where: { id: x.id }, data: { estado: "recibida" } });
       revisadas.recibidas++;
+    }
+    // Otras aprobadas ya salieron de Despachos y van en camino: la regional aún no confirma la recepción
+    else if ((data.estado ?? x.estado) === "aprobada" && i % 4 === 1 && m) {
+      const r = regionales.find((g) => g.id === x.regionalId);
+      const despacho = await prisma.despacho.create({
+        data: { guia: "GFIC" + digitos(6), fechaDespacho: sumarDias(hoy, -entero(1, 5)), origen: "mayorista", regionalId: r.id, sedeId: r.sedes[0].id, creadoPorId: admin.id },
+      });
+      for (let k = 0; k < x.cantidad; k++) {
+        await prisma.despachoItem.create({ data: { despachoId: despacho.id, modeloId: m.id, serial: serialUnico(m), imei: ["PDA", "CELULAR"].includes(m.tipoNombre) ? imeiUnico() : null } });
+      }
+      revisadas.enCamino = (revisadas.enCamino ?? 0) + 1;
     }
   }
 

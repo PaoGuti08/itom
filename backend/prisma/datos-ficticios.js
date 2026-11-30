@@ -2,10 +2,11 @@
 // Uso (en backend):  npm run datos-ficticios
 //
 // 1. Cargos y gamas, y modelos ficticios de celular (cargos-y-gamas.js).
-// 2. Tiendas, activos y movimientos, conectividad, compras, renovación y backlog (datos-prueba.js).
+// 2. Tiendas, activos y movimientos, conectividad, compras (con sus despachos), renovación y backlog (datos-prueba.js).
 // 3. Historial de POS en falla desde el 1 de marzo de 2026 hasta hoy, mañanas y tardes (historial-pos.js),
 //    con las POS que siguen en falla abiertas (si la base aún no tiene cortes reales).
 // 4. Historial de solicitudes de celulares: 12 semanas de revisiones (lunes, o martes si el lunes es festivo),
+//    sus despachos de Colaboración TI (recibidos o en camino),
 //    con lotes y despachos (celulares-historial.js).
 // 5. Solicitudes de celulares de esta semana del equipo de prueba, si ya existe (npm run usuarios-prueba).
 // Se puede ejecutar varias veces: cada paso borra sus datos ficticios anteriores antes de crearlos.

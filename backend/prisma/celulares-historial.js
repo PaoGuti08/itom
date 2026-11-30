@@ -27,9 +27,18 @@ const DIAGS = DIAGNOSTICOS.filter((g) => g.grupo !== "Sin falla" && g.grupo !== 
 const HURTO = DIAGNOSTICOS.find((g) => g.grupo === "Hurto o pérdida").opciones;
 const colombia = (dia, hora) => new Date(dia.getTime() + (hora + 5) * 3600000); // día (0:00 UTC) a esa hora de Colombia
 
+const MARCA = "Dato de prueba (celulares)";
+
 async function borrar() {
-  const viejas = await prisma.solicitudCelular.findMany({ where: { ticket: { startsWith: "FIC-" } }, select: { id: true, loteId: true } });
+  const viejas = await prisma.solicitudCelular.findMany({ where: { ticket: { startsWith: "FIC-" } }, select: { id: true, loteId: true, despachoItemId: true } });
   await prisma.solicitudCelular.deleteMany({ where: { id: { in: viejas.map((v) => v.id) } } });
+  // Sus despachos (guía GCEL…): los ítems, los celulares que ya se recibieron (activos) y los despachos
+  const items = await prisma.despachoItem.findMany({ where: { despacho: { guia: { startsWith: "GCEL" } } }, select: { id: true, activoId: true, despachoId: true } });
+  await prisma.despachoItem.deleteMany({ where: { id: { in: items.map((x) => x.id) } } });
+  const activos = items.map((x) => x.activoId).filter(Boolean);
+  await prisma.movimiento.deleteMany({ where: { activoId: { in: activos } } });
+  await prisma.activo.deleteMany({ where: { id: { in: activos } } });
+  await prisma.despacho.deleteMany({ where: { guia: { startsWith: "GCEL" } } });
   for (const id of new Set(viejas.map((v) => v.loteId).filter(Boolean))) {
     if (!(await prisma.solicitudCelular.count({ where: { loteId: id } }))) await prisma.loteCelulares.delete({ where: { id } });
   }
@@ -106,8 +115,9 @@ async function main() {
           revisadaPorId: revisada ? gestora.id : null, revisadaEn: revisada ? colombia(revisionDe(fechaEnvio), 9 + Math.floor(azar() * 3)) : null,
           loteId: enLote ? lote?.id ?? null : null,
           verificacionTi: estado === "despachada" ? verificacion : {},
-          modeloNuevo: estado === "despachada" ? uno(MODELOS) : null, serialNuevo: estado === "despachada" ? `${letras(3)}${digitos(7)}` : null,
-          imeiNuevo: estado === "despachada" ? `35${digitos(13)}` : null,
+          // Serial e IMEI únicos (el celular nuevo se vuelve activo al recibirlo)
+          modeloNuevo: estado === "despachada" ? uno(MODELOS) : null, serialNuevo: estado === "despachada" ? `CEL${String(n).padStart(7, "0")}` : null,
+          imeiNuevo: estado === "despachada" ? `3599${String(n).padStart(11, "0")}` : null,
           finGarantiaNuevo: estado === "despachada" ? new Date(despachadaEn.getTime() + 365 * DIA) : null,
           guiaDespacho: estado === "despachada" ? `GU${digitos(8)}` : null, despachadaEn,
           creadoPorId: quien(r.id), creadaEn: new Date(fechaEnvio.getTime() - 3600000),
@@ -116,6 +126,59 @@ async function main() {
       creadas++;
     }
   }
+  // Despachos: Colaboración TI despacha cada regional de un lote con una guía. Los de hace más de 4 días
+  // ya llegaron (la regional confirmó la recepción y el celular es un activo en el CEDI); los recientes van en camino.
+  const despachadas = await prisma.solicitudCelular.findMany({ where: { ticket: { startsWith: "FIC-" }, estado: "despachada" }, orderBy: { id: "asc" } });
+  const tipoCel = (await prisma.tipoEquipo.findMany()).find((t) => /CELULAR/i.test(t.nombre)) ?? (await prisma.tipoEquipo.create({ data: { nombre: "CELULAR" } }));
+  const modelos = new Map();
+  const modeloDe = async (nombre) => {
+    if (!modelos.has(nombre)) {
+      const m = (await prisma.modeloEquipo.findFirst({ where: { tipoId: tipoCel.id, modelo: nombre } })) ?? (await prisma.modeloEquipo.create({ data: { tipoId: tipoCel.id, modelo: nombre } }));
+      modelos.set(nombre, m.id);
+    }
+    return modelos.get(nombre);
+  };
+  const grupos = new Map();
+  for (const s of despachadas) {
+    const k = `${s.loteId}-${s.regionalId}`;
+    if (!grupos.has(k)) grupos.set(k, []);
+    grupos.get(k).push(s);
+  }
+  let despachos = 0, enCamino = 0;
+  for (const lista of grupos.values()) {
+    const { regionalId, despachadaEn } = lista[0];
+    const sede = await prisma.sede.findFirst({ where: { regionalId, tipo: "cedi" } }) ?? (await prisma.sede.findFirst({ where: { regionalId } }));
+    if (!sede) continue;
+    const guia = `GCEL${digitos(6)}`;
+    const fechaDespacho = new Date(`${new Date(despachadaEn.getTime() - 5 * 3600000).toISOString().slice(0, 10)}T00:00:00Z`);
+    const llego = hoyCol.getTime() - fechaDespacho.getTime() > 4 * DIA;
+    const recibido = new Date(fechaDespacho.getTime() + (1 + Math.floor(azar() * 3)) * DIA);
+    const despacho = await prisma.despacho.create({ data: { guia, fechaDespacho, origen: "colaboracion_ti", regionalId, sedeId: sede.id, creadoPorId: admin.id, creadoEn: despachadaEn } });
+    despachos++;
+    for (const s of lista) {
+      const modeloId = await modeloDe(s.modeloNuevo);
+      let activoId = null;
+      if (llego) {
+        const a = await prisma.activo.create({
+          data: {
+            serial: s.serialNuevo, imei: s.imeiNuevo, finGarantia: s.finGarantiaNuevo, modeloId, origen: "colaboracion_ti",
+            estado: "bodega", tipoUbicacion: "sede", sedeId: sede.id, regionalId, fechaCompra: fechaDespacho, observaciones: MARCA,
+            movimientos: { create: { tipo: "entrada", fecha: recibido, sedeDestinoId: sede.id, regionalDestinoId: regionalId, usuarioId: admin.id, observaciones: `Recibido del despacho con guía ${guia} · celular de ${s.usuarioCorreo}` } },
+          },
+        });
+        activoId = a.id;
+      } else enCamino++;
+      const item = await prisma.despachoItem.create({
+        data: {
+          despachoId: despacho.id, modeloId, serial: s.serialNuevo, imei: s.imeiNuevo, finGarantia: s.finGarantiaNuevo,
+          ...(llego ? { estado: "recibido", sinDanos: true, funciona: true, accesoriosCompletos: true, recibidoPorId: s.creadoPorId, fechaRecepcion: recibido, activoId } : {}),
+        },
+      });
+      await prisma.solicitudCelular.update({ where: { id: s.id }, data: { guiaDespacho: guia, despachadaEn, despachoItemId: item.id } });
+    }
+  }
+  console.log(`Despachos de celulares: ${despachos} (${enCamino} celulares en camino; los demás ya recibidos como activos).`);
+
   // "Actualizada": la fecha del último paso, no la de hoy
   await prisma.$executeRaw`UPDATE solicitud_celular SET actualizada_en = COALESCE(despachada_en, revisada_en, fecha_envio, creada_en) WHERE ticket LIKE 'FIC-%'`;
   console.log(`Celulares: ${borradas} anteriores borradas; ${creadas} creadas en ${SEMANAS} semanas (${Object.entries(cuenta).map(([e, c]) => `${c} ${e}`).join(", ")}).`);
