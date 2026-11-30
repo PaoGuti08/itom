@@ -1261,3 +1261,17 @@ body { background: radial-gradient(circle at 15% 10%, #e3ebf8 0, transparent 45%
 .lista-celulares .tabla th, .lista-celulares .tabla td, .revision-celulares .tabla th, .revision-celulares .tabla td { padding-left: 12px; padding-right: 12px; }
 .contenido.extra-ancho.revision-celulares { max-width: min(1700px, 100%); }
 .contenido.extra-ancho.lista-celulares { max-width: min(1700px, 100%); }
+
+/* Resúmenes de cifras en todo ITOM: mismo estilo y tamaño que el del maestro de tiendas
+   (número de 1.1rem en el color del texto, etiqueta de 0.82rem, fondo gris claro) */
+.cifras {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); grid-auto-flow: row; grid-auto-columns: auto;
+  gap: 16px; padding: 14px 24px; background: #f8fafc; border-bottom: 1px solid var(--borde);
+}
+.tarjeta > .cifras:first-child { border-radius: 14px 14px 0 0; }
+.tarjeta:not(.tabla-contenedor) > .cifras { border: 1px solid var(--borde); border-radius: 12px; margin-top: 8px; }
+.cifras div { display: flex; flex-direction: column; gap: 2px; }
+.cifras strong { font-size: 1.1rem; font-weight: 600; color: var(--texto); line-height: 1.3; }
+.cifras span { font-size: 0.82rem; color: var(--suave); line-height: 1.3; }
+.cifras > div > span:first-of-type::first-letter { text-transform: uppercase; }
+.cifras div span.suave { font-size: 0.75rem; }
