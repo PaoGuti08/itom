@@ -238,19 +238,18 @@ export default function SolicitudCelular() {
 
               <p className="etiqueta-grupo">Tipo de solicitud</p>
               <div className="chips-opcion" role="radiogroup">
-                {Object.entries(cat.tipos).map(([valor, nombre]) => (
-                  <button key={valor} type="button" role="radio" aria-checked={f.tipo === valor} disabled={!editable}
-                    className={`chip-opcion${f.tipo === valor ? " elegido" : ""}`} onClick={() => cambiar("tipo", valor)}>
-                    {nombre}
-                  </button>
-                ))}
+                {opcionesTipo(cat.tipos).map(([valor, nombre, deuda]) => {
+                  const elegido = f.tipo === valor && Boolean(f.deuda) === deuda;
+                  return (
+                    <button key={nombre} type="button" role="radio" aria-checked={elegido} disabled={!editable}
+                      title={deuda ? "Ingresó hace más de 3 meses y no se le entregó celular" : undefined}
+                      className={`chip-opcion${elegido ? " elegido" : ""}`}
+                      onClick={() => setF((x) => ({ ...x, tipo: valor, deuda }))}>
+                      {nombre}
+                    </button>
+                  );
+                })}
               </div>
-              {f.tipo === "ingreso" && (
-                <label className="casilla">
-                  <input type="checkbox" checked={f.deuda} disabled={!editable} onChange={(e) => cambiar("deuda", e.target.checked)} />
-                  Deuda: ingresó hace más de 3 meses y no se le entregó celular
-                </label>
-              )}
             </section>
 
             {/* Activación de SIM */}
@@ -464,4 +463,8 @@ function faltantesLocales(f, soportes, conAnterior) {
   const sinMarcar = (soportes || []).filter((s) => !s.opcional && !f.soportes.includes(s.clave)).length;
   if (sinMarcar) r.push(`${sinMarcar} soporte${sinMarcar === 1 ? "" : "s"}`);
   return r;
+}
+// Tipos como chips: "Deuda" va aparte de "Ingreso" (es ingreso o es deuda), aunque se guarda como ingreso con deuda
+export function opcionesTipo(tipos) {
+  return Object.entries(tipos).flatMap(([valor, nombre]) => (valor === "ingreso" ? [[valor, nombre, false], [valor, "Deuda", true]] : [[valor, nombre, false]]));
 }

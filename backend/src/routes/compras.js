@@ -39,7 +39,7 @@ const incluir = {
 
 const plano = (s) => ({
   id: s.id, ticket: s.ticket, regional: s.regional.abreviacion, tienda: s.tienda?.codigoTienda ?? null, nombreTienda: s.tienda?.nombre ?? null,
-  tipoEquipo: s.tipoEquipo.nombre, cantidad: s.cantidad, tipo: s.tipo, tipoTexto: TIPOS_SOLICITUD[s.tipo], deuda: s.deuda,
+  tipoEquipo: s.tipoEquipo.nombre, cantidad: s.cantidad, tipo: s.tipo, tipoTexto: s.deuda ? "Deuda" : TIPOS_SOLICITUD[s.tipo], deuda: s.deuda,
   soportes: s.soportes ?? [], soportesLista: soportesCompra(s), usuarioDestino: s.usuarioDestino, cargo: s.cargo,
   equipoActual: s.activoActual, diagnostico: s.diagnostico, estado: s.estado, fecha: s.fecha, observaciones: s.observaciones,
   creadoPor: s.creadoPor.nombre, creadoEn: s.creadoEn, corte: corteDe(s.creadoEn).nombre,

@@ -36,7 +36,7 @@ function presentar(s, u) {
     ...s,
     cedula: veCedula(u, s) ? s.cedula : enmascarar(s.cedula),
     esMia: s.creadoPorId === u.sub, // solo quien la creó la edita y la envía
-    tipoTexto: s.tipo ? TIPOS[s.tipo] : null,
+    tipoTexto: s.tipo ? (s.deuda ? "Deuda" : TIPOS[s.tipo]) : null, // es ingreso o es deuda
     activacionTexto: s.tipoActivacion ? ACTIVACIONES[s.tipoActivacion] : null,
     soportesLista: s.tipo ? soportesDe(s.tipo, s.garantiaVigente) : [],
     verificacionesLista: s.tipo ? verificacionesDe(s.tipo) : [],
@@ -278,7 +278,7 @@ router.get("/historial", async (req, res) => {
     orderBy: { fechaEnvio: "desc" },
     take: 5,
   });
-  res.json(previas.map((s) => ({ id: s.id, tipoTexto: TIPOS[s.tipo], estado: s.estado, fechaEnvio: s.fechaEnvio, regional: s.regional?.abreviacion, lote: s.lote?.nombre ?? null })));
+  res.json(previas.map((s) => ({ id: s.id, tipoTexto: s.deuda ? "Deuda" : TIPOS[s.tipo], estado: s.estado, fechaEnvio: s.fechaEnvio, regional: s.regional?.abreviacion, lote: s.lote?.nombre ?? null })));
 });
 
 // ---------- Revisión de la gestora (lunes) ----------

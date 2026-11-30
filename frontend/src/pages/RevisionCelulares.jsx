@@ -185,7 +185,7 @@ export default function RevisionCelulares() {
                             {s.cargoPorCrear && <Link to="/cargos" className="cargo-nuevo" title={`Cargo nuevo: ${s.cargo}. Créalo para poder aprobar.`}>Cargo nuevo</Link>}
                           </span>
                         </td>
-                        <td>{s.tipoTexto}{s.deuda && <span className="suave bloque">Deuda</span>}</td>
+                        <td>{s.tipoTexto}</td>
                         <td className="mono">{s.ticket}</td>
                         <td>{s.activaSim ? s.activacionTexto : <span className="vacio-celda">—</span>}</td>
                         {columnas.map((c) => (

@@ -13,8 +13,10 @@ import Ayuda from "../components/Ayuda.jsx";
 // tipo de solicitud, deuda, equipo que se reemplaza con diagnóstico y soportes del ticket (formulario en SolicitudCompra.jsx).
 // La renovación por obsolescencia (RF12) va aparte, en su propio menú: solo ticket e información general.
 const TIPOS = { ingreso: "Ingreso", reemplazo: "Reemplazo", encargo_ascenso: "Encargo/Ascenso", hurto_perdida: "Hurto/Pérdida", cambio_jd: "Cambio de herramientas JD" };
-const tipoDe = (s) => `${s.tipoTexto}${s.deuda ? " (deuda)" : ""}`;
+const tipoDe = (s) => s.tipoTexto; // "Deuda" ya viene como tipo (es ingreso o es deuda)
 const ESTADOS = { abierta: "Abierta", aprobada: "Aprobada", denegada: "Denegada", recibida: "Recibida", cerrada: "Cerrada", anulada: "Anulada" };
+// 29 nov, 10:00 a. m.
+const corto = (f) => new Date(f).toLocaleString("es-CO", { timeZone: "America/Bogota", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).replace(" de ", " ");
 const cuando = (f) => new Date(f).toLocaleString("es-CO", { timeZone: "America/Bogota", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
 // Pestañas de la lista, como en celulares: cada una agrupa uno o más estados
@@ -148,7 +150,7 @@ function ListaCompras({ registra, esGestor }) {
           ) : (
             <table className="tabla lista-compras">
               <thead>
-                <tr><th>Usuario</th><th>Equipo</th><th className="numero">Cantidad</th><th>Tipo</th><th>Regional</th><th>Ticket</th><th>Estado</th><th>Diligenció</th><th>Actualizada</th></tr>
+                <tr><th>Usuario</th><th>Equipo</th><th className="numero">Cant.</th><th>Tipo</th><th>Regional</th><th>Ticket</th><th>Estado</th><th>Diligenció</th><th>Actualizada</th></tr>
               </thead>
               <tbody>
                 {visibles.map((s) => (
@@ -157,18 +159,17 @@ function ListaCompras({ registra, esGestor }) {
                       {s.usuarioDestino ?? <>Tienda {s.tienda}</>}
                       {s.usuarioDestino ? s.cargo && <span className="suave bloque">{s.cargo}</span> : s.nombreTienda && <span className="suave bloque">{s.nombreTienda}</span>}
                     </td>
-                    <td>{s.tipoEquipo}{s.equipoActual && <span className="suave bloque mono">Reemplaza {s.equipoActual.serial}</span>}</td>
+                    <td>{s.tipoEquipo}</td>
                     <td className="numero">{s.cantidad}</td>
-                    <td>{s.tipoTexto}{s.deuda && <span className="suave bloque">Deuda</span>}</td>
+                    <td>{s.tipoTexto}</td>
                     <td>{s.regional}</td>
                     <td className="mono">{s.ticket}</td>
                     <td>
-                      <span className={`estado estado-cel-${ESTADO_PILDORA[s.estado]}`}>{TEXTO_ESTADO[s.estado]}</span>
-                      {s.estado === "denegada" && <span className="suave bloque">{s.motivoDenegacion}</span>}
-                      {["aprobada", "recibida"].includes(s.estado) && <span className="suave bloque">{s.recibidas}/{s.cantidad} recibidas{s.entregadas > 0 ? ` · ${s.entregadas} entregadas` : ""}</span>}
+                      <span className={`estado estado-cel-${ESTADO_PILDORA[s.estado]}`} title={s.estado === "denegada" ? s.motivoDenegacion : undefined}>{TEXTO_ESTADO[s.estado]}</span>
+                      {["aprobada", "recibida"].includes(s.estado) && <span className="suave bloque">{s.recibidas}/{s.cantidad} recibidas</span>}
                     </td>
                     <td>{s.creadoPor}</td>
-                    <td className="suave">{cuando(s.revisadaEn && new Date(s.revisadaEn) > new Date(s.creadoEn) ? s.revisadaEn : s.creadoEn)}</td>
+                    <td className="suave">{corto(s.revisadaEn && new Date(s.revisadaEn) > new Date(s.creadoEn) ? s.revisadaEn : s.creadoEn)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -523,7 +524,7 @@ function Revision() {
       <section className="tarjeta tabla-contenedor revision-celulares">
         {lista.length === 0 ? <p className="nota suave">No hay solicitudes en esta vista.</p> : (
           <table className="tabla">
-            <thead><tr><th>Regional</th><th>Ticket</th><th>Equipo</th><th className="numero">Cantidad</th><th>Tipo</th><th>Para</th>{columnas.map((c) => <th key={c.clave} className="col-check" title={c.ayuda}>{c.texto}</th>)}<th>Registrada</th>{conEstado && <th>Estado</th>}<th></th></tr></thead>
+            <thead><tr><th>Regional</th><th>Ticket</th><th>Equipo</th><th className="numero">Cant.</th><th>Tipo</th><th>Para</th>{columnas.map((c) => <th key={c.clave} className="col-check" title={c.ayuda}>{c.texto}</th>)}<th>Registrada</th>{conEstado && <th>Estado</th>}<th></th></tr></thead>
             <tbody>
               {lista.map((s) => {
                 const aplica = Object.fromEntries(s.verificacionesLista.map((v) => [v.clave, v.texto]));
@@ -548,7 +549,7 @@ function Revision() {
                         ) : <span className="vacio-celda">—</span>}
                       </td>
                     ))}
-                    <td className="suave sin-corte">{cuando(s.creadoEn)}<br />{s.creadoPor}</td>
+                    <td className="suave sin-corte">{corto(s.creadoEn)}<br />{s.creadoPor}</td>
                     {conEstado && <td>{ESTADOS[s.estado]}{s.estado === "denegada" && <><br /><span className="suave">{s.motivoDenegacion}</span></>}</td>}
                     <td>
                       <div className="acciones-fila">

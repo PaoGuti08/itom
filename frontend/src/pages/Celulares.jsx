@@ -96,7 +96,7 @@ export default function Celulares() {
                       {s.usuarioCorreo ?? <span className="vacio-celda">Sin usuario</span>}
                       {s.esCelularArea && <span className="suave bloque">Celular del área {s.areaNombre}</span>}
                     </td>
-                    <td>{s.tipoTexto ?? <span className="vacio-celda">—</span>}{s.deuda && <span className="suave bloque">Deuda</span>}</td>
+                    <td>{s.tipoTexto ?? <span className="vacio-celda">—</span>}</td>
                     <td>{s.regional?.abreviacion ?? "—"}</td>
                     <td className="mono">{s.ticket ?? "—"}</td>
                     <td>

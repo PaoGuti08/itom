@@ -647,7 +647,7 @@ button.enlace.grupo-boton:focus-visible { outline: 2px solid var(--azul); outlin
 .tabla th, .tabla td { white-space: nowrap; }
 .tabla td.envolver { white-space: normal; }
 /* Las páginas con tablas usan más ancho (Mi equipo ya tiene el suyo) */
-.contenido:not(.ancho):not(.contenido-celular):has(.tabla) { max-width: 1400px; }
+.contenido:not(.ancho):not(.extra-ancho):not(.contenido-celular):has(.tabla) { max-width: 1400px; }
 /* Las cifras de un resumen van todas en una fila */
 .cifras { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 .cifras span { line-height: 1.25; }
@@ -1012,7 +1012,6 @@ a.cargo-nuevo:hover { background: #f9e7c2; }
 }
 /* La segunda línea del usuario (regional · cargo) baja de renglón si no cabe, para que la tabla no se salga */
 .revision-celulares .tarjeta.tabla-contenedor > .tabla.una-linea { width: 100%; }
-.revision-celulares .tabla.una-linea td span.bloque { white-space: normal; }
 /* Cargos y gamas: todo en una columna de 760 px, como los formularios */
 .contenido.cargos-gamas, .contenido.cargos-gamas:not(.ancho):has(.tabla) { max-width: 792px; }
 .cargos-gamas .formulario.form-cargo { max-width: none; }
@@ -1254,11 +1253,11 @@ body { background: radial-gradient(circle at 15% 10%, #e3ebf8 0, transparent 45%
 .columna-solicitud > .tarjeta { margin: 0; max-width: none; }
 .columna-solicitud .tabla-equipos { overflow-x: auto; }
 
-/* Lista de compras: las segundas líneas (cargo, motivo de denegación…) se parten para que quepa en pantalla */
-.lista-compras td { white-space: normal; }
-.lista-compras td:nth-child(1) { max-width: 230px; overflow-wrap: anywhere; }
-.lista-compras td:nth-child(4), .lista-compras td:nth-child(7) { max-width: 150px; }
-.lista-compras td:nth-child(9) { white-space: nowrap; }
 
 /* Fecha de cada paso de la línea de tiempo (en lugar del pie "Registrada el … por …") */
 .linea-tiempo .fecha-paso { display: block; margin-top: 2px; font-size: 0.72rem; font-weight: 400; color: var(--suave); }
+
+/* Listas tipo celulares (celulares y compras): celdas más compactas para que la tabla quepa completa */
+.lista-celulares .tabla th, .lista-celulares .tabla td, .revision-celulares .tabla th, .revision-celulares .tabla td { padding-left: 12px; padding-right: 12px; }
+.contenido.extra-ancho.revision-celulares { max-width: min(1700px, 100%); }
+.contenido.extra-ancho.lista-celulares { max-width: min(1700px, 100%); }

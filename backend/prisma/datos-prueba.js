@@ -149,7 +149,7 @@ async function main() {
     const r = regionales[i % regionales.length];
     const cedi = r.sedes[0];
     const tienda = r.tiendas[Math.floor(i / regionales.length) % r.tiendas.length];
-    const persona = `Usuario Ficticio ${String(i + 1).padStart(3, "0")}`;
+    const persona = `usuario.ficticio${String(i + 1).padStart(3, "0")}@superm.example`; // el responsable siempre es el correo
     const caso = i % 10;
 
     let tipo, estado, ubicacion, responsable = null, cargo = null;

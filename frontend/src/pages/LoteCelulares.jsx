@@ -309,7 +309,7 @@ function PanelSolicitud({ s, editable, motivos, modelos, gamas, onCambio, onCerr
           <section>
             <h3>Solicitud</h3>
             <dl className="datos-panel">
-              <dt>Tipo</dt><dd>{s.tipoTexto}{s.deuda ? " · Deuda" : ""}</dd>
+              <dt>Tipo</dt><dd>{s.tipoTexto}</dd>
               <dt>Gama</dt><dd>{s.gamaTexto ?? "Sin gama: el cargo no está en la lista"}</dd>
               <dt>Ticket</dt><dd className="mono">{s.ticket}</dd>
               <dt>Enviada</dt><dd>{fecha(s.fechaEnvio)} por {s.creadoPor?.nombre}</dd>

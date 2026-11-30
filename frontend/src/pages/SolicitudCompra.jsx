@@ -6,7 +6,7 @@ import { useSesion } from "../sesion.jsx";
 import Encabezado from "../components/Encabezado.jsx";
 import Ayuda from "../components/Ayuda.jsx";
 import SoportesTommy from "../components/SoportesTommy.jsx";
-import { BuscadorCargo } from "./SolicitudCelular.jsx";
+import { BuscadorCargo, opcionesTipo } from "./SolicitudCelular.jsx";
 import { DetalleSolicitud } from "./Compras.jsx";
 import { fechaHora } from "../lib/celulares.jsx";
 
@@ -192,20 +192,18 @@ export default function SolicitudCompra() {
 
               <p className="etiqueta-grupo">Tipo de solicitud</p>
               <div className="chips-opcion" role="radiogroup">
-                {Object.entries(cat.tipos).map(([valor, nombre]) => (
-                  <button key={valor} type="button" role="radio" aria-checked={f.tipo === valor} disabled={!editable}
-                    className={`chip-opcion${f.tipo === valor ? " elegido" : ""}`}
-                    onClick={() => setF((x) => ({ ...x, tipo: valor, ...(cat.conEquipoAnterior.includes(valor) ? { cantidad: 1 } : {}) }))}>
-                    {nombre}
-                  </button>
-                ))}
+                {opcionesTipo(cat.tipos).map(([valor, nombre, deuda]) => {
+                  const elegido = f.tipo === valor && Boolean(f.deuda) === deuda;
+                  return (
+                    <button key={nombre} type="button" role="radio" aria-checked={elegido} disabled={!editable}
+                      title={deuda ? "Ingresó hace más de 3 meses y no se le entregó el equipo" : undefined}
+                      className={`chip-opcion${elegido ? " elegido" : ""}`}
+                      onClick={() => setF((x) => ({ ...x, tipo: valor, deuda, ...(cat.conEquipoAnterior.includes(valor) ? { cantidad: 1 } : {}) }))}>
+                      {nombre}
+                    </button>
+                  );
+                })}
               </div>
-              {f.tipo === "ingreso" && (
-                <label className="casilla">
-                  <input type="checkbox" checked={f.deuda} disabled={!editable} onChange={(e) => cambiar("deuda", e.target.checked)} />
-                  Deuda: ingresó hace más de 3 meses y no se le entregó el equipo
-                </label>
-              )}
             </section>
 
             {/* Equipo que se reemplaza: reemplazo y hurto/pérdida */}
