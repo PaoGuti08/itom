@@ -200,7 +200,7 @@ caso("I3-12", {
   const a = await prisma.tienda.findUnique({ where: { id: t1.id } });
   const b = await prisma.tienda.findUnique({ where: { id: t2.id } });
   assert.equal(a.puestosPos, 6);
-  assert.equal(b.latitud, null);
+  assert.equal(String(b.latitud), String(t2.latitud)); // la coordenada fuera de Colombia no reemplaza la que tenía
   return `${r.body.actualizadas} actualizadas · puestos ${a.puestosPos} · ${r.body.coordenadasParaRevisar} coordenada para revisar (no se guardó)`;
 });
 

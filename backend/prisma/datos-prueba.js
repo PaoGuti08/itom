@@ -122,12 +122,17 @@ async function main() {
       })];
     }
   }
+  const hoy = new Date();
+  // Estados de tienda: la mayoría activas (AC); en una regional de cada dos hay una cerrada definitivamente (CE)
+  // y en una de cada tres una cerrada temporalmente (CT, por ejemplo por remodelación)
   let n = 0;
-  for (const r of regionales) {
+  for (const [ir, r] of regionales.entries()) {
     r.tiendas = [];
     for (let k = 1; k <= TIENDAS_POR_REGIONAL; k++) {
       n++;
       const centro = r.centros[0];
+      const estado = k === 5 && ir % 2 === 0 ? "CE" : k === 6 && ir % 3 === 0 ? "CT" : "AC";
+      const fechaCierre = estado === "CE" ? sumarDias(hoy, -entero(60, 500)) : estado === "CT" ? sumarDias(hoy, -entero(3, 25)) : null;
       r.tiendas.push(
         await prisma.tienda.create({
           data: {
@@ -136,8 +141,10 @@ async function main() {
             centroBeneficio: centro.codigo + "T9" + String(n).padStart(4, "0"),
             nombre: `Tienda Prueba ${r.abreviacion} ${k}`,
             puestosPos: entero(2, 4),
-            fechaApertura: new Date(Date.UTC(entero(2012, 2024), entero(0, 11), entero(1, 28))),
-            centroId: centro.id,
+            fechaApertura: new Date(Date.UTC(entero(2012, 2020), entero(0, 11), entero(1, 28))),
+            estado, fechaCierre, centroId: centro.id,
+            // Coordenadas ficticias dentro de Colombia (unas pocas sin coordenadas, para la alerta del maestro)
+            ...(k === 3 ? {} : { latitud: (2 + ((ir * 0.97 + k * 0.13) % 9)).toFixed(6), longitud: (-76.5 + ((ir * 0.41 + k * 0.07) % 3.5)).toFixed(6) }),
           },
         })
       );
@@ -145,13 +152,13 @@ async function main() {
   }
 
   // Activos en distintos estados y ubicaciones
-  const hoy = new Date();
   let activos = 0;
   let movimientos = 0;
   for (let i = 0; i < ACTIVOS; i++) {
     const r = regionales[i % regionales.length];
     const cedi = r.sedes[0];
-    const tienda = r.tiendas[Math.floor(i / regionales.length) % r.tiendas.length];
+    const abiertas = r.tiendas.filter((t) => t.estado !== "CE"); // una tienda cerrada ya no tiene equipos
+    const tienda = abiertas[Math.floor(i / regionales.length) % abiertas.length];
     const persona = `usuario.ficticio${String(i + 1).padStart(3, "0")}@superm.example`; // el responsable siempre es el correo
     const caso = i % 10;
 
@@ -227,6 +234,12 @@ async function main() {
   // algunos casos cerrados (con su duración) y otros abiertos.
   const operadores = await prisma.operador.findMany({ orderBy: { id: "asc" } });
   const tiendas = regionales.flatMap((r) => r.tiendas);
+  // Tienda cerrada definitivamente: servicios cancelados al cierre; temporalmente: suspendidos
+  const estadoServicio = (t) => (t.estado === "CE" ? { estado: "cancelado", fechaCancelacion: t.fechaCierre } : t.estado === "CT" ? { estado: "suspendido" } : { estado: "activo" });
+  // Historial del cambio de estado (como lo registraría el cargue del maestro de tiendas)
+  for (const t of tiendas.filter((x) => x.estado !== "AC")) {
+    await prisma.cambioTienda.create({ data: { tiendaId: t.id, campo: "estado", anterior: "AC", nuevo: t.estado, fecha: new Date(t.fechaCierre.getTime() + 14 * 3600000), autorId: admin.id } });
+  }
   let servicios = 0;
   let casos = 0;
   for (const [i, t] of tiendas.entries()) {
@@ -234,9 +247,9 @@ async function main() {
     const principal = await prisma.servicioConectividad.create({
       data: {
         operadorId: operadores[i % 2].id, idOperador: "SRV-" + digitos(8), tiendaId: t.id,
-        tipoEnlace: "principal", estado: "activo", motivo: "apertura", contrato: "CT-" + digitos(4),
+        tipoEnlace: "principal", motivo: "apertura", contrato: "CT-" + digitos(4),
         fechaSolicitud: sumarDias(instalado, -entero(20, 45)), fechaInstalacion: instalado,
-        finPermanencia: sumarDias(instalado, 365), observaciones: MARCA,
+        finPermanencia: sumarDias(instalado, 365), observaciones: MARCA, ...estadoServicio(t),
       },
     });
     servicios++;
@@ -244,12 +257,13 @@ async function main() {
       await prisma.servicioConectividad.create({
         data: {
           operadorId: operadores[2 + (i % 3)].id, idOperador: "SRV-" + digitos(8), tiendaId: t.id,
-          tipoEnlace: i % 4 === 0 ? "satelital" : "respaldo", estado: "activo", motivo: "migracion",
-          fechaInstalacion: sumarDias(instalado, entero(30, 150)), observaciones: MARCA,
+          tipoEnlace: i % 4 === 0 ? "satelital" : "respaldo", motivo: "migracion",
+          fechaInstalacion: sumarDias(instalado, entero(30, 150)), observaciones: MARCA, ...estadoServicio(t),
         },
       });
       servicios++;
     }
+    if (t.estado === "CE") continue; // cerrada: sin casos recientes
     // Casos cerrados en los últimos tres meses (de 1 a 4 por tienda) y uno abierto cada tres tiendas
     for (let k = 0, total = entero(1, 4); k < total; k++) {
     const apertura = new Date(hoy.getTime() - entero(3, 90) * 86400000 - entero(0, 600) * 60000);
