@@ -80,3 +80,13 @@ export const RECEPCION = {
   danado: "Dañado",
   faltante: "Faltante",
 };
+// Tipo de equipo en minúscula con mayúscula inicial ("COMPUTADOR PORTATIL" -> "Computador portatil").
+// Las siglas siguen en mayúscula: "CPU POS" -> "CPU POS".
+const SIGLAS = new Set(["AP", "CPU", "NCR", "PC", "PDA", "POE", "POS", "SSD", "TV"]);
+export function tipoEquipo(nombre) {
+  return String(nombre ?? "").toLowerCase().split(" ")
+    .map((p, i) => (SIGLAS.has(p.toUpperCase()) ? p.toUpperCase() : i === 0 ? p.charAt(0).toUpperCase() + p.slice(1) : p))
+    .join(" ");
+}
+// Modelo siempre en mayúscula
+export const modeloEquipo = (m) => String(m?.descripcion || m?.modelo || "").toUpperCase();

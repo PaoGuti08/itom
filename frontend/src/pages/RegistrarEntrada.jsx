@@ -142,7 +142,7 @@ export default function RegistrarEntrada() {
             <div className="fila">
               <label>
                 Ticket
-                <input value={datos.ticket} onChange={cambiar("ticket")} placeholder="REQ-..." />
+                <input value={datos.ticket} onChange={cambiar("ticket")} placeholder="REQ-..." required />
               </label>
               <label>
                 Observaciones

@@ -70,10 +70,20 @@ async function main() {
     });
   }
 
+  // Regionales que en la operación se crearon solo con la abreviatura (subdivisiones de SAB y CST).
+  // Solo se crean si no existen, con el primer código libre desde 6140, para no tocar las que ya tengan código.
+  const subregionales = [["CER", "Cereté"], ["URA", "Urabá"], ["IBA", "Ibagué"], ["SIB", "Sibaté"]];
+  for (const [abreviacion, nombre] of subregionales) {
+    if (await prisma.regional.findUnique({ where: { abreviacion } })) continue;
+    let n = 6140;
+    while (await prisma.regional.findUnique({ where: { codigo: String(n) } })) n += 10;
+    await prisma.regional.create({ data: { abreviacion, codigo: String(n), nombre } });
+  }
+
     // Zonas de subgerencia
   const zonas = {
-    "Zona 1": ["ATN", "ATO", "ATS", "SAB", "EJE", "VAL"],
-    "Zona 2": ["BOS", "BON", "CNB", "CST", "SAN", "CAT", "VDU"],
+    "Zona 1": ["ATN", "ATO", "ATS", "SAB", "CER", "URA", "EJE", "VAL"],
+    "Zona 2": ["BOS", "BON", "CNB", "CST", "IBA", "SIB", "SAN", "CAT", "VDU"],
   };
   for (const [nombre, abreviaciones] of Object.entries(zonas)) {
     const zona = await prisma.zona.upsert({ where: { nombre }, update: {}, create: { nombre } });
@@ -111,7 +121,11 @@ async function main() {
     });
   }
 
-    console.log(`Seed listo: ${regionales.length} regionales, ${centros.length} centros, ${tiposEquipo.length} tipos de equipo y ${regionales.length} CEDI`);
+  // Operadores de conectividad (ficticios en el entorno académico, RNF05)
+  for (const nombre of ["Operador A", "Operador B", "Operador C", "Operador D", "Operador E"]) {
+    await prisma.operador.upsert({ where: { nombre }, update: {}, create: { nombre } });
+  }
+  console.log(`Seed listo: ${regionales.length + subregionales.length} regionales, ${centros.length} centros, ${tiposEquipo.length} tipos de equipo y ${regionales.length} CEDI`);
 }
 
 main()

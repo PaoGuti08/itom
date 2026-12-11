@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../api.js";
 import Encabezado from "../components/Encabezado.jsx";
+import { ENLACES, ESTADOS_SERVICIO, ESTADOS_CASO, duracion } from "./Conectividad.jsx";
 
 const ESTADOS = { AC: "Activa", CT: "Cerrada temporalmente", CE: "Cerrada" };
 const ESTADO_ACTIVO = { bodega: "En bodega", asignado: "Asignado", en_reparacion: "En reparación", retirado: "Retirado" };
@@ -76,12 +77,7 @@ export default function FichaTienda() {
             </section>
 
             <div className="ficha-dos">
-              <section className="tarjeta ficha-bloque">
-                <div className="ficha-cabeza">
-                  <h2>Canales de internet</h2>
-                </div>
-                <p className="nota suave">Los canales, su operador y sus casos se verán aquí cuando se construya Conectividad.</p>
-              </section>
+              <Canales codigo={t.codigo} />
 
               <section className="tarjeta ficha-bloque">
                 <div className="ficha-cabeza">
@@ -143,5 +139,43 @@ export default function FichaTienda() {
         )}
       </main>
     </>
+  );
+}
+// Canales de internet de la tienda (RF13) y sus casos abiertos (RF14). Quien no consulta Conectividad no ve este bloque con datos.
+function Canales({ codigo }) {
+  const [datos, setDatos] = useState(null);
+  useEffect(() => {
+    const q = `tienda=${encodeURIComponent(codigo)}`;
+    Promise.all([api(`/conectividad/servicios?${q}`), api(`/conectividad/casos?abiertos=si&${q}`)])
+      .then(([servicios, casos]) => setDatos({ servicios, casos }))
+      .catch(() => setDatos({ servicios: [], casos: [], sinPermiso: true }));
+  }, [codigo]);
+
+  return (
+    <section className="tarjeta ficha-bloque">
+      <div className="ficha-cabeza">
+        <h2>Canales de internet</h2>
+        {datos && !datos.sinPermiso && <Link to={`/conectividad?vista=casos`} className="suave">{datos.casos.length} {datos.casos.length === 1 ? "caso abierto" : "casos abiertos"}</Link>}
+      </div>
+      {!datos ? <p className="nota suave">Cargando…</p> : datos.sinPermiso ? (
+        <p className="nota suave">Su rol no consulta Conectividad.</p>
+      ) : datos.servicios.length === 0 ? (
+        <p className="nota suave">La tienda no tiene servicios de conectividad registrados.</p>
+      ) : (
+        <table className="tabla compacta">
+          <thead><tr><th>Operador</th><th>Código</th><th>Enlace</th><th>Estado</th></tr></thead>
+          <tbody>
+            {datos.servicios.map((s) => (
+              <tr key={s.id}><td>{s.operador}</td><td className="mono">{s.idOperador}</td><td>{ENLACES[s.tipoEnlace]}</td><td>{ESTADOS_SERVICIO[s.estado]}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {datos?.casos.map((c) => (
+        <p key={c.id} className="nota">
+          <span className="texto-alerta">{c.ticket}</span> · {c.tipoFalla ?? "Falla"} · {ESTADOS_CASO[c.estado]} · {duracion(c.minutos)} sin servicio
+        </p>
+      ))}
+    </section>
   );
 }

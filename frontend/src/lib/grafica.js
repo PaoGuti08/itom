@@ -18,8 +18,8 @@ const COLOR = {
   guia: "#eef1f5",
   eje: "#d1d5db",
   mes: "#d5dbe6",          // promedio de un mes anterior: gris azulado
-  barra: "#b9c8ea",        // días del mes: azul suave
-  barraHoy: "#3b5bdb",     // el día del informe
+  barra: "#c3cee2",        // días del mes: azul grisáceo suave
+  barraHoy: "#112b60",     // el día del informe: el azul de ITOM
   promedio: "#e07a5f",     // coral, se distingue de las barras
 };
 const FUENTE = "Segoe UI, Arial, sans-serif";
@@ -38,7 +38,7 @@ function barra(g, x, y, ancho, alto, radio) {
   g.fill();
 }
 
-export function dibujarGrafica(canvas, { barras, promedio }) {
+export function dibujarGrafica(canvas, { barras, promedio }, titulo = "POS defectuosas cada mañana") {
   const W = anchoGrafica(barras.length), H = 260;
   const E = 2; // se dibuja al doble para que se vea nítida
   canvas.width = W * E;
@@ -65,7 +65,7 @@ export function dibujarGrafica(canvas, { barras, promedio }) {
   g.fillStyle = COLOR.titulo;
   g.font = `600 15px ${FUENTE}`;
   g.textAlign = "left";
-  g.fillText("POS defectuosas cada mañana", izq - 24, 24);
+  g.fillText(titulo, izq - 24, 24);
   g.fillStyle = COLOR.texto;
   g.font = `12px ${FUENTE}`;
   g.fillText(`Promedio: ${promedio}`, izq + 4, 43);

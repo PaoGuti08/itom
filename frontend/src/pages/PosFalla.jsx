@@ -97,7 +97,7 @@ export default function PosFalla() {
         <div className="titulo-con-accion">
           <h1>POS en falla</h1>
           <div className="grupo-botones">
-            {usuario.rol === "gestor" && <Link to="/pos/enviar" className="boton secundario">Enviar informe</Link>}
+            {usuario.rol === "gestor" && <Link to="/pos/enviar" className="boton secundario">Informe diario</Link>}
             {usuario.rol === "gestor" && <Link to="/pos/cargar" className="boton">Cargar corte</Link>}
           </div>
         </div>

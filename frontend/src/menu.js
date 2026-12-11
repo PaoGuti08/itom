@@ -1,8 +1,15 @@
 // Módulos de ITOM y sus opciones, según el rol.
 // Lo usan el menú de arriba (Encabezado) y las tarjetas del inicio.
 // Una opción sin "a" (dirección) es de un módulo que aún no está construido.
-export function modulosPara(usuario) {
-  if (usuario.rol === "invitado") return [];
+export function modulosPara(usuario, opciones = false) {
+  // El invitado solo consulta los indicadores del Portal de Informes
+  if (usuario.rol === "invitado") {
+    return [{
+      titulo: "Portal de Informes",
+      texto: "Indicadores de Operaciones de TI, calculados por ITOM.",
+      opciones: [{ texto: "Informes por período", a: "/informes" }, { texto: "Tablero de indicadores", a: "/informes/indicadores" }],
+    }];
+  }
 
   const rol = usuario.rol;
   const veInforme = ["gestor", "subgerencia"].includes(rol);
@@ -13,32 +20,56 @@ export function modulosPara(usuario) {
 
   const activos = {
     titulo: "Activos",
-    texto: "Consulta equipos por serial, IMEI o responsable, y sigue los despachos.",
+    texto: "Consulta los equipos ya comprados por serial, IMEI o responsable, y las POS en falla.",
     opciones: [
+      // Los celulares (y todo equipo) aparecen aquí cuando ya se compraron y entraron al inventario
       { texto: "Consultar activos", a: "/activos" },
-      { texto: "Despachos", a: "/despachos" },
-      ...(veCelulares ? [{ texto: "Solicitudes de celulares", a: "/celulares" }] : []),
-      ...(rol === "gestor" || usuario.esAdmin ? [{ texto: "Revisión de celulares", a: "/celulares/revision" }] : []),
-      ...(rol === "colaboracion_ti" ? [{ texto: "Lotes de celulares", a: "/celulares/lotes" }] : []),
-      { texto: "Solicitudes de compra" },
-      { texto: "Renovación" },
+      // Las POS son activos: desde POS Defective y Offline se abren las recuperadas y el informe diario
+      ...(rol !== "colaboracion_ti" ? [{ texto: "POS Defective y Offline", a: "/pos" }] : []),
     ],
   };
-  const conectividad = { titulo: "Conectividad", texto: "Servicios de conectividad por sede y sus casos con el operador.", opciones: [] };
-  const pos = {
-    titulo: "POS",
-    texto: "Corte de monitoreo, novedades de POS por coordinador e informe diario.",
+  // Compras: solicitudes de compra (otros activos) y de celulares, renovación por obsolescencia y despachos.
+  // La revisión regional y las aprobadas se abren desde adentro de cada página (pestañas), no desde el panel.
+  // Colaboración TI solo ve aquí sus lotes de celulares y los despachos.
+  const compras = {
+    titulo: "Compras",
+    texto: "Solicitudes de equipos y de celulares con su revisión, renovación por obsolescencia y despachos a las regionales.",
     opciones: [
-      { texto: "Defective y Offline", a: "/pos" },
-      { texto: "Recuperados", a: "/pos?vista=recuperados" },
-      ...(rol === "gestor" ? [{ texto: "Enviar informe", a: "/pos/enviar" }] : []),
+      ...(rol !== "colaboracion_ti"
+        ? [
+            { texto: "Solicitudes de compra (otros activos)", a: "/compras" },
+          ]
+        : []),
+      ...(veCelulares ? [{ texto: "Solicitudes de celulares", a: "/celulares" }] : []),
+      ...(rol === "colaboracion_ti" ? [{ texto: "Lotes de celulares", a: "/celulares/lotes" }] : []),
+      // Renovación por obsolescencia: dentro de Compras, pero aparte de las solicitudes de compra
+      // (no es un motivo de ellas): solo ticket e información general, sin revisión ni soportes
+      ...(rol !== "colaboracion_ti" ? [{ texto: "Renovación por obsolescencia", a: "/renovacion" }] : []),
+      { texto: "Despachos", a: "/despachos" },
     ],
   };
-  const backlog = { titulo: "Backlog", texto: "Pendientes del área y su seguimiento.", opciones: [] };
+  const conectividad = {
+    titulo: "Conectividad",
+    texto: "Servicios de conectividad por sede y sus casos con el operador.",
+    opciones: [
+      { texto: "Servicios por tienda", a: "/conectividad" },
+      { texto: "Casos", a: "/conectividad?vista=casos" },
+    ],
+  };
+  const backlog = {
+    titulo: "Backlog",
+    texto: "Casos de la mesa de ayuda por coordinador y asistente.",
+    opciones: veEquipo ? [{ texto: rol === "gestor" ? "Cargar reporte y ver backlog" : "Backlog por coordinador y asistente", a: "/backlog" }] : [],
+  };
   const informes = {
     titulo: "Portal de Informes",
     texto: "Informes calculados por ITOM, listos para exportar a Excel.",
-    opciones: veInforme ? [{ texto: "Informe semanal de POS", a: "/informes/pos-semanal" }] : [],
+    opciones: veInforme
+      ? [
+          { texto: "Informes por período", a: "/informes" },
+          { texto: "Tablero de indicadores", a: "/informes/indicadores" },
+        ]
+      : [],
   };
   const tiendas = {
     titulo: "Tiendas",
@@ -59,15 +90,19 @@ export function modulosPara(usuario) {
     ],
   };
 
-  // Orden del menú y de las tarjetas del inicio. Administración va al final y solo para quien tiene alguna opción.
-  // Colaboración TI (Gestor de Activos y Analista de Colaboración IT) solo trabaja con Activos, Conectividad y Tiendas.
+  // Orden del menú y de las tarjetas del inicio.
+  // Administración no es un módulo: es soporte de la plataforma y va como ícono arriba (administracionPara).
+  // Colaboración TI (Gestor de Activos y Analista de Colaboración IT) trabaja con Activos, Compras (lotes de celulares
+  // y despachos), Tiendas y Conectividad.
   // El Portal de Informes es solo para la gestora y la subgerencia: los regionales no lo ven.
   const modulos = rol === "colaboracion_ti"
-    ? [activos, conectividad, tiendas]
-    : [activos, conectividad, pos, backlog, ...(veInforme || usuario.esAdmin ? [informes] : []), tiendas];
-  if (administracion.opciones.length > 0) modulos.push(administracion);
-  return modulos;
+    ? [activos, compras, tiendas, conectividad]
+    : [activos, compras, tiendas, conectividad, backlog, ...(veInforme || usuario.esAdmin ? [informes] : [])];
+  return opciones ? administracion : modulos;
 }
+
+// Opciones de Administración (ícono de arriba); vacío si la persona no administra nada
+export const administracionPara = (usuario) => (usuario.rol === "invitado" ? [] : modulosPara(usuario, true).opciones);
 
 // Un módulo está "listo" si tiene al menos una opción con dirección
 export const listo = (m) => m.opciones.some((o) => o.a);

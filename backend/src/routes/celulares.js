@@ -1,3 +1,4 @@
+import { revisionDe, nombreRevision } from "../lib/festivos.js";
 import { Router } from "express";
 import { prisma } from "../lib/prisma.js";
 import { requiereSesion } from "../lib/auth.js";
@@ -23,7 +24,7 @@ const INCLUIR = {
   regional: { select: { id: true, abreviacion: true, codigo: true, nombre: true } },
   creadoPor: { select: { id: true, nombre: true } },
   revisadaPor: { select: { nombre: true } },
-  lote: { select: { id: true, nombre: true } },
+  lote: { select: { id: true, nombre: true, creadoEn: true } },
   cargoEmpresa: { select: { id: true, nombre: true, area: true, gama: true } },
   despachoItem: {
     select: { id: true, despachoId: true, serial: true, imei: true, finGarantia: true, estado: true, modelo: { select: { modelo: true } } },
@@ -36,7 +37,7 @@ function presentar(s, u) {
     ...s,
     cedula: veCedula(u, s) ? s.cedula : enmascarar(s.cedula),
     esMia: s.creadoPorId === u.sub, // solo quien la creó la edita y la envía
-    tipoTexto: s.tipo ? TIPOS[s.tipo] : null,
+    tipoTexto: s.tipo ? (s.deuda ? "Deuda" : TIPOS[s.tipo]) : null, // es ingreso o es deuda
     activacionTexto: s.tipoActivacion ? ACTIVACIONES[s.tipoActivacion] : null,
     soportesLista: s.tipo ? soportesDe(s.tipo, s.garantiaVigente) : [],
     verificacionesLista: s.tipo ? verificacionesDe(s.tipo) : [],
@@ -260,6 +261,25 @@ router.get("/", async (req, res) => {
   res.json(lista.map((s) => presentar(s, u)));
 });
 
+// ---------- Aprobadas, por revisión semanal ----------
+// Se agrupan por el día de la revisión en que entraron: el lunes, o el martes si ese lunes es festivo
+// (no por mes, como las compras).
+router.get("/aprobadas", async (req, res) => {
+  const u = req.usuario;
+  let where = { estado: { in: ["aprobada", "en_lote", "despachada"] } };
+  if (REGIONALES.includes(u.rol)) where = { ...where, ...(await filtroRegional(u.sub)) };
+  else if (!esGestor(u) && !esColaboracion(u)) return res.status(403).json({ error: "No tiene permiso para ver solicitudes de celulares" });
+  const lista = await prisma.solicitudCelular.findMany({ where, include: INCLUIR, orderBy: [{ fechaEnvio: "desc" }] });
+  const grupos = new Map();
+  for (const s of lista) {
+    const dia = revisionDe(s.fechaEnvio ?? s.revisadaEn ?? s.creadaEn);
+    const clave = dia.toISOString().slice(0, 10);
+    if (!grupos.has(clave)) grupos.set(clave, { fecha: clave, nombre: nombreRevision(dia), festivo: dia.getUTCDay() === 2, solicitudes: [] });
+    grupos.get(clave).solicitudes.push(presentar(s, u));
+  }
+  res.json([...grupos.values()].sort((a, b) => b.fecha.localeCompare(a.fecha)));
+});
+
 // Solicitudes anteriores del mismo usuario (para la alerta del formulario).
 // Si es el celular de un área, solo cuenta lo pedido para esa misma área.
 router.get("/historial", async (req, res) => {
@@ -278,7 +298,7 @@ router.get("/historial", async (req, res) => {
     orderBy: { fechaEnvio: "desc" },
     take: 5,
   });
-  res.json(previas.map((s) => ({ id: s.id, tipoTexto: TIPOS[s.tipo], estado: s.estado, fechaEnvio: s.fechaEnvio, regional: s.regional?.abreviacion, lote: s.lote?.nombre ?? null })));
+  res.json(previas.map((s) => ({ id: s.id, tipoTexto: s.deuda ? "Deuda" : TIPOS[s.tipo], estado: s.estado, fechaEnvio: s.fechaEnvio, regional: s.regional?.abreviacion, lote: s.lote?.nombre ?? null })));
 });
 
 // ---------- Revisión de la gestora (lunes) ----------

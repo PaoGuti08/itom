@@ -40,6 +40,12 @@ const SOLICITUDES = [
   { quien: "analista1.atn", regional: "ATN", tipo: "ingreso", cargo: "Auxiliar de bodega", hoy: true },
 ];
 
+// Además, solicitudes de más regionales (abundantes, para la revisión): copian los casos de arriba
+// con el analista 1 de cada regional del equipo de prueba.
+const MAS_REGIONALES = ["ATO", "ATS", "BOS", "BON", "CNB", "SAN", "CAT", "VDU", "CER", "URA", "IBA", "SIB"];
+const BASE = SOLICITUDES.filter((s) => !s.nuevo && !s.hoy);
+const EXTRA = MAS_REGIONALES.flatMap((r, i) => [0, 1].map((k) => ({ ...BASE[(i * 2 + k) % BASE.length], quien: `analista1.${r.toLowerCase()}`, regional: r, extra: true })));
+
 async function borrarAnteriores() {
   const viejas = await prisma.solicitudCelular.findMany({
     where: { ticket: { startsWith: "PRB-" } },
@@ -64,6 +70,10 @@ async function borrarAnteriores() {
 }
 
 async function main() {
+  // Las de más regionales solo si existen esas regionales y su analista
+  const existentes = new Set((await prisma.usuario.findMany({ where: { correo: { in: EXTRA.map((s) => `${s.quien}@${DOMINIO}`) } }, select: { correo: true } })).map((u) => u.correo.split("@")[0]));
+  const conRegional = new Set((await prisma.regional.findMany({ where: { abreviacion: { in: MAS_REGIONALES } }, select: { abreviacion: true } })).map((r) => r.abreviacion));
+  SOLICITUDES.push(...EXTRA.filter((s) => existentes.has(s.quien) && conRegional.has(s.regional)));
   const usuarios = await prisma.usuario.findMany({
     where: { correo: { in: [...new Set(SOLICITUDES.map((s) => `${s.quien}@${DOMINIO}`))] } },
     select: { id: true, correo: true },
@@ -75,11 +85,11 @@ async function main() {
     process.exit(1);
   }
   const regionales = await prisma.regional.findMany({
-    where: { abreviacion: { in: ["VAL", "EJE", "ATN"] } },
+    where: { abreviacion: { in: [...new Set(SOLICITUDES.map((s) => s.regional))] } },
     select: { id: true, abreviacion: true, sedes: { where: { tipo: "cedi" }, select: { id: true } } },
   });
   const regional = new Map(regionales.map((r) => [r.abreviacion, r]));
-  if (regional.size < 3) {
+  if (["VAL", "EJE", "ATN"].some((r) => !regional.has(r))) {
     console.error("Faltan regionales (VAL, EJE o ATN) en ITOM. No se cambió nada.");
     process.exit(1);
   }
@@ -134,7 +144,7 @@ async function main() {
   }
 
   console.log(`\nListo: ${creadas.length} solicitudes de prueba enviadas.`);
-  console.log("  7 del viernes pasado (entran al lote de hoy) y 1 de hoy (sale en Próximo lunes).\n");
+  console.log(`  ${creadas.length - 1} del viernes pasado (entran al lote de hoy) y 1 de hoy (sale en Próximo lunes).\n`);
   console.log("Para probar:");
   console.log("  1. Con tu usuario: Administración → Cargos y gamas → crea \"Analista de prevención de pérdidas\" (está en Por crear).");
   console.log("     Luego Revisión de celulares → marca los checks, aprueba y arma el lote.");

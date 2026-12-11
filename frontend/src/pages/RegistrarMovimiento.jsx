@@ -115,7 +115,7 @@ export default function RegistrarMovimiento() {
             <div className="fila">
               <label>
                 Ticket
-                <input value={ticket} onChange={(e) => setTicket(e.target.value)} placeholder="REQ-..." />
+                <input value={ticket} onChange={(e) => setTicket(e.target.value)} placeholder="REQ-..." required />
               </label>
               <label>
                 Observaciones

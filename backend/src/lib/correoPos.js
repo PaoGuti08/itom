@@ -19,7 +19,7 @@ async function posEnFalla(corteId) {
     select: {
       novedad: {
         select: {
-          pos: true, estadoMonitoreo: true, formato: true, host: true, numero: true,
+          id: true, pos: true, estadoMonitoreo: true, formato: true, host: true, numero: true,
           causa: true, observaciones: true, ticket: true, responsable: true,
           primerCorte: { select: { fechaHora: true } },
           tienda: {
@@ -35,22 +35,25 @@ async function posEnFalla(corteId) {
   return detalles.map((d) => d.novedad);
 }
 
-// Primer corte de cada día, desde el inicio hasta la fecha indicada (incluida)
-async function cortesDeLaManana(hasta) {
+// Primer corte de cada día (mañana) o último de los días con más de un corte (tarde),
+// desde el inicio hasta la fecha indicada (incluida)
+async function cortesDelDia(hasta, cual) {
   const cortes = await prisma.cortePos.findMany({
     where: { fechaHora: { lte: hasta } },
     orderBy: { fechaHora: "asc" },
     select: { id: true, fechaHora: true },
   });
-  const primeros = new Map();
-  for (const c of cortes) if (!primeros.has(clave(c.fechaHora))) primeros.set(clave(c.fechaHora), c);
-  return [...primeros.values()];
+  const porDia = new Map();
+  for (const c of cortes) porDia.set(clave(c.fechaHora), [...(porDia.get(clave(c.fechaHora)) ?? []), c]);
+  return [...porDia.values()]
+    .filter((lista) => cual === "manana" || lista.length > 1)
+    .map((lista) => (cual === "manana" ? lista[0] : lista.at(-1)));
 }
 
-// Gráfica "POS defectuosas cada mañana": promedio de cada mes anterior (hasta 12)
+// Gráfica "POS defectuosas cada mañana" (o cada tarde): promedio de cada mes anterior (hasta 12)
 // y cada día del mes del corte
-async function serieMananas(corte) {
-  const mananas = await cortesDeLaManana(corte.fechaHora);
+async function serieMananas(corte, cual = "manana") {
+  const mananas = await cortesDelDia(corte.fechaHora, cual);
   const conteos = await prisma.detalleCorte.groupBy({
     by: ["corteId"],
     where: { corteId: { in: mananas.map((c) => c.id) }, clasificacion: { not: "recuperado" } },
@@ -118,32 +121,44 @@ export async function datosCorreo(corteId) {
   };
   const inoperativos = contarPorRegional(enFalla);
   const inoperativosManana = contarPorRegional(enFallaManana);
+  // Tarde frente a mañana: cuáles se solucionaron, cuáles siguen y cuáles son nuevas
+  const idsManana = new Set(enFallaManana.map((n) => n.id));
+  const idsTarde = new Set(enFalla.map((n) => n.id));
+  const solucionadas = contarPorRegional(enFallaManana.filter((n) => !idsTarde.has(n.id)));
+  const yaEnManana = contarPorRegional(enFalla.filter((n) => idsManana.has(n.id)));
+  const nuevas = contarPorRegional(enFalla.filter((n) => !idsManana.has(n.id)));
 
   // Indicador por regional
   const porRegional = regionales
     .map((r) => {
       const puestos = puestosPorRegional.get(r.id) ?? 0;
       const inop = inoperativos.get(r.id) ?? 0;
-      return { regional: r.nombre ?? r.abreviacion, coordinador: coordinadorDe(r.id), puestos, inoperativos: inop, porcentaje: porcentaje(inop, puestos), manana: inoperativosManana.get(r.id) ?? 0 };
+      return {
+        regional: r.nombre ?? r.abreviacion, coordinador: coordinadorDe(r.id), puestos, inoperativos: inop, porcentaje: porcentaje(inop, puestos),
+        manana: inoperativosManana.get(r.id) ?? 0, solucionadas: solucionadas.get(r.id) ?? 0, yaEnManana: yaEnManana.get(r.id) ?? 0, nuevas: nuevas.get(r.id) ?? 0,
+      };
     }); // todas las regionales, también las que están en 0: así saben que todo está bien
 
   // Indicador por coordinador: suma de sus regionales
   const grupos = new Map();
   for (const r of porRegional) {
-    const g = grupos.get(r.coordinador) ?? { coordinador: r.coordinador, puestos: 0, inoperativos: 0, manana: 0 };
-    g.puestos += r.puestos;
-    g.inoperativos += r.inoperativos;
-    g.manana += r.manana;
+    const g = grupos.get(r.coordinador) ?? { coordinador: r.coordinador, puestos: 0, inoperativos: 0, manana: 0, solucionadas: 0, yaEnManana: 0, nuevas: 0 };
+    for (const k of ["puestos", "inoperativos", "manana", "solucionadas", "yaEnManana", "nuevas"]) g[k] += r[k];
     grupos.set(r.coordinador, g);
   }
   const ordenar = (a, b) => (b.porcentaje ?? -1) - (a.porcentaje ?? -1) || b.inoperativos - a.inoperativos;
   const porCoordinador = [...grupos.values()]
-    .map((g) => ({ ...g, porcentaje: porcentaje(g.inoperativos, g.puestos), diferencia: g.manana - g.inoperativos }))
+    .map((g) => ({ ...g, porcentaje: porcentaje(g.inoperativos, g.puestos), diferencia: g.manana - g.inoperativos, tasaSolucion: g.manana ? Math.round((g.solucionadas / g.manana) * 1000) / 10 : null }))
     .sort(ordenar);
   porRegional.sort(ordenar);
 
   const puestosTotal = porRegional.reduce((s, r) => s + r.puestos, 0);
-  const total = { puestos: puestosTotal, inoperativos: enFalla.length, porcentaje: porcentaje(enFalla.length, puestosTotal), manana: enFallaManana.length, diferencia: enFallaManana.length - enFalla.length };
+  const sol = enFallaManana.filter((n) => !idsTarde.has(n.id)).length;
+  const total = {
+    puestos: puestosTotal, inoperativos: enFalla.length, porcentaje: porcentaje(enFalla.length, puestosTotal), manana: enFallaManana.length,
+    diferencia: enFallaManana.length - enFalla.length, solucionadas: sol, yaEnManana: enFalla.filter((n) => idsManana.has(n.id)).length,
+    nuevas: enFalla.filter((n) => !idsManana.has(n.id)).length, tasaSolucion: enFallaManana.length ? Math.round((sol / enFallaManana.length) * 1000) / 10 : null,
+  };
 
   // Detalle: los días de indisponibilidad se cuentan por fecha, del día en que apareció al día del corte
   const diaCorte = inicioDelDia(corte.fechaHora);
@@ -177,6 +192,8 @@ export async function datosCorreo(corteId) {
     detalle,
     tiendasSinPuestos,
     grafica: esManana ? await serieMananas(corte) : null,
+    graficaManana: await serieMananas(corte, "manana"),
+    graficaTarde: await serieMananas(corte, "tarde"),
   };
 }
 

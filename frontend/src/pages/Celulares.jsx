@@ -49,6 +49,7 @@ export default function Celulares() {
             <Ayuda texto="Cada lunes se piden a Colaboración TI los celulares de las solicitudes enviadas y revisadas. Las denegadas vuelven aquí con el motivo para corregirlas." />
           </h1>
           <div className="acciones-titulo">
+            <Link to="/celulares/aprobadas" className="boton secundario">Aprobadas</Link>
             {esGestora && <Link to="/celulares/revision" className="boton secundario">Revisar</Link>}
             {puedeSolicitar && <Link to="/celulares/nueva" className="boton">Nueva solicitud</Link>}
           </div>
@@ -96,7 +97,7 @@ export default function Celulares() {
                       {s.usuarioCorreo ?? <span className="vacio-celda">Sin usuario</span>}
                       {s.esCelularArea && <span className="suave bloque">Celular del área {s.areaNombre}</span>}
                     </td>
-                    <td>{s.tipoTexto ?? <span className="vacio-celda">—</span>}{s.deuda && <span className="suave bloque">Deuda</span>}</td>
+                    <td>{s.tipoTexto ?? <span className="vacio-celda">—</span>}</td>
                     <td>{s.regional?.abreviacion ?? "—"}</td>
                     <td className="mono">{s.ticket ?? "—"}</td>
                     <td>

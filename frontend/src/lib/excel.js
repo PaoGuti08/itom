@@ -18,8 +18,9 @@ function normalizar(valor) {
 }
 
 // Convierte una celda a texto. Las fechas de Excel llegan como Date.
-function celda(valor) {
-  if (valor instanceof Date) return valor.toISOString().slice(0, 10);
+// Con conHora se conserva la hora (AAAA-MM-DDTHH:MM:SS), como en el reporte de la mesa de ayuda.
+function celda(valor, conHora = false) {
+  if (valor instanceof Date) return valor.toISOString().slice(0, conHora ? 19 : 10);
   return valor == null ? "" : String(valor).trim();
 }
 
@@ -68,14 +69,14 @@ function filasCsv(texto) {
 // columnas dice qué encabezados buscar y cómo se llaman para el backend
 // (si no se indica, usa las de la plantilla de despachos).
 // Solo se devuelven esas columnas: las demás no salen del computador.
-// Lanza un error si falta alguna de esas columnas.
-export async function leerExcel(archivo, columnas = COLUMNAS) {
+// Lanza un error si falta alguna de esas columnas, salvo las que vengan en opcionales.
+export async function leerExcel(archivo, columnas = COLUMNAS, { opcionales = [], conHora = false } = {}) {
   const esCsv = /\.csv$/i.test(archivo.name);
   const hoja = esCsv ? filasCsv(await textoDe(archivo)) : await readSheet(archivo);
   if (hoja.length < 2) throw new Error("El archivo no tiene filas debajo de los encabezados");
 
   const encabezados = hoja[0].map(normalizar);
-  const faltan = Object.keys(columnas).filter((c) => !encabezados.includes(c));
+  const faltan = Object.keys(columnas).filter((c) => !encabezados.includes(c) && !opcionales.includes(c));
   if (faltan.length) throw new Error(`Faltan las columnas: ${faltan.join(", ")}`);
 
   const filas = [];
@@ -83,7 +84,7 @@ export async function leerExcel(archivo, columnas = COLUMNAS) {
     if (fila.every((v) => v == null || String(v).trim() === "")) return; // fila vacía
     const datos = { fila: i + 2 };
     encabezados.forEach((nombre, col) => {
-      if (columnas[nombre]) datos[columnas[nombre]] = celda(fila[col]);
+      if (columnas[nombre]) datos[columnas[nombre]] = celda(fila[col], conHora);
     });
     filas.push(datos);
   });

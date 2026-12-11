@@ -27,6 +27,15 @@ import SolicitudCelular from "./pages/SolicitudCelular.jsx";
 import RevisionCelulares from "./pages/RevisionCelulares.jsx";
 import LotesCelulares from "./pages/LotesCelulares.jsx";
 import LoteCelulares from "./pages/LoteCelulares.jsx";
+import Renovacion from "./pages/Renovacion.jsx";
+import Conectividad from "./pages/Conectividad.jsx";
+import SolicitudCompra from "./pages/SolicitudCompra.jsx";
+import AprobadasCelulares from "./pages/AprobadasCelulares.jsx";
+import Compras from "./pages/Compras.jsx";
+import Informes from "./pages/Informes.jsx";
+import Backlog from "./pages/Backlog.jsx";
+import PortalAyuda from "./pages/PortalAyuda.jsx";
+import Indicadores from "./pages/Indicadores.jsx";
 
 // Solo deja ver la pantalla si hay sesión.
 // Con contraseña temporal, solo deja ver la pantalla de cambio.
@@ -64,6 +73,7 @@ export default function App() {
       {/* Solicitudes de celulares */}
       <Route path="/celulares" element={<Protegida><Celulares /></Protegida>} />
       <Route path="/celulares/revision" element={<Protegida><RevisionCelulares /></Protegida>} />
+      <Route path="/celulares/aprobadas" element={<Protegida><AprobadasCelulares /></Protegida>} />
       <Route path="/celulares/lotes" element={<Protegida><LotesCelulares /></Protegida>} />
       <Route path="/celulares/lotes/:id" element={<Protegida><LoteCelulares /></Protegida>} />
       <Route path="/celulares/nueva" element={<Protegida><SolicitudCelular /></Protegida>} />
@@ -73,10 +83,22 @@ export default function App() {
       <Route path="/pos" element={<Protegida><PosFalla /></Protegida>} />
       <Route path="/pos/cargar" element={<Protegida><CargarCorte /></Protegida>} />
       <Route path="/pos/enviar" element={<Protegida><EnviarInforme /></Protegida>} />
+      <Route path="/pos/informe-diario" element={<Protegida><EnviarInforme /></Protegida>} />
       <Route path="/pos/bct" element={<Navigate to="/tiendas" replace />} />
 
       {/* Portal de Informes */}
       <Route path="/informes/pos-semanal" element={<Protegida><InformeSemanal /></Protegida>} />
+      <Route path="/informes" element={<Protegida><Informes /></Protegida>} />
+      <Route path="/backlog" element={<Protegida><Backlog /></Protegida>} />
+      <Route path="/ayuda" element={<Protegida><PortalAyuda /></Protegida>} />
+      <Route path="/informes/indicadores" element={<Protegida><Indicadores /></Protegida>} />
+      <Route path="/renovacion" element={<Protegida><Renovacion /></Protegida>} />
+      <Route path="/compras" element={<Protegida><Compras /></Protegida>} />
+      <Route path="/compras/revision" element={<Protegida><Compras vista="revision" /></Protegida>} />
+      <Route path="/compras/aprobadas" element={<Protegida><Compras vista="aprobadas" /></Protegida>} />
+      <Route path="/compras/nueva" element={<Protegida><SolicitudCompra /></Protegida>} />
+      <Route path="/compras/:id" element={<Protegida><SolicitudCompra /></Protegida>} />
+      <Route path="/conectividad" element={<Protegida><Conectividad /></Protegida>} />
 
       {/* Administración */}
       <Route path="/administracion" element={<Protegida><Administracion /></Protegida>} />

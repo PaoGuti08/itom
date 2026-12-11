@@ -3,3 +3,6 @@ node_modules
 .env
 
 /generated/prisma
+
+# Resultados de las pruebas (se generan con npm test)
+tests/resultados/

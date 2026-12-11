@@ -43,6 +43,7 @@ model Regional {
   movimientosDestino Movimiento[]       @relation("movRegionalDestino")
   despachos          Despacho[]
   solicitudesCelular SolicitudCelular[]
+  solicitudes        Solicitud[]
 
   @@map("regional")
 }
@@ -88,6 +89,9 @@ model Tienda {
   novedadesPos       NovedadPos[]
   cambios            CambioTienda[]
   porConfirmar       UbicacionPorConfirmar[]
+  servicios          ServicioConectividad[]
+  casos              Caso[]
+  solicitudes        Solicitud[]
 
   @@map("tienda")
 }
@@ -148,6 +152,10 @@ model Usuario {
   solicitudesCelular   SolicitudCelular[]      @relation("solicitudCelularCreador")
   celularesRevisados   SolicitudCelular[]      @relation("solicitudCelularRevisor")
   lotesCelulares       LoteCelulares[]
+  solicitudesCreadas   Solicitud[]             @relation("solicitudCreador")
+  solicitudesRevisadas Solicitud[]             @relation("solicitudRevisor")
+  casosCreados         Caso[]                  @relation("casoCreador")
+  cortesBacklog        CorteBacklog[]          @relation("corteBacklogUsuario")
 
   @@map("usuario")
 }
@@ -180,9 +188,10 @@ enum TipoMovimiento {
 }
 
 model TipoEquipo {
-  id      Int            @id @default(autoincrement())
-  nombre  String         @unique @db.VarChar(40)
-  modelos ModeloEquipo[]
+  id          Int            @id @default(autoincrement())
+  nombre      String         @unique @db.VarChar(40)
+  modelos     ModeloEquipo[]
+  solicitudes Solicitud[]
 
   @@map("tipo_equipo")
 }
@@ -220,36 +229,38 @@ model Sede {
 }
 
 model Activo {
-  id                  Int            @id @default(autoincrement())
-  serial              String         @unique @db.VarChar(40)
-  imei                String?        @unique @db.VarChar(15)
-  activoFijo          String?        @unique @map("activo_fijo") @db.VarChar(20)
-  modeloId            Int            @map("modelo_id")
-  estado              EstadoActivo   @default(bodega)
-  tipoUbicacion       TipoUbicacion? @map("tipo_ubicacion")
-  tiendaId            Int?           @map("tienda_id")
-  sedeId              Int?           @map("sede_id")
-  responsable         String?        @db.VarChar(120)
-  cargoResponsable    String?        @map("cargo_responsable") @db.VarChar(80)
-  centroCosto         String?        @map("centro_costo") @db.VarChar(10)
-  fechaCompra         DateTime?      @map("fecha_compra") @db.Date
-  inicioGarantia      DateTime?      @map("inicio_garantia") @db.Date
-  finGarantia         DateTime?      @map("fin_garantia") @db.Date
-  finLeasing          DateTime?      @map("fin_leasing") @db.Date
-  fechaCapitalizacion DateTime?      @map("fecha_capitalizacion") @db.Date
-  ultimoLoginUsuario  String?        @map("ultimo_login_usuario") @db.VarChar(120)
-  ultimoLoginFecha    DateTime?      @map("ultimo_login_fecha")
-  observaciones       String?        @db.VarChar(500)
-  creadoEn            DateTime       @default(now()) @map("creado_en")
-  actualizadoEn       DateTime       @updatedAt @map("actualizado_en")
-  modelo              ModeloEquipo   @relation(fields: [modeloId], references: [id])
-  tienda              Tienda?        @relation(fields: [tiendaId], references: [id])
-  sede                Sede?          @relation(fields: [sedeId], references: [id])
-  regionalId          Int?           @map("regional_id")
-  regional            Regional?      @relation(fields: [regionalId], references: [id])
-  movimientos         Movimiento[]
-  origen              OrigenCompra?
-  itemDespacho        DespachoItem?
+  id                   Int               @id @default(autoincrement())
+  serial               String            @unique @db.VarChar(40)
+  imei                 String?           @unique @db.VarChar(15)
+  activoFijo           String?           @unique @map("activo_fijo") @db.VarChar(20)
+  modeloId             Int               @map("modelo_id")
+  estado               EstadoActivo      @default(bodega)
+  tipoUbicacion        TipoUbicacion?    @map("tipo_ubicacion")
+  tiendaId             Int?              @map("tienda_id")
+  sedeId               Int?              @map("sede_id")
+  responsable          String?           @db.VarChar(120)
+  cargoResponsable     String?           @map("cargo_responsable") @db.VarChar(80)
+  centroCosto          String?           @map("centro_costo") @db.VarChar(10)
+  fechaCompra          DateTime?         @map("fecha_compra") @db.Date
+  inicioGarantia       DateTime?         @map("inicio_garantia") @db.Date
+  finGarantia          DateTime?         @map("fin_garantia") @db.Date
+  finLeasing           DateTime?         @map("fin_leasing") @db.Date
+  fechaCapitalizacion  DateTime?         @map("fecha_capitalizacion") @db.Date
+  ultimoLoginUsuario   String?           @map("ultimo_login_usuario") @db.VarChar(120)
+  ultimoLoginFecha     DateTime?         @map("ultimo_login_fecha")
+  observaciones        String?           @db.VarChar(500)
+  creadoEn             DateTime          @default(now()) @map("creado_en")
+  actualizadoEn        DateTime          @updatedAt @map("actualizado_en")
+  modelo               ModeloEquipo      @relation(fields: [modeloId], references: [id])
+  tienda               Tienda?           @relation(fields: [tiendaId], references: [id], onDelete: Restrict)
+  sede                 Sede?             @relation(fields: [sedeId], references: [id], onDelete: Restrict)
+  regionalId           Int?              @map("regional_id")
+  regional             Regional?         @relation(fields: [regionalId], references: [id], onDelete: Restrict)
+  movimientos          Movimiento[]
+  origen               OrigenCompra?
+  itemDespacho         DespachoItem?
+  entrega              EntregaSolicitud?
+  solicitudesReemplazo Solicitud[]       @relation("activoActual")
 
   @@index([tiendaId])
   @@index([sedeId])
@@ -273,15 +284,15 @@ model Movimiento {
   observaciones       String?        @db.VarChar(500)
   usuarioId           Int            @map("usuario_id")
   activo              Activo         @relation(fields: [activoId], references: [id])
-  tiendaOrigen        Tienda?        @relation("movTiendaOrigen", fields: [tiendaOrigenId], references: [id])
-  tiendaDestino       Tienda?        @relation("movTiendaDestino", fields: [tiendaDestinoId], references: [id])
-  sedeOrigen          Sede?          @relation("movSedeOrigen", fields: [sedeOrigenId], references: [id])
-  sedeDestino         Sede?          @relation("movSedeDestino", fields: [sedeDestinoId], references: [id])
+  tiendaOrigen        Tienda?        @relation("movTiendaOrigen", fields: [tiendaOrigenId], references: [id], onDelete: Restrict)
+  tiendaDestino       Tienda?        @relation("movTiendaDestino", fields: [tiendaDestinoId], references: [id], onDelete: Restrict)
+  sedeOrigen          Sede?          @relation("movSedeOrigen", fields: [sedeOrigenId], references: [id], onDelete: Restrict)
+  sedeDestino         Sede?          @relation("movSedeDestino", fields: [sedeDestinoId], references: [id], onDelete: Restrict)
   usuario             Usuario        @relation(fields: [usuarioId], references: [id])
   regionalOrigenId    Int?           @map("regional_origen_id")
   regionalDestinoId   Int?           @map("regional_destino_id")
-  regionalOrigen      Regional?      @relation("movRegionalOrigen", fields: [regionalOrigenId], references: [id])
-  regionalDestino     Regional?      @relation("movRegionalDestino", fields: [regionalDestinoId], references: [id])
+  regionalOrigen      Regional?      @relation("movRegionalOrigen", fields: [regionalOrigenId], references: [id], onDelete: Restrict)
+  regionalDestino     Regional?      @relation("movRegionalDestino", fields: [regionalDestinoId], references: [id], onDelete: Restrict)
 
   @@index([activoId])
   @@map("movimiento")
@@ -677,4 +688,217 @@ model LoteCelulares {
   solicitudes SolicitudCelular[]
 
   @@map("lote_celulares")
+}
+
+// ---------- Conectividad (CU07, RF13, RF14) ----------
+
+// Operadores de internet: Tigo Coltel, ETB, Media Commerce, Claro, Starlink...
+model Operador {
+  id        Int                    @id @default(autoincrement())
+  nombre    String                 @unique @db.VarChar(60)
+  servicios ServicioConectividad[]
+
+  @@map("operador")
+}
+
+enum TipoEnlace {
+  principal
+  respaldo
+  satelital
+}
+
+enum EstadoServicio {
+  en_instalacion
+  activo
+  suspendido
+  cancelado
+}
+
+// Por qué se pidió el servicio (el "agrupador" del consolidado de conectividad)
+enum MotivoServicio {
+  apertura
+  migracion
+  traslado
+  remodelacion
+}
+
+// Cada canal de internet de una tienda (RF13)
+model ServicioConectividad {
+  id               Int             @id @default(autoincrement())
+  operadorId       Int             @map("operador_id")
+  idOperador       String          @map("id_operador") @db.VarChar(40) // código del servicio que asigna el operador
+  tiendaId         Int             @map("tienda_id")
+  tipoEnlace       TipoEnlace      @default(principal) @map("tipo_enlace")
+  estado           EstadoServicio  @default(en_instalacion)
+  motivo           MotivoServicio?
+  contrato         String?         @db.VarChar(40)
+  fechaSolicitud   DateTime?       @map("fecha_solicitud") @db.Date
+  fechaInstalacion DateTime?       @map("fecha_instalacion") @db.Date
+  finPermanencia   DateTime?       @map("fin_permanencia") @db.Date
+  fechaCancelacion DateTime?       @map("fecha_cancelacion") @db.Date
+  observaciones    String?         @db.VarChar(500)
+  creadoEn         DateTime        @default(now()) @map("creado_en")
+  actualizadoEn    DateTime        @updatedAt @map("actualizado_en")
+  operador         Operador        @relation(fields: [operadorId], references: [id], onDelete: Restrict)
+  tienda           Tienda          @relation(fields: [tiendaId], references: [id], onDelete: Restrict)
+  casos            Caso[]
+
+  @@unique([operadorId, idOperador])
+  @@index([tiendaId])
+  @@map("servicio_conectividad")
+}
+
+enum TipoCaso {
+  conectividad
+  mantenimiento
+}
+
+enum EstadoCaso {
+  abierto
+  en_validacion_operador
+  escalado
+  visita_programada
+  pendiente_tienda
+  solucionado_por_validar
+  cerrado
+}
+
+// Casos de conectividad o mantenimiento de una tienda, siempre con ticket (RF14, RN03)
+model Caso {
+  id                Int                   @id @default(autoincrement())
+  ticket            String                @unique @db.VarChar(20)
+  tipo              TipoCaso              @default(conectividad)
+  tiendaId          Int                   @map("tienda_id")
+  servicioId        Int?                  @map("servicio_id")
+  tipoFalla         String?               @map("tipo_falla") @db.VarChar(60)
+  fechaApertura     DateTime              @map("fecha_apertura") // inicio de la caída
+  fechaReporte      DateTime?             @map("fecha_reporte") // reporte al operador
+  fechaCierre       DateTime?             @map("fecha_cierre") // restablecimiento
+  conmutacion       Boolean?
+  idCasoOperador    String?               @map("id_caso_operador") @db.VarChar(30)
+  estado            EstadoCaso            @default(abierto)
+  causaRaiz         String?               @map("causa_raiz") @db.VarChar(60)
+  validadoTienda    Boolean               @default(false) @map("validado_tienda")
+  ultimoAvance      String?               @map("ultimo_avance") @db.VarChar(500)
+  fechaUltimoAvance DateTime?             @map("fecha_ultimo_avance")
+  creadoPorId       Int                   @map("creado_por_id")
+  creadoEn          DateTime              @default(now()) @map("creado_en")
+  tienda            Tienda                @relation(fields: [tiendaId], references: [id], onDelete: Restrict)
+  servicio          ServicioConectividad? @relation(fields: [servicioId], references: [id], onDelete: Restrict)
+  creadoPor         Usuario               @relation("casoCreador", fields: [creadoPorId], references: [id], onDelete: Restrict)
+
+  @@index([tiendaId])
+  @@index([estado])
+  @@map("caso")
+}
+
+// ---------- Compras (RF09, RF10, RF11) ----------
+
+// Por qué se pide el equipo. La renovación de la compra es la "renovación por obsolescencia" (RF12)
+// Tipo de solicitud de compra: los mismos de celulares (la renovación por obsolescencia va aparte, sin revisión)
+enum TipoSolicitud {
+  ingreso
+  reemplazo
+  encargo_ascenso
+  hurto_perdida
+  cambio_jd
+  renovacion_obsolescencia
+}
+
+enum EstadoSolicitud {
+  abierta // enviada por la regional, espera la revisión de la gestora
+  aprobada // la gestora la aprobó; entra en la compra del mes según el corte del 15
+  denegada // vuelve a la regional con el motivo
+  recibida
+  cerrada
+  anulada
+}
+
+// Una solicitud de equipos con ticket (RN03). Un mismo ticket puede pedir un kit
+// (portátil, monitor, diadema...), por eso el ticket es único junto con el tipo de equipo.
+model Solicitud {
+  id               Int                @id @default(autoincrement())
+  ticket           String             @db.VarChar(20)
+  regionalId       Int                @map("regional_id")
+  tiendaId         Int?               @map("tienda_id")
+  tipoEquipoId     Int                @map("tipo_equipo_id")
+  cantidad         Int                @default(1)
+  tipo             TipoSolicitud
+  deuda            Boolean            @default(false) // ingreso de hace más de 3 meses sin el equipo
+  soportes         String[]           @default([]) // soportes que el regional marcó como adjuntos en el ticket
+  usuarioDestino   String?            @map("usuario_destino") @db.VarChar(120)
+  cargo            String?            @db.VarChar(80)
+  activoActualId   Int?               @map("activo_actual_id") // equipo que se renueva o reemplaza
+  diagnostico      String?            @db.VarChar(200)
+  estado           EstadoSolicitud    @default(abierta)
+  fecha            DateTime           @db.Date
+  observaciones    String?            @db.VarChar(500)
+  verificacion     Json               @default("{}") // checks de la gestora en la revisión: { correo_da: true, ok_dr: true, ... }
+  motivoDenegacion String?            @map("motivo_denegacion") @db.VarChar(300)
+  revisadaPorId    Int?               @map("revisada_por_id")
+  revisadaEn       DateTime?          @map("revisada_en")
+  creadoPorId      Int                @map("creado_por_id")
+  creadoEn         DateTime           @default(now()) @map("creado_en")
+  regional         Regional           @relation(fields: [regionalId], references: [id], onDelete: Restrict)
+  tienda           Tienda?            @relation(fields: [tiendaId], references: [id], onDelete: Restrict)
+  tipoEquipo       TipoEquipo         @relation(fields: [tipoEquipoId], references: [id], onDelete: Restrict)
+  activoActual     Activo?            @relation("activoActual", fields: [activoActualId], references: [id], onDelete: Restrict)
+  creadoPor        Usuario            @relation("solicitudCreador", fields: [creadoPorId], references: [id], onDelete: Restrict)
+  revisadaPor      Usuario?           @relation("solicitudRevisor", fields: [revisadaPorId], references: [id], onDelete: Restrict)
+  entregas         EntregaSolicitud[]
+
+  @@unique([ticket, tipoEquipoId])
+  @@index([regionalId])
+  @@index([estado])
+  @@map("solicitud")
+}
+
+// Cada equipo recibido para una solicitud (por serial) y su entrega. Un equipo se entrega una sola vez.
+model EntregaSolicitud {
+  id             Int       @id @default(autoincrement())
+  solicitudId    Int       @map("solicitud_id")
+  activoId       Int       @unique @map("activo_id")
+  fechaRecepcion DateTime  @map("fecha_recepcion") @db.Date
+  fechaEntrega   DateTime? @map("fecha_entrega") @db.Date
+  actaFirmada    Boolean   @default(false) @map("acta_firmada")
+  solicitud      Solicitud @relation(fields: [solicitudId], references: [id], onDelete: Restrict)
+  activo         Activo    @relation(fields: [activoId], references: [id], onDelete: Restrict)
+
+  @@index([solicitudId])
+  @@map("entrega_solicitud")
+}
+
+// ---------- Backlog de la mesa de ayuda (indicadores en el Portal de Informes, RF15) ----------
+
+// Cada reporte de casos de la mesa de ayuda que se sube (normalmente uno por semana)
+model CorteBacklog {
+  id        Int           @id @default(autoincrement())
+  fecha     DateTime      @unique @db.Date // fecha de corte del reporte
+  archivo   String        @db.VarChar(255)
+  usuarioId Int           @map("usuario_id")
+  creadoEn  DateTime      @default(now()) @map("creado_en")
+  usuario   Usuario       @relation("corteBacklogUsuario", fields: [usuarioId], references: [id], onDelete: Restrict)
+  casos     CasoBacklog[]
+
+  @@map("corte_backlog")
+}
+
+// Cada caso del reporte, solo con las columnas que necesitan los indicadores
+model CasoBacklog {
+  id            Int          @id @default(autoincrement())
+  corteId       Int          @map("corte_id")
+  numero        String       @db.VarChar(20)
+  tipo          String?      @db.VarChar(30)
+  estado        String       @db.VarChar(40)
+  especialista  String       @db.VarChar(120)
+  coordinador   String?      @db.VarChar(120)
+  proveedor     String?      @db.VarChar(40)
+  servicio      String?      @db.VarChar(60)
+  fechaRegistro DateTime     @map("fecha_registro")
+  fechaSolucion DateTime?    @map("fecha_solucion")
+  cumpleSla     Boolean?     @map("cumple_sla")
+  corte         CorteBacklog @relation(fields: [corteId], references: [id], onDelete: Cascade)
+
+  @@unique([corteId, numero])
+  @@map("caso_backlog")
 }

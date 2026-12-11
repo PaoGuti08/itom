@@ -136,6 +136,8 @@ export default function SolicitudCelular() {
   const faltan = faltantesLocales(f, soportes, conAnterior);
   const bloqueadaPorHistorial = previas.length > 0 && !continuar;
   // Paso de la línea de tiempo: la denegada se marca en rojo en el lugar de "Aprobada"; la despachada completa todo
+  // Fecha de cada paso, debajo de la línea de tiempo
+  const fechasPaso = { borrador: sol?.creadaEn, enviada: sol?.fechaEnvio, aprobada: sol?.revisadaEn, en_lote: sol?.lote?.creadoEn, despachada: sol?.despachadaEn };
   const pasoActual = sol?.estado === "denegada" ? 2 : sol?.estado === "despachada" ? PASOS.length : PASOS.indexOf(sol?.estado ?? "borrador");
 
   return (
@@ -157,6 +159,7 @@ export default function SolicitudCelular() {
             {PASOS.map((p, i) => (
               <li key={p} className={i < pasoActual ? "hecho" : i === pasoActual ? (sol.estado === "denegada" ? "denegado" : "actual") : ""}>
                 {i === 2 && sol.estado === "denegada" ? "Denegada" : ESTADOS[p]}
+                {i <= pasoActual && fechasPaso[p] && <span className="fecha-paso">{fechaHora(fechasPaso[p])}</span>}
               </li>
             ))}
           </ol>
@@ -235,19 +238,18 @@ export default function SolicitudCelular() {
 
               <p className="etiqueta-grupo">Tipo de solicitud</p>
               <div className="chips-opcion" role="radiogroup">
-                {Object.entries(cat.tipos).map(([valor, nombre]) => (
-                  <button key={valor} type="button" role="radio" aria-checked={f.tipo === valor} disabled={!editable}
-                    className={`chip-opcion${f.tipo === valor ? " elegido" : ""}`} onClick={() => cambiar("tipo", valor)}>
-                    {nombre}
-                  </button>
-                ))}
+                {opcionesTipo(cat.tipos).map(([valor, nombre, deuda]) => {
+                  const elegido = f.tipo === valor && Boolean(f.deuda) === deuda;
+                  return (
+                    <button key={nombre} type="button" role="radio" aria-checked={elegido} disabled={!editable}
+                      title={deuda ? "Ingresó hace más de 3 meses y no se le entregó celular" : undefined}
+                      className={`chip-opcion${elegido ? " elegido" : ""}`}
+                      onClick={() => setF((x) => ({ ...x, tipo: valor, deuda }))}>
+                      {nombre}
+                    </button>
+                  );
+                })}
               </div>
-              {f.tipo === "ingreso" && (
-                <label className="casilla">
-                  <input type="checkbox" checked={f.deuda} disabled={!editable} onChange={(e) => cambiar("deuda", e.target.checked)} />
-                  Deuda: ingresó hace más de 3 meses y no se le entregó celular
-                </label>
-              )}
             </section>
 
             {/* Activación de SIM */}
@@ -347,12 +349,6 @@ export default function SolicitudCelular() {
               </div>
             )}
             {editable && faltan.length > 0 && <p className="faltan">Para enviar falta: {faltan.join(", ")}.</p>}
-            {sol && !editable && (
-              <p className="pie-solicitud">
-                Enviada el {fechaHora(sol.fechaEnvio)} por {sol.creadoPor?.nombre}
-                {sol.lote ? ` · ${sol.lote.nombre}` : ""}
-              </p>
-            )}
           </form>
 
           <SoportesTommy
@@ -371,7 +367,7 @@ export default function SolicitudCelular() {
 // Cargo: se escribe y salen los de la lista que coinciden, como en los buscadores de ITOM.
 // Si no está, se pide como cargo nuevo y la gestora lo crea al revisar.
 const plano = (x) => String(x ?? "").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
-function BuscadorCargo({ cargos, f, setF, editable }) {
+export function BuscadorCargo({ cargos, f, setF, editable }) {
   const [texto, setTexto] = useState("");
   const [abierto, setAbierto] = useState(false);
   const elegir = (datos) => { setF((x) => ({ ...x, ...datos })); setTexto(""); setAbierto(false); };
@@ -467,4 +463,8 @@ function faltantesLocales(f, soportes, conAnterior) {
   const sinMarcar = (soportes || []).filter((s) => !s.opcional && !f.soportes.includes(s.clave)).length;
   if (sinMarcar) r.push(`${sinMarcar} soporte${sinMarcar === 1 ? "" : "s"}`);
   return r;
+}
+// Tipos como chips: "Deuda" va aparte de "Ingreso" (es ingreso o es deuda), aunque se guarda como ingreso con deuda
+export function opcionesTipo(tipos) {
+  return Object.entries(tipos).flatMap(([valor, nombre]) => (valor === "ingreso" ? [[valor, nombre, false], [valor, "Deuda", true]] : [[valor, nombre, false]]));
 }
