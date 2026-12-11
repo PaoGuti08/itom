@@ -5,6 +5,7 @@ import tommyDerecha from "../assets/tommy-derecha.png";
 import tommyLadeada from "../assets/tommy-ladeada.png";
 import logo from "../assets/itom-logo.png";
 import Campana from "./Campana.jsx";
+import ChatTommy from "./ChatTommy.jsx";
 
 
 export default function Encabezado() {
@@ -14,6 +15,9 @@ export default function Encabezado() {
 
   // Sin menú de módulos: se entra a cada módulo desde las tarjetas del inicio (el logo lleva al inicio)
   return (
+    <>
+    {/* Tommy flotante en todas las pantallas (menos en el Portal de Ayuda, donde ya está) */}
+    {!pathname.startsWith("/ayuda") && <ChatTommy />}
     <header className="encabezado">
       <Link to="/" className="marca" title="Inicio">
         {/* Tommy: al pasar el mouse ladea la cabeza un momento y vuelve */}
@@ -63,5 +67,6 @@ export default function Encabezado() {
         </button>
       </div>
     </header>
+    </>
   );
 }
