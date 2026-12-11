@@ -99,10 +99,10 @@ export const GUIA = [
     modulo: "Backlog", titulo: "Seguir el backlog de la mesa de ayuda", a: "/backlog",
     pasos: [
       "La gestora carga cada día el reporte general de casos con Cargar reporte.",
-      "Elige el día en los botones de fecha para ver ese reporte.",
-      "Revisa los indicadores generales por coordinador y asistente, el backlog por estado y el Top 10.",
-      "Usa Casos por día, Por semana y Comparativa para ver el ritmo del mes frente al anterior.",
-      "Descarga las tablas con el botón Excel.",
+      "Elige el corte en el calendario; ITOM muestra el último reporte hasta esa fecha.",
+      "Recorre las hojas, igual que en el libro de Excel: Indicadores generales, mes anterior y por asistente, Tablas Top 10, Comparativa, Casos por estado, Tablas Backlog, Backlog y Reporte general de casos.",
+      "En Tablas Top 10 ves si cada asistente repite frente a la semana anterior y el backlog nacional por coordinador.",
+      "Descarga el libro completo con Exportar Excel; las definiciones de cada indicador están en la hoja Definiciones.",
     ],
   },
   {
