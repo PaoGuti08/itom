@@ -116,7 +116,7 @@ export function calcularIndicadores(ultimos, inicio, fin) {
   const enPeriodo = (d) => d && d >= inicio && d < fin;
   const filas = new Map();
   const acum = (clave, base) => {
-    if (!filas.has(clave)) filas.set(clave, { ...base, abiertos: 0, porRepuesto: 0, asignados: 0, cerrados: 0, horas: [], sla: [] });
+    if (!filas.has(clave)) filas.set(clave, { ...base, abiertos: 0, porRepuesto: 0, asignados: 0, cerrados: 0, reabiertos: 0, horas: [], sla: [] });
     return filas.get(clave);
   };
   const total = acum("__total", {});
@@ -136,8 +136,10 @@ export function calcularIndicadores(ultimos, inicio, fin) {
       if (!enPeriodo(c.fechaRegistro) || mesDe(c.fechaRegistro) !== mes) continue;
       const g = grupoEstado(c.estado);
       if (g === "cancelado") continue;
+      const reabierto = (c.estado ?? "").trim().toLowerCase() === "reabierto";
       for (const f of destinos(c)) {
         f.asignados++;
+        if (reabierto) f.reabiertos++;
         if (g === "cerrado") {
           f.cerrados++;
           if (c.fechaSolucion) f.horas.push(Math.max(0, (c.fechaSolucion - c.fechaRegistro) / 3600000));
@@ -236,17 +238,42 @@ router.get("/resumen", requiereRol("gestor", "subgerencia", "coordinador"), asyn
     ...f, semanas: f.semanas.map(({ horas, ...s }) => ({ ...s, pctSolucion: s.asignados ? redondo((s.cerrados / s.asignados) * 100) : null, horasCierre: horas.length ? redondo(horas.reduce((a, b) => a + b, 0) / horas.length) : null })),
   })).sort((a, b) => b.semanas.reduce((s, x) => s + x.asignados, 0) - a.semanas.reduce((s, x) => s + x.asignados, 0));
 
-  // Top 10 de backlog y su puesto en el reporte de hace una semana
-  const hace = await prisma.corteBacklog.findFirst({ where: { fecha: { lte: new Date(corte.fecha.getTime() - 7 * DIA) } }, orderBy: { fecha: "desc" } });
-  let puestoAntes = new Map();
+  // Semana anterior (como el reporte semanal): el último reporte antes del lunes de la semana de este corte.
+  // Con él se dice si cada asistente "repite" en el top y cómo estaba el backlog de cada coordinador.
+  const lunes = new Date(corte.fecha.getTime() - ((corte.fecha.getUTCDay() + 6) % 7) * DIA);
+  const hace = await prisma.corteBacklog.findFirst({ where: { fecha: { lt: lunes } }, orderBy: { fecha: "desc" } });
+  let semanaAnterior = null;
   if (hace) {
-    const previos = await prisma.casoBacklog.findMany({ where: { corteId: hace.id }, select: { especialista: true, estado: true } });
-    const cuenta = new Map();
-    for (const c of previos) { const g = grupoEstado(c.estado); if (g === "abierto" || g === "repuesto") cuenta.set(c.especialista, (cuenta.get(c.especialista) ?? 0) + 1); }
-    puestoAntes = new Map([...cuenta.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k], i) => [k, i + 1]));
+    const previos = await prisma.casoBacklog.findMany({ where: { corteId: hace.id } });
+    const ini = new Date(Date.UTC(hace.fecha.getUTCFullYear(), hace.fecha.getUTCMonth(), 1));
+    const fn = new Date(Date.UTC(hace.fecha.getUTCFullYear(), hace.fecha.getUTCMonth() + 1, 1));
+    semanaAnterior = { fecha: dia(hace.fecha), ...calcularIndicadores([{ corte: hace, casos: previos }], ini, fn) };
   }
-  const topBacklog = mes.porAsistente.filter((a) => a.backlog > 0).slice(0, 10).map((a, i) => ({ ...a, puesto: i + 1, puestoAntes: puestoAntes.get(a.asistente) ?? null }));
-  const topSolucion = [...mes.porAsistente].filter((a) => a.cerrados > 0).sort((a, b) => b.cerrados - a.cerrados).slice(0, 10);
+  const topB = (ind) => ind.porAsistente.filter((a) => a.backlog > 0).sort((a, b) => b.backlog - a.backlog).slice(0, 10);
+  const topS = (ind) => ind.porAsistente.filter((a) => a.cerrados > 0).sort((a, b) => b.cerrados - a.cerrados || b.pctSolucion - a.pctSolucion).slice(0, 10);
+  const puestos = (lista) => new Map(lista.map((a, i) => [a.asistente, i + 1]));
+  const antesB = semanaAnterior ? puestos(topB(semanaAnterior)) : new Map();
+  const antesS = semanaAnterior ? puestos(topS(semanaAnterior)) : new Map();
+  const topBacklog = topB(mes).map((a, i) => ({ ...a, puesto: i + 1, puestoAntes: antesB.get(a.asistente) ?? null }));
+  const topSolucion = topS(mes).map((a, i) => ({ ...a, puesto: i + 1, puestoAntes: antesS.get(a.asistente) ?? null }));
+  // Backlog nacional: abiertos sin pendientes por repuesto, por coordinador, semana anterior vs. actual
+  const backlogNacional = mes.porCoordinador.map((c) => ({
+    coordinador: c.coordinador, actual: c.abiertos,
+    anterior: semanaAnterior ? (semanaAnterior.porCoordinador.find((x) => x.coordinador === c.coordinador)?.abiertos ?? 0) : null,
+  })).sort((a, b) => b.actual - a.actual);
+
+  // Backlog por asistente y mes de registro
+  const meses = new Set();
+  const porMes = new Map();
+  for (const c of casos) {
+    const g = grupoEstado(c.estado);
+    if (g !== "abierto" && g !== "repuesto") continue;
+    const m = c.fechaRegistro.toISOString().slice(0, 7);
+    meses.add(m);
+    if (!porMes.has(c.especialista)) porMes.set(c.especialista, { asistente: c.especialista, coordinador: c.coordinador ?? "Sin coordinador", meses: {}, total: 0 });
+    const f = porMes.get(c.especialista);
+    f.meses[m] = (f.meses[m] ?? 0) + 1; f.total++;
+  }
 
   // Desempeño por proveedor (equipo propio, tercerizados y WMS)
   const proveedores = new Map();
@@ -262,6 +289,8 @@ router.get("/resumen", requiereRol("gestor", "subgerencia", "coordinador"), asyn
     fechas, mes: { nombre: inicioMes.toISOString().slice(0, 7), ...mes }, anterior,
     estados: [...estados].sort(), backlogPorEstado, dias, porDia: [...porDia.values()].sort((a, b) => b.total - a.total),
     semanas, porSemana: semanal, topBacklog, topSolucion, porProveedor,
+    semanaAnterior: semanaAnterior && { fecha: semanaAnterior.fecha }, backlogNacional,
+    mesesRegistro: [...meses].sort(), porMesRegistro: [...porMes.values()].sort((a, b) => b.total - a.total),
   });
 });
 
@@ -272,9 +301,15 @@ router.get("/casos", requiereRol("gestor", "subgerencia", "coordinador"), async 
   if (!corte) return res.status(404).json({ error: "No hay reporte de esa fecha" });
   const q = normal(req.query.q);
   const casos = (await prisma.casoBacklog.findMany({ where: { corteId: corte.id }, orderBy: { fechaRegistro: "desc" } }))
-    .filter((c) => !req.query.grupo || grupoEstado(c.estado) === req.query.grupo)
+    .filter((c) => {
+      const g = grupoEstado(c.estado);
+      if (req.query.grupo === "backlog") return g === "abierto" || g === "repuesto";
+      if (req.query.grupo === "mes") return c.fechaRegistro.toISOString().slice(0, 7) === req.query.fecha.slice(0, 7);
+      if (req.query.estado) return c.estado === req.query.estado;
+      return !req.query.grupo || g === req.query.grupo;
+    })
     .filter((c) => !q || [c.numero, c.especialista, c.coordinador, c.servicio, c.estado].some((v) => normal(v).includes(q)));
-  res.json({ total: casos.length, casos: casos.slice(0, 300) });
+  res.json({ total: casos.length, casos: casos.slice(0, Math.min(5000, Number(req.query.limite) || 300)) });
 });
 
 export default router;

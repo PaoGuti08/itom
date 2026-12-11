@@ -29,7 +29,7 @@ const ASISTENTES = Array.from({ length: 40 }, (_, i) => {
   const proveedor = i < 24 ? "D1" : i < 34 ? "XDC" : i < 37 ? "ISIT" : "WMS";
   return {
     nombre: `Asistente ${String(i + 1).padStart(2, "0")}`,
-    coordinador: `Coordinador ${"ABCD"[i % 4]}`,
+    coordinador: proveedor === "WMS" ? "WMS" : `Coordinador ${"ABCD"[i % 4]}`, // los de WMS van aparte, como en el libro de casos
     proveedor,
     carga: proveedor === "WMS" ? 2.2 : 0.6 + azar() * 1.2, // cuántos casos recibe frente a los demás
     eficacia: proveedor === "WMS" ? 0.97 : 0.55 + azar() * 0.4, // probabilidad de resolver en días
@@ -49,13 +49,14 @@ async function borrar() {
 function historia(n, registro) {
   const a = ponderado(ASISTENTES.map((x) => [x, x.carga]));
   const tipo = azar() < 0.69 ? "Incidente" : "Requerimiento";
-  const cancelado = azar() < 0.03 ? registro + entre(1, 48) * H : null;
-  const repuesto = !cancelado && a.proveedor !== "WMS" && azar() < 0.12;
+  const cancelado = azar() < 0.03 && a.proveedor !== "WMS" ? registro + entre(1, 48) * H : null;
+  const wms = a.proveedor === "WMS"; // WMS resuelve en el día y no deja backlog
+  const repuesto = !cancelado && !wms && azar() < 0.12;
   let solucion = null;
   if (!cancelado) {
-    const rapido = azar() < a.eficacia;
+    const rapido = wms || azar() < a.eficacia;
     const horas = repuesto ? entre(5, 40) * 24 : rapido ? Math.max(0.2, -Math.log(1 - azar()) * 10) : entre(2, 45) * 24 * (0.5 + azar());
-    solucion = azar() < 0.06 ? null : registro + horas * H; // unos pocos se quedan sin atender
+    solucion = !wms && azar() < 0.06 ? null : registro + (wms ? Math.min(horas, 8) : horas) * H; // unos pocos se quedan sin atender
   }
   const intermedio = ponderado(ABIERTOS);
   return {
