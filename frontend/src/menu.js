@@ -1,13 +1,6 @@
 // Módulos de ITOM y sus opciones, según el rol.
 // Lo usan el menú de arriba (Encabezado) y las tarjetas del inicio.
 // Una opción sin "a" (dirección) es de un módulo que aún no está construido.
-// Portal de Ayuda: para todos (también invitados)
-const AYUDA = {
-  titulo: "Portal de Ayuda",
-  texto: "Tommy responde tus dudas, preguntas frecuentes y guía de usuario.",
-  opciones: [{ texto: "Pregúntale a Tommy", a: "/ayuda" }, { texto: "Guía de usuario", a: "/ayuda?vista=guia" }],
-};
-
 export function modulosPara(usuario, opciones = false) {
   // El invitado solo consulta los indicadores del Portal de Informes
   if (usuario.rol === "invitado") {
@@ -15,7 +8,7 @@ export function modulosPara(usuario, opciones = false) {
       titulo: "Portal de Informes",
       texto: "Indicadores de Operaciones de TI, calculados por ITOM.",
       opciones: [{ texto: "Informes por período", a: "/informes" }, { texto: "Tablero de indicadores", a: "/informes/indicadores" }],
-    }, AYUDA];
+    }];
   }
 
   const rol = usuario.rol;
@@ -103,8 +96,8 @@ export function modulosPara(usuario, opciones = false) {
   // y despachos), Tiendas y Conectividad.
   // El Portal de Informes es solo para la gestora y la subgerencia: los regionales no lo ven.
   const modulos = rol === "colaboracion_ti"
-    ? [activos, compras, tiendas, conectividad, AYUDA]
-    : [activos, compras, tiendas, conectividad, backlog, ...(veInforme || usuario.esAdmin ? [informes] : []), AYUDA];
+    ? [activos, compras, tiendas, conectividad]
+    : [activos, compras, tiendas, conectividad, backlog, ...(veInforme || usuario.esAdmin ? [informes] : [])];
   return opciones ? administracion : modulos;
 }
 
