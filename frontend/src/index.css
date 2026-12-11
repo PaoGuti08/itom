@@ -46,7 +46,7 @@ button {
   padding: 10px 18px; border: 0; border-radius: 8px;
   background: var(--azul); color: #fff;
 }
-button:not(.secundario, .enlace):hover:not(:disabled) { background: var(--azul-hover); }
+:where(button:not(.secundario, .enlace)):hover:not(:disabled) { background: var(--azul-hover); }
 button:disabled { opacity: 0.6; cursor: wait; }
 button.secundario { background: transparent; color: var(--azul); border: 1px solid var(--azul); }
 button.enlace { background: none; color: var(--suave); padding: 8px 0; }
@@ -1614,3 +1614,11 @@ body { background: radial-gradient(circle at 15% 10%, #e3ebf8 0, transparent 45%
 .top { display: flex; flex-wrap: wrap; }
 .top > p { flex: 1 1 100%; }
 .top > .cd { flex: 1 1 180px; min-width: 0; }
+.hojas-libro { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+.hojas-libro button { padding: 7px 11px; font-size: 0.82rem; white-space: nowrap; flex: none; }
+.hojas-libro button:hover:not(:disabled) { background: #e2e9f4; color: var(--texto); }
+.hojas-libro button.on, .hojas-libro button.on:hover:not(:disabled) { background: #173f7a; color: #fff; }
+.mt button.on:hover:not(:disabled) { background: #173f7a; color: #fff; }
+.hojas-libro button { padding: 6px 9px; font-size: 0.8rem; }
+.corte-fecha input { padding: 6px 10px; border-radius: 8px; }
+.hojas-libro button { padding: 6px 7px; font-size: 0.77rem; }

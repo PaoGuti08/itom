@@ -14,7 +14,7 @@ import { N } from "../components/GraficasInforme.jsx";
 const HOJAS = [
   ["generales", "Indicadores generales"], ["anterior", "Indicadores mes anterior"], ["asistente", "Indicadores por asistente"],
   ["top", "Tablas Top 10"], ["comparativa", "Comparativa"], ["estado", "Casos por estado"], ["tablas", "Tablas Backlog"],
-  ["backlog", "Backlog"], ["general", "Reporte general casos"], ["definicion", "Definición de indicadores"],
+  ["backlog", "Backlog"], ["general", "Reporte general casos"], ["definicion", "Definiciones"],
 ];
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 const nombreMes = (aaaamm) => (aaaamm ? `${MESES[Number(aaaamm.slice(5, 7)) - 1]} ${aaaamm.slice(0, 4)}` : "");
@@ -168,14 +168,9 @@ export default function Backlog() {
         {d?.fechas?.length > 0 && (
           <div className="backlog-corte">
             <span className="suave">Corte del día</span>
-            <nav className="mt" aria-label="Reporte del día">
-              {d.fechas.slice(0, 7).reverse().map((f) => (
-                <button key={f} type="button" className={f === d.corte?.fecha ? "on" : ""} onClick={() => setDia(f)}>{diaCorto(f)}</button>
-              ))}
-              <label className="mt-fecha" title="Otro día">
-                <input type="date" value={d.corte?.fecha ?? ""} min={d.fechas[d.fechas.length - 1]} max={d.fechas[0]} onChange={(e) => e.target.value && setDia(e.target.value)} aria-label="Fecha del reporte" />
-              </label>
-            </nav>
+            <label className="corte-fecha">
+              <input type="date" value={d.corte?.fecha ?? ""} min={d.fechas[d.fechas.length - 1]} max={d.fechas[0]} onChange={(e) => e.target.value && setDia(e.target.value)} aria-label="Fecha del corte" />
+            </label>
             {d.corte && <span className="suave">{N(d.corte.casos)} casos · {d.corte.archivo}</span>}
           </div>
         )}
