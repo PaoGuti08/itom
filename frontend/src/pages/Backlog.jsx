@@ -114,7 +114,7 @@ export default function Backlog() {
       <main className="contenido ancho portal-informes">
         <Link to="/" className="volver">← Inicio</Link>
         <div className="titulo-con-accion">
-          <h1>Backlog de la mesa de ayuda</h1>
+          <h1>Backlog</h1>
           <div className="acciones">
             {usuario.rol === "gestor" && <button type="button" className="secundario" onClick={() => setCargar((c) => !c)}>{cargar ? "Cerrar carga" : "⤒ Cargar reporte"}</button>}
             <button type="button" className="secundario" disabled={!d?.corte} onClick={exportar}>⤓ Excel</button>
