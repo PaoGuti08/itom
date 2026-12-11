@@ -109,7 +109,7 @@ caso("I10-05", {
 });
 
 caso("I10-06", {
-  requisito: "RF21 / RNF06", descripcion: "Tommy responde con la pregunta frecuente que corresponde",
+  requisito: "RNF06 / Anexo B", descripcion: "Tommy responde con la pregunta frecuente que corresponde",
   datos: "«¿Cómo registro un traslado de un equipo?», «hasta cuándo es el corte de compras», «olvidé la contraseña»",
   esperado: "Primera respuesta de cada una: registrar movimiento (Activos), corte del día 15 (Compras), restablecer contraseña (General)",
 }, async () => {
@@ -124,7 +124,7 @@ caso("I10-06", {
 });
 
 caso("I10-07", {
-  requisito: "RF21 / RNF06", descripcion: "Tommy no inventa respuestas",
+  requisito: "RNF06 / Anexo B", descripcion: "Tommy no inventa respuestas",
   datos: "Mensaje vacío, solo palabras vacías («cómo hago para») y un texto sin relación («xyzzy plugh»)",
   esperado: "Ninguna respuesta en los tres casos (el chat ofrece ir al Portal de Ayuda)",
 }, async () => {
@@ -134,7 +134,7 @@ caso("I10-07", {
 });
 
 caso("I10-08", {
-  requisito: "RF21 / RNF06", descripcion: "La guía de usuario cubre los módulos y lleva a pantallas que existen",
+  requisito: "RNF06 / Anexo B", descripcion: "La guía de usuario cubre los módulos y lleva a pantallas que existen",
   datos: `${GUIA.length} guías y ${PREGUNTAS.length} preguntas frecuentes del Portal de Ayuda; rutas de App.jsx`,
   esperado: "Cada guía tiene pasos y una ruta registrada en la aplicación",
 }, async () => {

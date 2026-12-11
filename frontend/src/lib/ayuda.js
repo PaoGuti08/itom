@@ -16,6 +16,8 @@ export const PREGUNTAS = [
   // Activos
   { modulo: "Activos", p: "¿Cómo busco un equipo?", r: "En Activos › Consultar activos escribe el serial, el IMEI, el activo fijo o el correo del responsable. Da clic en el equipo para ver su ficha y todo su historial de movimientos." },
   { modulo: "Activos", p: "¿Cómo registro un traslado, una asignación o un envío a reparación?", r: "Abre la ficha del activo y usa Registrar movimiento. Elige el tipo, el origen y el destino (tienda, sede o persona) y el ticket de la mesa de ayuda. Puedes adjuntar el acta en PDF." },
+  { modulo: "Activos", p: "¿Cómo adjunto el acta de entrega firmada?", r: "Al registrar el movimiento elige el PDF en Acta de entrega. Si el acta se firma después, abre la ficha del activo y, en el historial, usa Adjuntar acta (PDF) en ese movimiento. Con Ver acta la abres cuando la necesites." },
+  { modulo: "Activos", p: "¿Para qué sirve Importar Intune?", r: "La gestora sube la exportación de dispositivos de Intune. ITOM muestra los seriales repetidos, los equipos que están solo en Intune o solo en ITOM y las diferencias de IMEI, y al confirmar actualiza el último usuario que inició sesión en cada equipo. No crea activos: los que faltan se registran con su entrada." },
   { modulo: "Activos", p: "¿Cuándo un equipo comprado se vuelve activo?", r: "Cuando la regional confirma en Despachos que llegó bien (sin daños, funciona y con accesorios). Hasta ese momento está en camino y no aparece en el inventario." },
   { modulo: "Activos", p: "¿Qué es POS Defective y Offline?", r: "Es el seguimiento de las POS en falla de las tiendas. La gestora carga el reporte en la mañana y en la tarde; ITOM muestra las que siguen en falla, las recuperadas y arma el informe diario para enviar por correo." },
 
@@ -63,7 +65,8 @@ export const GUIA = [
     pasos: [
       "Busca el equipo por serial, IMEI, activo fijo o responsable.",
       "Abre la ficha para ver dónde está, su garantía y su historial.",
-      "Usa Registrar movimiento para trasladarlo, asignarlo, enviarlo a reparación o retirarlo, siempre con el ticket.",
+      "Usa Registrar movimiento para trasladarlo, asignarlo, enviarlo a reparación o retirarlo, siempre con el ticket, y adjunta el acta firmada en PDF.",
+      "La gestora concilia el inventario con Importar Intune: revisa la vista previa, descarga el reporte de diferencias y confirma.",
       "Para las POS en falla entra a POS Defective y Offline: carga el reporte de la mañana o la tarde y envía el informe diario.",
     ],
   },

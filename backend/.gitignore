@@ -6,3 +6,4 @@ node_modules
 
 # Resultados de las pruebas (se generan con npm test)
 tests/resultados/
+archivos/

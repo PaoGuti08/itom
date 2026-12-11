@@ -22,6 +22,7 @@ import conectividadRouter from "./routes/conectividad.js";
 import comprasRouter from "./routes/compras.js";
 import informesRouter from "./routes/informes.js";
 import backlogRouter from "./routes/backlog.js";
+import intuneRouter from "./routes/intune.js";
 
 const CERT = process.env.HTTPS_CERT;
 // Si ITOM queda detrás de otro servidor que pone el HTTPS (IIS, nginx...), se indica con HTTPS_POR_PROXY=si
@@ -44,6 +45,7 @@ app.use((req, res, next) => {
 });
 
 app.use("/api/backlog/cortes", express.json({ limit: "10mb" })); // el reporte de la mesa de ayuda puede traer miles de casos
+app.use("/api/intune", express.json({ limit: "10mb" })); // la exportación de Intune trae miles de equipos
 app.use(express.json({ limit: "2mb" })); // hasta 2 MB, para importar archivos grandes
 app.use("/api/auth", authRouter);
 app.use("/api/usuarios", usuariosRouter);
@@ -63,6 +65,7 @@ app.use("/api/conectividad", conectividadRouter);
 app.use("/api/compras", comprasRouter);
 app.use("/api/informes", informesRouter);
 app.use("/api/backlog", backlogRouter);
+app.use("/api/intune", intuneRouter);
 
 // Prueba rápida de que el servidor está vivo
 app.get("/api/salud", (req, res) => {
@@ -103,7 +106,8 @@ app.use((err, req, res, next) => {
   console.error(err);
   const status = err.status || 500;
   res.status(status).json({
-    error: status < 500 ? "Solicitud inválida" : "Error interno del servidor",
+    error: err.type === "entity.too.large" ? "El archivo supera el tamaño máximo permitido"
+      : status < 500 ? "Solicitud inválida" : "Error interno del servidor",
   });
 });
 
