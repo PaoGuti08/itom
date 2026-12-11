@@ -1,4 +1,4 @@
-// Historial ficticio de solicitudes de celulares: unas 12 semanas de revisiones (lunes, o martes si el lunes
+// Historial ficticio de solicitudes de celulares: todas las semanas de revisiones desde agosto de 2026 (lunes, o martes si el lunes
 // es festivo), con sus lotes, despachos, denegadas, y las de esta semana enviadas o en borrador.
 // Uso (en backend): node prisma/celulares-historial.js   (lo ejecuta npm run datos-ficticios)
 // Todos los datos son inventados; los tickets empiezan por FIC-. Si se ejecuta otra vez, primero borra los anteriores.
@@ -7,7 +7,7 @@ import { prisma } from "../src/lib/prisma.js";
 import { soportesDe, verificacionesDe, DIAGNOSTICOS, nombreLote, MOTIVOS_DENEGACION } from "../src/lib/celulares.js";
 import { revisionDe, diaRevision } from "../src/lib/festivos.js";
 
-const SEMANAS = 12;
+const DESDE = new Date("2026-08-03T00:00:00Z"); // primer lunes del desarrollo de ITOM
 const POR_SEMANA = 10;
 const DIA = 86400000;
 const DOMINIO = "superm.example";
@@ -58,6 +58,7 @@ async function main() {
   // Lunes de esta semana (Colombia) y las revisiones anteriores
   const hoyCol = new Date(`${new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" })}T00:00:00Z`);
   const lunesHoy = new Date(hoyCol.getTime() - ((hoyCol.getUTCDay() + 6) % 7) * DIA);
+  const SEMANAS = Math.max(1, Math.round((lunesHoy - DESDE) / (7 * DIA)));
   let creadas = 0, n = 0;
   const cuenta = {};
 

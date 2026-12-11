@@ -43,7 +43,8 @@ const modelos = [
 // Borra los datos ficticios anteriores: todo lo marcado y todo lo que cuelga de las tiendas ficticias
 // (cliente 99...), aunque se haya creado a mano en ITOM al probar (activos, movimientos, solicitudes, casos...).
 async function limpiar() {
-  await prisma.corteBacklog.deleteMany({ where: { archivo: { startsWith: "reporte-casos-prueba" } } });
+  // También los reportes diarios de backlog-historial.js, que comparten fechas con estos
+  await prisma.corteBacklog.deleteMany({ where: { OR: [{ archivo: { startsWith: "reporte-casos-prueba" } }, { archivo: { startsWith: "casos-ficticios-" } }] } });
   await prisma.$transaction([
     prisma.$executeRaw`CREATE TEMP TABLE t99 ON COMMIT DROP AS SELECT id FROM tienda WHERE cliente LIKE '99%'`,
     prisma.$executeRaw`CREATE TEMP TABLE a99 ON COMMIT DROP AS SELECT id FROM activo WHERE observaciones = ${MARCA} OR tienda_id IN (SELECT id FROM t99)`,

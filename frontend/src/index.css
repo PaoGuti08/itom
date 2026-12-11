@@ -1444,3 +1444,59 @@ body { background: radial-gradient(circle at 15% 10%, #e3ebf8 0, transparent 45%
   .mt, .visor-barra { display: none !important; }
   .informe { border: 0; padding: 0; }
 }
+
+/* Módulo Backlog */
+.backlog-carga { margin-bottom: 16px; }
+.backlog-vistas { flex-wrap: wrap; margin-top: 22px; }
+.tabla-backlog td, .tabla-backlog th { padding: 8px 12px; white-space: nowrap; }
+.tabla-backlog th.grupo { text-align: center; border-left: 1px solid var(--ln); }
+.tabla-backlog .fila-grupo td { background: #f5f8fc; }
+.tabla-backlog .fila-hija td:first-child { padding-left: 30px; }
+.tabla-calor td, .tabla-calor th { padding: 6px 6px; text-align: center; font-size: 12px; white-space: nowrap; }
+.tabla-calor td:first-child, .tabla-calor th:first-child { text-align: left; padding-left: 12px; position: sticky; left: 0; background: #fff; }
+.tabla-calor tbody tr { cursor: default; }
+.seccion-informe .hb { margin-bottom: 12px; }
+
+/* Ícono del Portal de Ayuda, junto a Administración */
+.icono-ayuda { display: grid; place-items: center; width: 36px; height: 36px; color: #d7deec; border-radius: 8px; }
+.icono-ayuda:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+.icono-ayuda.actual { color: #fff; box-shadow: inset 0 -2px 0 #fff; }
+
+/* Portal de Ayuda */
+.ayuda-hero {
+  display: flex; gap: 28px; align-items: center; margin: 8px 0 20px; padding: 24px 28px; border-radius: 18px;
+  background: linear-gradient(135deg, #0f2547 0%, #173f7a 60%, #2a5ea8 100%); color: #fff;
+}
+.ayuda-tommy { width: 150px; height: 150px; object-fit: contain; flex: none; filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.3)); animation: tommy-flota 4s ease-in-out infinite; }
+@keyframes tommy-flota { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) { .ayuda-tommy { animation: none; } }
+.ayuda-charla { flex: 1; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.ayuda-globo { position: relative; margin: 0; background: #fff; color: var(--texto); padding: 14px 18px; border-radius: 16px; line-height: 1.5; font-size: 0.95rem; max-width: 760px; }
+.ayuda-globo::before { content: ""; position: absolute; left: -9px; top: 26px; border: 9px solid transparent; border-left: 0; border-right-color: #fff; }
+.ayuda-globo b { color: var(--navy, #173f7a); }
+.ayuda-util { display: flex; gap: 12px; align-items: center; font-size: 0.88rem; margin: 0; color: #d7deec; }
+.ayuda-util .enlace, .ayuda-otras .enlace { color: #fff; text-decoration: underline; }
+.ayuda-hero .texto-bien, .ayuda-hero .suave { color: #cfe8d8; }
+.ayuda-otras { display: flex; flex-direction: column; gap: 4px; font-size: 0.88rem; align-items: flex-start; }
+.ayuda-otras .suave { color: #d7deec; }
+.ayuda-pregunta { display: flex; gap: 8px; max-width: 760px; }
+.ayuda-pregunta input { flex: 1; border-radius: 999px; padding: 10px 16px; border: 0; }
+.ayuda-pregunta button { border-radius: 999px; background: #e09f3e; border-color: #e09f3e; color: #1b1b1b; font-weight: 700; }
+.ayuda-grupo { margin-bottom: 14px; }
+.ayuda-grupo h2 { margin: 0 0 6px; font-size: 1rem; color: var(--navy, #173f7a); text-transform: uppercase; letter-spacing: .3px; }
+.ayuda-faq { border-top: 1px solid var(--borde); }
+.ayuda-faq summary { cursor: pointer; padding: 12px 4px; font-weight: 600; list-style: none; display: flex; justify-content: space-between; gap: 12px; }
+.ayuda-faq summary::-webkit-details-marker { display: none; }
+.ayuda-faq summary::after { content: "+"; color: var(--suave); font-size: 1.2rem; line-height: 1; }
+.ayuda-faq[open] summary::after { content: "–"; }
+.ayuda-faq p { margin: 0 4px 14px; color: var(--suave); line-height: 1.55; }
+.ayuda-guia { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 14px; }
+.ayuda-paso { margin: 0; border-top: 4px solid var(--ac); background: linear-gradient(180deg, color-mix(in srgb, var(--ac) 9%, #fff) 0, #fff 45%); display: flex; flex-direction: column; }
+.ayuda-paso .antetitulo { color: var(--ac); font-weight: 700; font-size: 0.78rem; text-transform: uppercase; letter-spacing: .4px; }
+.ayuda-paso h2 { margin: 2px 0 8px; font-size: 1.1rem; }
+.ayuda-paso ol { margin: 0 0 12px; padding-left: 20px; line-height: 1.55; font-size: 0.92rem; }
+.ayuda-paso li + li { margin-top: 4px; }
+.ayuda-ir { margin-top: auto; font-weight: 600; color: var(--ac); }
+.ayuda-contacto { line-height: 1.6; padding-left: 18px; }
+@media (max-width: 700px) { .ayuda-hero { flex-direction: column; text-align: left; } .ayuda-tommy { width: 110px; height: 110px; } .ayuda-globo::before { display: none; } }
+.portal-ayuda .mt button.on { background: #173f7a; border-color: #173f7a; color: #fff; font-weight: 600; }

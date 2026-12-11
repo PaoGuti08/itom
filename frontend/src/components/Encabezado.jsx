@@ -30,6 +30,13 @@ export default function Encabezado() {
           <strong>{usuario.nombre}</strong>
           <small>{usuario.cargo}</small>
         </span>
+        <Link to="/ayuda" className={`icono-ayuda${pathname.startsWith("/ayuda") ? " actual" : ""}`} title="Portal de Ayuda" aria-label="Portal de Ayuda">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9.5" />
+            <path d="M9.2 9.2a2.9 2.9 0 0 1 5.6 1c0 1.9-2.8 2.4-2.8 4" />
+            <path d="M12 17.4h.01" />
+          </svg>
+        </Link>
         {admin.length > 0 && (
           // Administración: personas, invitados y cargos (soporte de la plataforma, no un módulo de ITOM)
           <div className={`menu-modulo admin${admin.some((o) => pathname.startsWith(o.a)) ? " actual" : ""}`}>

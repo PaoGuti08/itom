@@ -33,6 +33,8 @@ import SolicitudCompra from "./pages/SolicitudCompra.jsx";
 import AprobadasCelulares from "./pages/AprobadasCelulares.jsx";
 import Compras from "./pages/Compras.jsx";
 import Informes from "./pages/Informes.jsx";
+import Backlog from "./pages/Backlog.jsx";
+import PortalAyuda from "./pages/PortalAyuda.jsx";
 import Indicadores from "./pages/Indicadores.jsx";
 
 // Solo deja ver la pantalla si hay sesión.
@@ -87,6 +89,8 @@ export default function App() {
       {/* Portal de Informes */}
       <Route path="/informes/pos-semanal" element={<Protegida><InformeSemanal /></Protegida>} />
       <Route path="/informes" element={<Protegida><Informes /></Protegida>} />
+      <Route path="/backlog" element={<Protegida><Backlog /></Protegida>} />
+      <Route path="/ayuda" element={<Protegida><PortalAyuda /></Protegida>} />
       <Route path="/informes/indicadores" element={<Protegida><Indicadores /></Protegida>} />
       <Route path="/renovacion" element={<Protegida><Renovacion /></Protegida>} />
       <Route path="/compras" element={<Protegida><Compras /></Protegida>} />

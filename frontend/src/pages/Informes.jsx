@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api.js";
 import { fecha, hoy } from "../formato.js";
-import { descargarExcel, leerExcel } from "../lib/excel.js";
+import { descargarExcel } from "../lib/excel.js";
 import { useSesion } from "../sesion.jsx";
 import Encabezado from "../components/Encabezado.jsx";
 import { Anillo, BarraDato, Barras, BarrasComparadas, Chip, Cifras, Linea, N, P, Tarjeta, semaforo } from "../components/GraficasInforme.jsx";
@@ -79,53 +79,6 @@ function Portada() {
   );
 }
 const num = (v, u = "") => (v == null ? "Sin dato" : `${Number(v).toLocaleString("es-CO")}${u}`);
-// Columnas del reporte de casos de la mesa de ayuda (las demás no salen del computador)
-const COLUMNAS_BACKLOG = {
-  "NUMERO DE CASO": "numero", "TIPO DE CASO": "tipo", "ESTADO": "estado", "ESPECIALISTA": "especialista",
-  "FECHA REGISTRO": "fechaRegistro", "FECHA DE CIERRE": "fechaCierre", "FECHA REAL DE SOLUCION": "fechaSolucion",
-  "COORDINADOR": "coordinador", "PROVEEDOR": "proveedor", "SERVICIOS": "servicio", "CUMPLE SLA": "cumpleSla",
-};
-const OPCIONALES_BACKLOG = ["TIPO DE CASO", "FECHA DE CIERRE", "FECHA REAL DE SOLUCION", "COORDINADOR", "PROVEEDOR", "SERVICIOS", "CUMPLE SLA"];
-
-// Carga del reporte semanal de la mesa de ayuda (solo el gestor)
-function CargarBacklog({ alCargar }) {
-  const [fechaCorte, setFechaCorte] = useState(hoy());
-  const [estado, setEstado] = useState("");
-  const [error, setError] = useState("");
-
-  async function elegir(e) {
-    const archivo = e.target.files?.[0];
-    e.target.value = "";
-    if (!archivo) return;
-    setError("");
-    setEstado(`Leyendo ${archivo.name}…`);
-    try {
-      const filas = await leerExcel(archivo, COLUMNAS_BACKLOG, { opcionales: OPCIONALES_BACKLOG, conHora: true });
-      const r = await api("/backlog/cortes", { metodo: "POST", datos: { fecha: fechaCorte, archivo: archivo.name, filas } });
-      setEstado(`Reporte del ${fecha(fechaCorte)} cargado: ${r.casos} casos (${r.abiertos} abiertos, ${r.porRepuesto} por repuesto, ${r.cerrados} cerrados)${r.sinCoordinador ? `; ${r.sinCoordinador} sin coordinador` : ""}.`);
-      alCargar();
-    } catch (err) {
-      setEstado("");
-      setError(err.message || "No se pudo leer el archivo. ¿Es un .xlsx?");
-    }
-  }
-
-  return (
-    <section className="tarjeta">
-      <h2>Cargar reporte de casos</h2>
-      <p className="suave">Suba el reporte general de casos de la mesa de ayuda (.xlsx o .csv). Si ya hay un reporte con la misma fecha de corte, se reemplaza.</p>
-      <div className="acciones filtros-conectividad">
-        <label className="opcion">Fecha de corte
-          <input type="date" value={fechaCorte} max={hoy()} onChange={(e) => e.target.value && setFechaCorte(e.target.value)} />
-        </label>
-        <input type="file" accept=".xlsx,.csv" onChange={elegir} aria-label="Reporte de casos" />
-      </div>
-      {estado && <p className="texto-bien">{estado}</p>}
-      {error && <p className="error">{error}</p>}
-    </section>
-  );
-}
-
 const fechaHora = (v) => new Date(v).toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Bogota" });
 
 export default function Informes() {
@@ -250,7 +203,6 @@ function Visor() {
             </label>
           </nav>
         )}
-        {pestana === "bkl" && usuario.rol === "gestor" && <CargarBacklog alCargar={() => setRecargar((n) => n + 1)} />}
         {error && <p className="error">{error}</p>}
         {!d ? !error && <p className="suave">Calculando…</p> : (
           <article className="informe">
