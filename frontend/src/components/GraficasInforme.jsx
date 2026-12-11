@@ -72,7 +72,7 @@ export function Linea({ titulo, puntos, color = "#173f7a", formato = (v) => N(v,
   if (pts.length < 2) {
     return <figure><figcaption>{titulo}</figcaption><p className="sin-grafica">Aún no hay suficientes períodos con datos.</p></figure>;
   }
-  const W = 460, H = 170, L = 46, R = 52, T = 14, B = 24, iw = W - L - R, ih = H - T - B;
+  const W = 300, H = 150, L = 38, R = 40, T = 10, B = 20, iw = W - L - R, ih = H - T - B;
   const vals = pts.map((p) => p[1]);
   let lo = min ?? Math.min(...vals), hi = max ?? Math.max(...vals);
   if (min == null) lo = Math.max(0, lo - (hi - lo) * 0.25 - 1);
@@ -106,15 +106,15 @@ export function Linea({ titulo, puntos, color = "#173f7a", formato = (v) => N(v,
             </g>
           );
         })}
-        {pts.map((p, i) => <text key={i} className="ax" x={x(i)} y={H - 6} textAnchor="middle">{p[0]}</text>)}
+        {pts.map((p, i) => ((pts.length - 1 - i) % (pts.length > 5 ? 2 : 1) === 0) && <text key={i} className="ax" x={x(i)} y={H - 5} textAnchor="middle">{p[0]}</text>)}
         <path d={`M${x(0)},${y(lo)}L${linea.join("L")}L${x(pts.length - 1)},${y(lo)}Z`} fill={`url(#${id})`} />
-        <polyline fill="none" stroke={color} strokeWidth="2.6" strokeLinejoin="round" strokeLinecap="round" points={linea.join(" ")} />
+        <polyline fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" points={linea.join(" ")} />
         {pts.map((p, i) => (
-          <circle key={i} cx={x(i)} cy={y(p[1])} r={i === pts.length - 1 ? 5 : 3.5} fill={color} stroke="#fff" strokeWidth="2">
+          <circle key={i} cx={x(i)} cy={y(p[1])} r={i === pts.length - 1 ? 4 : 2.6} fill={color} stroke="#fff" strokeWidth="1.5">
             <title>{p[0]}: {formato(p[1])}{unidad}</title>
           </circle>
         ))}
-        <text className="vl" x={x(pts.length - 1) + 8} y={y(ult[1]) + 4}>{formato(ult[1])}{unidad}</text>
+        <text className="vl" x={x(pts.length - 1) + 6} y={y(ult[1]) + 3}>{formato(ult[1])}{unidad}</text>
       </svg>
     </figure>
   );
