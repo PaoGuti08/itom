@@ -4,6 +4,8 @@ import "dotenv/config";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
 
 if (!process.env.TEST_DATABASE_URL) {
   throw new Error("Defina TEST_DATABASE_URL en backend/.env (una base solo para pruebas: se borra en cada ejecución)");
@@ -20,6 +22,8 @@ process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
 process.env.JWT_SECRET ||= "secreto-de-pruebas";
 process.env.SMTP_HOST ||= "localhost";
 process.env.SMTP_PORT ||= "1025";
+// Las actas en PDF de las pruebas van a una carpeta temporal, nunca a la de ITOM
+process.env.ARCHIVOS_DIR = mkdtempSync(path.join(tmpdir(), "itom-pruebas-"));
 
 const BACKEND = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const CLAVE = "PruebaITOM2026!";

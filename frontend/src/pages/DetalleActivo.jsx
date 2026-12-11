@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { api } from "../api.js";
+import { api, subirPdf, abrirArchivo } from "../api.js";
 import { MOVIMIENTOS, MOVIMIENTOS_POR_ESTADO, ROLES_REGISTRO, fecha, lugar, ubicacion, tipoEquipo, modeloEquipo } from "../formato.js";
 import { useSesion } from "../sesion.jsx";
 import Encabezado from "../components/Encabezado.jsx";
@@ -13,6 +13,44 @@ function Dato({ nombre, valor }) {
       <dt>{nombre}</dt>
       <dd>{valor || "—"}</dd>
     </div>
+  );
+}
+
+// Acta de entrega en PDF de un movimiento (RF21): verla o adjuntarla
+function Acta({ activoId, movimiento, puede, alCambiar }) {
+  const [error, setError] = useState("");
+  const [subiendo, setSubiendo] = useState(false);
+  const ruta = `/activos/${activoId}/movimientos/${movimiento.id}/acta`;
+
+  async function adjuntar(e) {
+    const archivo = e.target.files[0];
+    e.target.value = "";
+    if (!archivo) return;
+    setError("");
+    setSubiendo(true);
+    try {
+      await subirPdf(ruta, archivo);
+      alCambiar();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSubiendo(false);
+    }
+  }
+
+  return (
+    <p className="acta">
+      {movimiento.actaPdf && (
+        <button type="button" className="enlace" onClick={() => abrirArchivo(ruta).catch((err) => setError(err.message))}>Ver acta (PDF)</button>
+      )}
+      {puede && (
+        <label className="enlace">
+          {subiendo ? "Subiendo..." : movimiento.actaPdf ? " · Reemplazar acta" : "Adjuntar acta (PDF)"}
+          <input type="file" accept="application/pdf" hidden onChange={adjuntar} disabled={subiendo} />
+        </label>
+      )}
+      {error && <span className="error"> {error}</span>}
+    </p>
   );
 }
 
@@ -139,6 +177,9 @@ export default function DetalleActivo() {
                     {m.ticket && <>Ticket {m.ticket} · </>}Registró {m.usuario.nombre}
                   </p>
                   {m.observaciones && <p className="suave">{m.observaciones}</p>}
+                  {(m.actaPdf || puedeRegistrar) && (
+                    <Acta activoId={activo.id} movimiento={m} puede={puedeRegistrar} alCambiar={() => setVersion((v) => v + 1)} />
+                  )}
                 </li>
               );
             })}

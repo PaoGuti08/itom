@@ -9,6 +9,7 @@ import DetalleActivo from "./pages/DetalleActivo.jsx";
 import RegistrarEntrada from "./pages/RegistrarEntrada.jsx";
 import RegistrarMovimiento from "./pages/RegistrarMovimiento.jsx";
 import Despachos from "./pages/Despachos.jsx";
+import ImportarIntune from "./pages/ImportarIntune.jsx";
 import ImportarDespachos from "./pages/ImportarDespachos.jsx";
 import DetalleDespacho from "./pages/DetalleDespacho.jsx";
 import PosFalla from "./pages/PosFalla.jsx";
@@ -61,6 +62,7 @@ export default function App() {
 
       {/* Activos */}
       <Route path="/activos" element={<Protegida><ConsultarActivo /></Protegida>} />
+      <Route path="/activos/intune" element={<Protegida><ImportarIntune /></Protegida>} />
       <Route path="/activos/nuevo" element={<Protegida><RegistrarEntrada /></Protegida>} />
       <Route path="/activos/:id" element={<Protegida><DetalleActivo /></Protegida>} />
       <Route path="/activos/:id/movimiento" element={<Protegida><RegistrarMovimiento /></Protegida>} />

@@ -24,6 +24,8 @@ export function modulosPara(usuario, opciones = false) {
     opciones: [
       // Los celulares (y todo equipo) aparecen aquí cuando ya se compraron y entraron al inventario
       { texto: "Consultar activos", a: "/activos" },
+      // La gestora concilia el inventario con la exportación de Intune (RF03)
+      ...(rol === "gestor" ? [{ texto: "Importar Intune", a: "/activos/intune" }] : []),
       // Las POS son activos: desde POS Defective y Offline se abren las recuperadas y el informe diario
       ...(rol !== "colaboracion_ti" ? [{ texto: "POS Defective y Offline", a: "/pos" }] : []),
     ],

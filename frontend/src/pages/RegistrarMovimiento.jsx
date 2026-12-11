@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { api } from "../api.js";
+import { api, subirPdf } from "../api.js";
 import { CON_DESTINO, MOVIMIENTOS, MOVIMIENTOS_POR_ESTADO, destinoParaEnviar, hoy, ubicacion } from "../formato.js";
 import Encabezado from "../components/Encabezado.jsx";
 import EstadoActivo from "../components/EstadoActivo.jsx";
@@ -16,6 +16,8 @@ export default function RegistrarMovimiento() {
   const [fecha, setFecha] = useState(hoy());
   const [ticket, setTicket] = useState("");
   const [observaciones, setObservaciones] = useState("");
+  const [acta, setActa] = useState(null);
+  const [sinActa, setSinActa] = useState(false); // el movimiento quedó, pero el acta no se pudo subir
   const [error, setError] = useState("");
   const [guardando, setGuardando] = useState(false);
   const navigate = useNavigate();
@@ -50,10 +52,20 @@ export default function RegistrarMovimiento() {
     }
     setGuardando(true);
     try {
-      await api(`/activos/${id}/movimientos`, {
+      const mov = await api(`/activos/${id}/movimientos`, {
         metodo: "POST",
         datos: { tipo, fecha, ticket, observaciones, ...(conDestino && { destino: destinoParaEnviar(destino) }) },
       });
+      // El acta se sube después de guardar el movimiento; si falla, el movimiento ya quedó y se puede adjuntar desde la ficha
+      if (acta) {
+        try {
+          await subirPdf(`/activos/${id}/movimientos/${mov.id}/acta`, acta);
+        } catch (err) {
+          setError(`El movimiento quedó registrado, pero el acta no se subió: ${err.message}. Adjúntala desde la ficha del activo.`);
+          setSinActa(true);
+          return;
+        }
+      }
       navigate(-1); // vuelve a la ficha, que se carga de nuevo con el movimiento
     } catch (err) {
       setError(err.message);
@@ -123,8 +135,15 @@ export default function RegistrarMovimiento() {
               </label>
             </div>
 
+            <label>
+              Acta de entrega firmada (PDF, opcional; también se puede adjuntar después desde la ficha)
+              <input type="file" accept="application/pdf" onChange={(e) => setActa(e.target.files[0] ?? null)} />
+            </label>
+
             {error && <p className="error">{error}</p>}
-            <button disabled={guardando}>{guardando ? "Guardando..." : "Registrar movimiento"}</button>
+            {sinActa
+              ? <button type="button" onClick={() => navigate(-1)}>Ir a la ficha del activo</button>
+              : <button disabled={guardando}>{guardando ? "Guardando..." : "Registrar movimiento"}</button>}
           </form>
         )}
       </main>

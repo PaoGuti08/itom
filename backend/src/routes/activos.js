@@ -1,4 +1,7 @@
-import { Router } from "express";
+import express, { Router } from "express";
+import { mkdir, writeFile, readFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { prisma } from "../lib/prisma.js";
 import { requiereSesion, requiereRol } from "../lib/auth.js";
 import { filtroRegional, puedeUsarRegional } from "../lib/alcance.js";
@@ -9,6 +12,10 @@ router.use(requiereSesion, requiereRol("gestor", "analista", "coordinador", "sub
 
 // Solo estos roles registran entradas y movimientos; los demás solo consultan
 const puedeRegistrar = requiereRol("gestor", "analista", "coordinador");
+
+// Actas de entrega en PDF (RF21): se guardan fuera de la base, en una carpeta del servidor
+const ACTAS = path.resolve(process.env.ARCHIVOS_DIR || path.join(path.dirname(fileURLToPath(import.meta.url)), "../../archivos"), "actas");
+const MAX_ACTA = 5 * 1024 * 1024;
 
 // Estado que queda según el destino: en una sede está en bodega; en tienda o rodamiento, asignado
 const estadoSegunDestino = (campos) => (campos.tipoUbicacion === "sede" ? "bodega" : "asignado");
@@ -214,7 +221,7 @@ router.post("/:id/movimientos", puedeRegistrar, async (req, res) => {
   }
 
   // El activo y su movimiento se guardan juntos: o quedan los dos o ninguno
-  await prisma.$transaction([
+  const [, movimiento] = await prisma.$transaction([
     prisma.activo.update({ where: { id }, data: cambios }),
     prisma.movimiento.create({
       data: {
@@ -235,7 +242,41 @@ router.post("/:id/movimientos", puedeRegistrar, async (req, res) => {
       },
     }),
   ]);
-  res.status(201).json({ mensaje: "Movimiento registrado" });
+  res.status(201).json({ mensaje: "Movimiento registrado", id: movimiento.id });
+});
+
+// Movimiento de un activo que el usuario puede ver
+async function movimientoVisible(req) {
+  const activo = await prisma.activo.findFirst({ where: { id: Number(req.params.id), ...(await filtroRegional(req.usuario.sub)) }, select: { id: true, serial: true } });
+  if (!activo) return null;
+  const mov = await prisma.movimiento.findFirst({ where: { id: Number(req.params.mov), activoId: activo.id } });
+  return mov && { activo, mov };
+}
+
+// PUT /api/activos/:id/movimientos/:mov/acta  (cuerpo: el PDF, Content-Type application/pdf)
+// Adjunta o reemplaza el acta de entrega firmada del movimiento (RF21)
+router.put("/:id/movimientos/:mov/acta", puedeRegistrar, express.raw({ type: "application/pdf", limit: MAX_ACTA }), async (req, res) => {
+  const m = await movimientoVisible(req);
+  if (!m) return res.status(404).json({ error: "Movimiento no encontrado" });
+  const pdf = Buffer.isBuffer(req.body) ? req.body : null;
+  if (!pdf?.length) return res.status(400).json({ error: "Adjunte el acta en PDF" });
+  if (pdf.subarray(0, 5).toString("latin1") !== "%PDF-") return res.status(400).json({ error: "El archivo no es un PDF" });
+  const nombre = `movimiento-${m.mov.id}.pdf`;
+  await mkdir(ACTAS, { recursive: true });
+  await writeFile(path.join(ACTAS, nombre), pdf);
+  await prisma.movimiento.update({ where: { id: m.mov.id }, data: { actaPdf: nombre } });
+  res.json({ mensaje: "Acta adjuntada", actaPdf: nombre });
+});
+
+// GET /api/activos/:id/movimientos/:mov/acta  (descarga el acta)
+router.get("/:id/movimientos/:mov/acta", async (req, res) => {
+  const m = await movimientoVisible(req);
+  if (!m?.mov.actaPdf) return res.status(404).json({ error: "El movimiento no tiene acta" });
+  const pdf = await readFile(path.join(ACTAS, path.basename(m.mov.actaPdf))).catch(() => null);
+  if (!pdf) return res.status(404).json({ error: "No se encontró el archivo del acta" });
+  res.set("Content-Type", "application/pdf");
+  res.set("Content-Disposition", `inline; filename="acta-${m.activo.serial}-${m.mov.id}.pdf"`);
+  res.send(pdf);
 });
 
 // PATCH /api/activos/:id/placa  (el activo fijo se pone en el CEDI, después de la entrada)
